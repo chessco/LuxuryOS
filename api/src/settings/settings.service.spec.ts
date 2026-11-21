@@ -70,6 +70,18 @@ describe('SettingsService public gold quote', () => {
     expect(prisma.setting.findUnique).toHaveBeenCalledTimes(2);
   });
 
+  it('falls back to currency-api XAU when primary gold-api fails', async () => {
+    global.fetch = jest.fn()
+      .mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND api.gold-api.com'))
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ rates: { MXN: 20 } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ xau: { usd: 3500, mxn: 70000 } }) }) as any;
+
+    const result = await service.getPublicGoldQuote('tenant-gold-backup');
+
+    expect(result.source).toBe('live');
+    expect(result.workshopPricesMxn['24K']).toBeCloseTo(((3500 * (20 - 1)) / 31.1034768) * 0.9, 2);
+  });
+
   it('blocks destructive demo cleanup so production orders remain auditable', async () => {
     await expect(service.clearDemoData('tenant-1')).rejects.toThrow(
       'Las órdenes sólo admiten borrado lógico',

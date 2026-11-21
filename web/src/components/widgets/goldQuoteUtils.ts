@@ -180,6 +180,35 @@ export function saveLocalGoldConfig(config: GoldQuoteConfig): void {
     }
 }
 
+export interface PublicGoldQuoteResponse {
+    enabled: boolean;
+    primaryKarat: GoldKarat;
+    workshopPricesMxn: Record<GoldKarat, number>;
+    source: 'live' | 'cached' | 'fallback';
+    fetchedAt: string;
+}
+
+export async function loadPublicGoldQuoteFromServer(): Promise<PublicGoldQuoteResponse | null> {
+    try {
+        const { data } = await api.get('/settings/gold-quote');
+        if (!data || !data.workshopPricesMxn) return null;
+        return {
+            enabled: data.enabled !== false,
+            primaryKarat: data.primaryKarat || DEFAULT_GOLD_CONFIG.primaryKarat,
+            workshopPricesMxn: {
+                '10K': Number(data.workshopPricesMxn['10K']) || DEFAULT_GOLD_CONFIG.manualPricesMxn['10K'],
+                '14K': Number(data.workshopPricesMxn['14K']) || DEFAULT_GOLD_CONFIG.manualPricesMxn['14K'],
+                '18K': Number(data.workshopPricesMxn['18K']) || DEFAULT_GOLD_CONFIG.manualPricesMxn['18K'],
+                '24K': Number(data.workshopPricesMxn['24K']) || DEFAULT_GOLD_CONFIG.manualPricesMxn['24K'],
+            },
+            source: data.source || 'live',
+            fetchedAt: data.fetchedAt || new Date().toISOString(),
+        };
+    } catch {
+        return null;
+    }
+}
+
 export async function loadGoldConfigFromServer(force = false): Promise<GoldQuoteConfig | null> {
     const audience = isUserAdmin() ? 'admin' : 'public';
     if (lastServerAudience !== audience) {

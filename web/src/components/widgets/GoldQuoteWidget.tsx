@@ -17,6 +17,7 @@ import {
     isUserAdmin,
     KARAT_LIST,
     loadGoldConfigFromServer,
+    loadPublicGoldQuoteFromServer,
     readCachedMarket,
     readLocalGoldConfig,
     saveGoldConfigToServer,
@@ -359,25 +360,42 @@ export const GoldQuoteWidget: React.FC = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [calcGrams, setCalcGrams] = useState<string>('5');
+    const [serverWorkshopPrices, setServerWorkshopPrices] = useState<Record<GoldKarat, number> | null>(null);
+
+    const syncPublicQuote = useCallback(async () => {
+        const publicQuote = await loadPublicGoldQuoteFromServer();
+        if (publicQuote?.workshopPricesMxn) {
+            setServerWorkshopPrices(publicQuote.workshopPricesMxn);
+        }
+    }, []);
 
     const refreshMarket = useCallback(async (cfg: GoldQuoteConfig) => {
         setIsRefreshing(true);
         try {
-            const next = await fetchLiveGoldMarket(cfg);
+            const [next] = await Promise.all([
+                fetchLiveGoldMarket(cfg),
+                syncPublicQuote(),
+            ]);
             setMarket(next);
         } finally {
             setIsRefreshing(false);
         }
-    }, []);
+    }, [syncPublicQuote]);
 
     useEffect(() => {
         let mounted = true;
         const init = async () => {
-            const serverCfg = await loadGoldConfigFromServer();
+            const [serverCfg, publicQuote] = await Promise.all([
+                loadGoldConfigFromServer(),
+                loadPublicGoldQuoteFromServer(),
+            ]);
             const activeCfg = serverCfg || readLocalGoldConfig();
             if (mounted && serverCfg) {
                 setConfig(serverCfg);
                 setSelectedKarat(serverCfg.primaryKarat);
+            }
+            if (mounted && publicQuote?.workshopPricesMxn) {
+                setServerWorkshopPrices(publicQuote.workshopPricesMxn);
             }
             if (mounted && activeCfg.enabled && isAdmin) {
                 await refreshMarket(activeCfg);
@@ -390,6 +408,7 @@ export const GoldQuoteWidget: React.FC = () => {
             if (detail) {
                 setConfig(detail);
                 setSelectedKarat(detail.primaryKarat);
+                void syncPublicQuote();
             }
         };
         window.addEventListener(GOLD_CONFIG_EVENT, handleConfigEvent);
@@ -399,10 +418,16 @@ export const GoldQuoteWidget: React.FC = () => {
                 const latestCfg = readLocalGoldConfig();
                 if (latestCfg.enabled) refreshMarket(latestCfg);
             } else {
-                void loadGoldConfigFromServer(true).then((latestCfg) => {
+                void Promise.all([
+                    loadGoldConfigFromServer(true),
+                    loadPublicGoldQuoteFromServer(),
+                ]).then(([latestCfg, publicQuote]) => {
                     if (latestCfg) {
                         setConfig(latestCfg);
                         setSelectedKarat(latestCfg.primaryKarat);
+                    }
+                    if (publicQuote?.workshopPricesMxn) {
+                        setServerWorkshopPrices(publicQuote.workshopPricesMxn);
                     }
                 });
             }
@@ -413,7 +438,7 @@ export const GoldQuoteWidget: React.FC = () => {
             window.removeEventListener(GOLD_CONFIG_EVENT, handleConfigEvent);
             window.clearInterval(interval);
         };
-    }, [isAdmin, refreshMarket]);
+    }, [isAdmin, refreshMarket, syncPublicQuote]);
 
     const marketPrices = useMemo(
         () => computeMarketKaratPrices(market.spotUsdOz, market.usdMxn),
@@ -431,8 +456,8 @@ export const GoldQuoteWidget: React.FC = () => {
     );
 
     const workshopPrices = useMemo(
-        () => computeWorkshopKaratPrices(purchaseBasePrices, config),
-        [purchaseBasePrices, config],
+        () => serverWorkshopPrices || computeWorkshopKaratPrices(purchaseBasePrices, config),
+        [serverWorkshopPrices, purchaseBasePrices, config],
     );
 
     if (!config.enabled) {

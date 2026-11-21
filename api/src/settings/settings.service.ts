@@ -109,6 +109,33 @@ export class SettingsService {
     }
   }
 
+  private async fetchCurrencyApiXau(): Promise<{ usd: number | null; mxnPerUsd: number | null }> {
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json',
+      'https://latest.currency-api.pages.dev/v1/currencies/xau.json',
+    ];
+    for (const url of urls) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) continue;
+        const data = (await response.json()) as { xau?: { usd?: unknown; mxn?: unknown } };
+        const usd = Number(data?.xau?.usd);
+        const mxn = Number(data?.xau?.mxn);
+        if (Number.isFinite(usd) && usd >= 500 && usd <= 20_000) {
+          const mxnPerUsd = Number.isFinite(mxn) && mxn > 0 ? mxn / usd : null;
+          return { usd, mxnPerUsd };
+        }
+      } catch {
+        // try next mirror
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return { usd: null, mxnPerUsd: null };
+  }
+
   async getPublicGoldQuote(tenantId: string): Promise<PublicGoldQuote> {
     const cached = this.publicGoldCache.get(tenantId);
     if (cached && cached.expiresAt > Date.now()) return cached.quote;
@@ -128,13 +155,21 @@ export class SettingsService {
       this.fetchNumber('https://api.gold-api.com/price/XAU', readGoldSpot),
       this.fetchNumber('https://open.er-api.com/v6/latest/USD', readUsdMxn),
     ]);
-    const spotUsdOz = spotResult && spotResult >= 500 && spotResult <= 20_000
-      ? spotResult
-      : config.fallbackSpotUsdOz;
-    const usdMxn = fxResult && fxResult >= 5 && fxResult <= 100
-      ? fxResult
-      : config.fallbackUsdMxn;
-    const source: PublicGoldQuote['source'] = spotResult === spotUsdOz && fxResult === usdMxn ? 'live' : 'fallback';
+    let validSpot = spotResult && spotResult >= 500 && spotResult <= 20_000 ? spotResult : null;
+    let validFx = fxResult && fxResult >= 5 && fxResult <= 100 ? fxResult : null;
+
+    // Si api.gold-api.com falla desde el contenedor (p. ej. ENOTFOUND), usar el respaldo XAU de currency-api
+    if (!validSpot || !validFx) {
+      const backup = await this.fetchCurrencyApiXau();
+      if (!validSpot && backup.usd) validSpot = backup.usd;
+      if (!validFx && backup.mxnPerUsd && backup.mxnPerUsd >= 5 && backup.mxnPerUsd <= 100) {
+        validFx = backup.mxnPerUsd;
+      }
+    }
+
+    const spotUsdOz = validSpot ?? config.fallbackSpotUsdOz;
+    const usdMxn = validFx ?? config.fallbackUsdMxn;
+    const source: PublicGoldQuote['source'] = validSpot && validFx ? 'live' : 'fallback';
     const adjustedUsdMxn = Math.max(0.01, usdMxn - config.exchangeRateAdjustmentMxn);
     const market24k = (spotUsdOz * adjustedUsdMxn) / TROY_OUNCE_GRAMS;
     const workshopPricesMxn = Object.fromEntries(
@@ -156,7 +191,9 @@ export class SettingsService {
       source,
       fetchedAt: new Date().toISOString(),
     };
-    this.publicGoldCache.set(tenantId, { expiresAt: Date.now() + 5 * 60_000, quote });
+    if (source === 'live') {
+      this.publicGoldCache.set(tenantId, { expiresAt: Date.now() + 5 * 60_000, quote });
+    }
     return quote;
   }
 
