@@ -1696,6 +1696,15 @@ export class OrdersService {
         ? `\n*Precio Total:* $${totalNum.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`
         : '';
 
+    const atelierName =
+      isReceived || isReady
+        ? (await this.settingsService?.getSetting?.(
+            tenantId,
+            'atelier_name',
+            'CARED',
+          )) || 'CARED'
+        : 'CARED';
+
     let message = '';
     if (context === 'ORDER_CREATED' || context === 'ORDER_CREATED_RESEND') {
       message = `Hola, *${customerName}*
@@ -1711,7 +1720,7 @@ ${trackingUrl}
 
 Gracias por confiar en nuestras manos el cuidado de tus piezas.`;
     } else if (isReceived) {
-      message = `*CARED*
+      message = `*${atelierName}*
 
 *Fecha:* ${dateStr}
 *Cliente:* ${clientName}
@@ -1726,7 +1735,7 @@ ${trackingUrl}
 
 Gracias por su preferencia.`;
     } else if (isReady) {
-      message = `*CARED*
+      message = `*${atelierName}*
 
 *Fecha:* ${dateStr}
 *Cliente:* ${clientName}

@@ -1,9 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { OrderType, PaymentStatus, Prisma, QuoteStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../queue/notification.service';
 import { OrderStrategyFactory } from '../orders/strategies/order-strategy.factory';
+import { SettingsService } from '../settings/settings.service';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { ConvertQuoteDto } from './dto/convert-quote.dto';
 import { allocateOrderCode } from '../orders/order-number';
@@ -12,7 +13,12 @@ const PUBLIC_WEB_URL = process.env.PUBLIC_WEB_URL || 'https://luxuryos.pitayacod
 
 @Injectable()
 export class QuotesService {
-  constructor(private prisma: PrismaService, private notifications: NotificationService, private strategies: OrderStrategyFactory) {}
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationService,
+    private strategies: OrderStrategyFactory,
+    @Optional() private settings?: SettingsService,
+  ) {}
   private readonly include = { client: true, convertedOrder: { select: { id: true, specifications: true } } } as const;
 
   async create(tenantId: string, createdById: string | undefined, dto: CreateQuoteDto) {
@@ -51,7 +57,8 @@ export class QuotesService {
     if (!quote.client.phone) throw new BadRequestException('El cliente no tiene teléfono');
     const link = `${PUBLIC_WEB_URL}/quote/${quote.publicToken}`;
     const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(quote.totalAmount));
-    const content = `Hola, ${quote.client.name}.\n\nCARED preparó la cotización *${quote.quoteCode}*.\n\nDetalle: ${quote.pieceType}\nTotal: ${money}\n\nConsulta, autoriza o descarga tu cotización:\n${link}`;
+    const atelierName = (await this.settings?.getSetting?.(tenantId, 'atelier_name', 'CARED')) || 'CARED';
+    const content = `Hola, ${quote.client.name}.\n\n${atelierName} preparó la cotización *${quote.quoteCode}*.\n\nDetalle: ${quote.pieceType}\nTotal: ${money}\n\nConsulta, autoriza o descarga tu cotización:\n${link}`;
     const result = await this.notifications.sendCustomMessage(tenantId, quote.client.phone, content);
     if (!result.success) throw new BadRequestException('No fue posible preparar el envío por WhatsApp');
     await this.prisma.quote.update({ where: { id }, data: { status: QuoteStatus.SENT, sentAt: new Date() } });
