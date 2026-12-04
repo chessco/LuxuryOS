@@ -70,10 +70,13 @@ export function computeMarketKaratPrices(spotUsdOz: number, usdMxn: number): Rec
     }, {} as Record<GoldKarat, number>);
 }
 
-/** Tipo de cambio informativo (sin descuento aplicado; el cálculo usa directamente la onza en MXN). */
-export function computePurchaseExchangeRate(usdMxn: number, _adjustmentMxn = 0): number {
+/** Tipo de cambio a la compra informativo (TC spot menos ajuste en MXN; default $1 MXN). */
+export function computePurchaseExchangeRate(usdMxn: number, adjustmentMxn: number): number {
     const safeFx = Number.isFinite(usdMxn) && usdMxn > 0 ? usdMxn : DEFAULT_GOLD_CONFIG.fallbackUsdMxn;
-    return Number(safeFx.toFixed(4));
+    const safeAdjustment = Number.isFinite(adjustmentMxn)
+        ? Math.max(0, adjustmentMxn)
+        : DEFAULT_GOLD_CONFIG.exchangeRateAdjustmentMxn;
+    return Number(Math.max(0.01, safeFx - safeAdjustment).toFixed(4));
 }
 
 /** Calcula el precio oficial del taller por gramo en MXN según el modo configurado por Administración. */

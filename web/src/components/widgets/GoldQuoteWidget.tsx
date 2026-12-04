@@ -51,10 +51,10 @@ export const GoldQuoteAdminControls: React.FC<GoldQuoteAdminControlsProps> = ({
         setDraftConfig(config);
     }, [config]);
 
-    const draftPurchaseBasePrices = useMemo(() => {
-        const adjustedFx = computePurchaseExchangeRate(usdMxn, draftConfig.exchangeRateAdjustmentMxn);
-        return computeMarketKaratPrices(spotUsdOz, adjustedFx);
-    }, [spotUsdOz, usdMxn, draftConfig.exchangeRateAdjustmentMxn]);
+    const draftPurchaseBasePrices = useMemo(
+        () => computeMarketKaratPrices(spotUsdOz, usdMxn),
+        [spotUsdOz, usdMxn],
+    );
 
     const draftWorkshopPrices = useMemo(
         () => computeWorkshopKaratPrices(draftPurchaseBasePrices, draftConfig),
@@ -255,6 +255,26 @@ export const GoldQuoteAdminControls: React.FC<GoldQuoteAdminControlsProps> = ({
                     </div>
                 </div>
             )}
+
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/70 bg-background/80 px-3 py-2.5">
+                <label className="text-xs font-bold text-foreground">Ajuste al tipo de cambio (restar MXN):</label>
+                <input
+                    type="number"
+                    min="0"
+                    step="0.05"
+                    value={draftConfig.exchangeRateAdjustmentMxn}
+                    onChange={(e) =>
+                        setDraftConfig((prev) => ({
+                            ...prev,
+                            exchangeRateAdjustmentMxn: Math.max(0, Number(e.target.value)),
+                        }))
+                    }
+                    className="w-28 rounded-xl border border-border bg-background px-3 py-2 text-sm font-black text-foreground outline-none focus:border-indigo-500 tabular-nums"
+                />
+                <span className="text-[11px] text-muted-foreground">
+                    TC compra: <strong className="text-foreground">${computePurchaseExchangeRate(usdMxn, draftConfig.exchangeRateAdjustmentMxn).toFixed(2)}</strong>
+                </span>
+            </div>
 
             <div className="space-y-1.5 rounded-xl border border-border/70 bg-background/80 px-3 py-2.5">
                 <label className="block text-xs font-bold text-foreground">Comentario (opcional):</label>
@@ -459,8 +479,8 @@ export const GoldQuoteWidget: React.FC = () => {
     );
 
     const purchaseBasePrices = useMemo(
-        () => computeMarketKaratPrices(market.spotUsdOz, purchaseExchangeRate),
-        [market.spotUsdOz, purchaseExchangeRate],
+        () => computeMarketKaratPrices(market.spotUsdOz, market.usdMxn),
+        [market.spotUsdOz, market.usdMxn],
     );
 
     const workshopPrices = useMemo(
@@ -607,9 +627,9 @@ export const GoldQuoteWidget: React.FC = () => {
                         <div className="flex items-center gap-2 text-right shrink-0">
                             <span
                                 className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-md tabular-nums"
-                                title="Tipo de cambio USD/MXN informativo"
+                                title={`USD/MXN $${market.usdMxn.toFixed(2)} - $${config.exchangeRateAdjustmentMxn.toFixed(2)} ajuste`}
                             >
-                                TC ${market.usdMxn.toFixed(2)}
+                                TC Compra ${purchaseExchangeRate.toFixed(2)}
                             </span>
                             <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
                                 Mkt {formatMxn(activeMarketPrice, 0)}
@@ -787,8 +807,8 @@ export const GoldQuoteWidget: React.FC = () => {
                                             <p className="text-sm sm:text-base font-black text-foreground tabular-nums mt-0.5">
                                                 ${market.usdMxn.toFixed(2)} MXN
                                             </p>
-                                            <p className="text-[10px] font-bold text-muted-foreground mt-0.5">
-                                                Solo informativo
+                                            <p className="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                                                TC compra ${purchaseExchangeRate.toFixed(2)}
                                             </p>
                                         </div>
                                         <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3">
