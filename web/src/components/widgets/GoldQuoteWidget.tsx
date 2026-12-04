@@ -856,7 +856,6 @@ export const GoldQuoteWidget: React.FC = () => {
                                             { grams: '5', label: '5g' },
                                             { grams: '10', label: '10g' },
                                             { grams: '15', label: '15g' },
-                                            { grams: '21.5', label: 'Centenario' },
                                         ].map(({ grams, label }) => (
                                             <button
                                                 key={grams}

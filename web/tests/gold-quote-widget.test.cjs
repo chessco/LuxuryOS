@@ -77,8 +77,8 @@ test('GoldQuoteWidget separates Seller purchase calculator from Admin market/dis
   assert.match(goldWidgetSource, /\{isAdmin && \(/);
 });
 
-test('GoldQuoteWidget offers a Centenario preset worth 21.5 grams and 21.5K between 18K and 24K', () => {
-  assert.match(goldWidgetSource, /grams:\s*['"]21\.5['"],\s*label:\s*['"]Centenario['"]/);
+test('GoldQuoteWidget places Centenario (21.5K) between 18K and 24K without a duplicate gram preset', () => {
+  assert.ok(!goldWidgetSource.includes("label: 'Centenario'"), 'Centenario must not be in the grams preset row');
   assert.match(goldWidgetSource, /onClick=\{\(\) => setCalcGrams\(grams\)\}/);
   assert.match(goldWidgetSource, /grid-cols-5/);
   assert.match(goldWidgetSource, /CENTENARIO_PURITY = 21\.5 \/ 24/);
