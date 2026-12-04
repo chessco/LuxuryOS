@@ -13,6 +13,7 @@ interface GoldQuoteConfig {
   manualPricesMxn: Record<GoldKarat, number>;
   fallbackSpotUsdOz: number;
   fallbackUsdMxn: number;
+  comment?: string;
 }
 
 export interface PublicGoldQuote {
@@ -21,6 +22,7 @@ export interface PublicGoldQuote {
   workshopPricesMxn: Record<GoldKarat, number>;
   source: 'live' | 'cached' | 'fallback';
   fetchedAt: string;
+  comment?: string;
 }
 
 const GOLD_CONFIG_KEY = 'gold_quote_config';
@@ -41,6 +43,7 @@ const DEFAULT_GOLD_CONFIG: GoldQuoteConfig = {
   manualPricesMxn: { '10K': 790, '14K': 1105, '18K': 1420, '24K': 1895 },
   fallbackSpotUsdOz: 2650,
   fallbackUsdMxn: 20.2,
+  comment: '',
 };
 
 const readGoldSpot = (value: unknown): number => {
@@ -88,6 +91,7 @@ export class SettingsService {
         ) as Record<GoldKarat, number>,
         fallbackSpotUsdOz: Number(parsed.fallbackSpotUsdOz) > 0 ? Number(parsed.fallbackSpotUsdOz) : DEFAULT_GOLD_CONFIG.fallbackSpotUsdOz,
         fallbackUsdMxn: Number(parsed.fallbackUsdMxn) > 0 ? Number(parsed.fallbackUsdMxn) : DEFAULT_GOLD_CONFIG.fallbackUsdMxn,
+        comment: typeof parsed.comment === 'string' ? parsed.comment.trim() : '',
       };
     } catch {
       return DEFAULT_GOLD_CONFIG;
@@ -148,6 +152,7 @@ export class SettingsService {
         workshopPricesMxn: config.manualPricesMxn,
         source: 'fallback',
         fetchedAt: new Date().toISOString(),
+        comment: config.comment || '',
       };
     }
 
@@ -190,6 +195,7 @@ export class SettingsService {
       workshopPricesMxn,
       source,
       fetchedAt: new Date().toISOString(),
+      comment: config.comment || '',
     };
     if (source === 'live') {
       this.publicGoldCache.set(tenantId, { expiresAt: Date.now() + 5 * 60_000, quote });

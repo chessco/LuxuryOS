@@ -276,6 +276,23 @@ export const GoldQuoteAdminControls: React.FC<GoldQuoteAdminControlsProps> = ({
                 </span>
             </div>
 
+            <div className="space-y-1.5 rounded-xl border border-border/70 bg-background/80 px-3 py-2.5">
+                <label className="block text-xs font-bold text-foreground">Comentario (opcional):</label>
+                <input
+                    type="text"
+                    maxLength={180}
+                    value={draftConfig.comment || ''}
+                    onChange={(e) =>
+                        setDraftConfig((prev) => ({
+                            ...prev,
+                            comment: e.target.value,
+                        }))
+                    }
+                    placeholder="Ej. Solo oro limpio, consultar gerencia arriba de 20g..."
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground outline-none focus:border-indigo-500"
+                />
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="text-[11px]">
                     {saveMessage && (
@@ -361,11 +378,15 @@ export const GoldQuoteWidget: React.FC = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [calcGrams, setCalcGrams] = useState<string>('5');
     const [serverWorkshopPrices, setServerWorkshopPrices] = useState<Record<GoldKarat, number> | null>(null);
+    const [serverComment, setServerComment] = useState<string | null>(null);
 
     const syncPublicQuote = useCallback(async () => {
         const publicQuote = await loadPublicGoldQuoteFromServer();
         if (publicQuote?.workshopPricesMxn) {
             setServerWorkshopPrices(publicQuote.workshopPricesMxn);
+        }
+        if (typeof publicQuote?.comment === 'string') {
+            setServerComment(publicQuote.comment);
         }
     }, []);
 
@@ -396,6 +417,9 @@ export const GoldQuoteWidget: React.FC = () => {
             }
             if (mounted && publicQuote?.workshopPricesMxn) {
                 setServerWorkshopPrices(publicQuote.workshopPricesMxn);
+            }
+            if (mounted && typeof publicQuote?.comment === 'string') {
+                setServerComment(publicQuote.comment);
             }
             if (mounted && activeCfg.enabled && isAdmin) {
                 await refreshMarket(activeCfg);
@@ -428,6 +452,9 @@ export const GoldQuoteWidget: React.FC = () => {
                     }
                     if (publicQuote?.workshopPricesMxn) {
                         setServerWorkshopPrices(publicQuote.workshopPricesMxn);
+                    }
+                    if (typeof publicQuote?.comment === 'string') {
+                        setServerComment(publicQuote.comment);
                     }
                 });
             }
@@ -466,6 +493,7 @@ export const GoldQuoteWidget: React.FC = () => {
 
     const activeWorkshopPrice = workshopPrices[selectedKarat];
     const activeMarketPrice = marketPrices[selectedKarat];
+    const activeComment = String(isAdmin ? (config.comment || serverComment || '') : (serverComment ?? config.comment ?? '')).trim();
 
     const gramsNumeric = Math.max(0, Number(calcGrams) || 0);
     const calcMarketTotal = gramsNumeric * activeMarketPrice;
@@ -589,13 +617,25 @@ export const GoldQuoteWidget: React.FC = () => {
                     </div>
 
                     {isAdmin && (
-                        <div className="text-right shrink-0">
+                        <div className="flex items-center gap-2 text-right shrink-0">
+                            <span
+                                className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-md tabular-nums"
+                                title={`USD/MXN $${market.usdMxn.toFixed(2)} - $${config.exchangeRateAdjustmentMxn.toFixed(2)} ajuste`}
+                            >
+                                TC Compra ${purchaseExchangeRate.toFixed(2)}
+                            </span>
                             <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
                                 Mkt {formatMxn(activeMarketPrice, 0)}
                             </span>
                         </div>
                     )}
                 </div>
+
+                {activeComment && (
+                    <p className="mb-2 text-[10px] font-medium text-muted-foreground bg-muted/50 border border-border/60 rounded-lg px-2 py-1 leading-snug truncate" title={activeComment}>
+                        {activeComment}
+                    </p>
+                )}
 
                 {/* Fila inferior: Selector táctil rápido 10K / 14K / 18K / 24K */}
                 <div className="grid grid-cols-4 gap-1">
@@ -697,6 +737,12 @@ export const GoldQuoteWidget: React.FC = () => {
 
                             {/* Contenido desplazable */}
                             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+                                {activeComment && (
+                                    <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 text-xs font-medium text-foreground flex items-start gap-2">
+                                        <span className="material-symbols-outlined text-[16px] text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">comment</span>
+                                        <span>{activeComment}</span>
+                                    </div>
+                                )}
                                 {/* Indicadores Spot & Tipo de Cambio SOLO para Admin */}
                                 {isAdmin && (
                                     <div className="grid grid-cols-3 gap-2 sm:gap-3">

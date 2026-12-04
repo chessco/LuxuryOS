@@ -13,6 +13,7 @@ export interface GoldQuoteConfig {
     manualPricesMxn: Record<GoldKarat, number>;
     fallbackSpotUsdOz: number;
     fallbackUsdMxn: number;
+    comment?: string;
     updatedAt?: string;
     updatedBy?: string;
 }
@@ -53,6 +54,7 @@ export const DEFAULT_GOLD_CONFIG: GoldQuoteConfig = {
     },
     fallbackSpotUsdOz: 2650,
     fallbackUsdMxn: 20.2,
+    comment: '',
 };
 
 /** Calcula el precio de mercado por gramo en MXN para cada quilataje a partir de Spot USD/oz y USD/MXN. */
@@ -145,6 +147,7 @@ export function parseGoldConfig(raw: unknown): GoldQuoteConfig {
             },
             fallbackSpotUsdOz: Number(p.fallbackSpotUsdOz) > 0 ? Number(p.fallbackSpotUsdOz) : DEFAULT_GOLD_CONFIG.fallbackSpotUsdOz,
             fallbackUsdMxn: Number(p.fallbackUsdMxn) > 0 ? Number(p.fallbackUsdMxn) : DEFAULT_GOLD_CONFIG.fallbackUsdMxn,
+            comment: typeof p.comment === 'string' ? p.comment.trim() : '',
             updatedAt: p.updatedAt,
             updatedBy: p.updatedBy,
         };
@@ -203,6 +206,7 @@ export async function loadPublicGoldQuoteFromServer(): Promise<PublicGoldQuoteRe
             },
             source: data.source || 'live',
             fetchedAt: data.fetchedAt || new Date().toISOString(),
+            comment: typeof data.comment === 'string' ? data.comment.trim() : '',
         };
     } catch {
         return null;
@@ -234,6 +238,7 @@ export async function loadGoldConfigFromServer(force = false): Promise<GoldQuote
                     manualPricesMxn: data?.workshopPricesMxn,
                     marginPercent: 0,
                     marginFixedMxn: 0,
+                    comment: typeof data?.comment === 'string' ? data.comment.trim() : '',
                 });
                 lastServerAudience = audience;
                 saveLocalGoldConfig(parsed);

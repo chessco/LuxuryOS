@@ -68,6 +68,9 @@ test('GoldQuoteWidget separates Seller purchase calculator from Admin market/dis
   assert.match(goldWidgetSource, /Calculadora de Compra de Oro/);
   assert.match(goldWidgetSource, /Oferta de Compra/);
   assert.match(goldWidgetSource, /TC compra/);
+  assert.match(goldWidgetSource, /TC Compra \$\{purchaseExchangeRate\.toFixed\(2\)\}/);
+  assert.match(goldWidgetSource, /Comentario \(opcional\):/);
+  assert.match(goldWidgetSource, /activeComment/);
   assert.match(goldWidgetSource, /calculate/);
   assert.match(goldWidgetSource, /if \(!config\.enabled\)/);
   assert.match(goldWidgetSource, /\{isAdmin && \(/);
