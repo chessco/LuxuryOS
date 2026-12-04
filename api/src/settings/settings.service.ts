@@ -175,8 +175,8 @@ export class SettingsService {
     const spotUsdOz = validSpot ?? config.fallbackSpotUsdOz;
     const usdMxn = validFx ?? config.fallbackUsdMxn;
     const source: PublicGoldQuote['source'] = validSpot && validFx ? 'live' : 'fallback';
-    const adjustedUsdMxn = Math.max(0.01, usdMxn - config.exchangeRateAdjustmentMxn);
-    const market24k = (spotUsdOz * adjustedUsdMxn) / TROY_OUNCE_GRAMS;
+    const spotMxnOz = spotUsdOz * usdMxn;
+    const market24k = spotMxnOz / TROY_OUNCE_GRAMS;
     const workshopPricesMxn = Object.fromEntries(
       Object.entries(GOLD_PURITY).map(([karat, purity]) => {
         const key = karat as GoldKarat;

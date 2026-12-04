@@ -20,6 +20,7 @@ export interface GoldQuoteConfig {
 
 export interface GoldMarketSnapshot {
     spotUsdOz: number;
+    spotMxnOz?: number;
     usdMxn: number;
     previousMxn24k?: number;
     changePercent?: number;
@@ -69,13 +70,10 @@ export function computeMarketKaratPrices(spotUsdOz: number, usdMxn: number): Rec
     }, {} as Record<GoldKarat, number>);
 }
 
-/** Tipo de cambio conservador usado para calcular ofertas de compra de oro. */
-export function computePurchaseExchangeRate(usdMxn: number, adjustmentMxn: number): number {
+/** Tipo de cambio informativo (sin descuento aplicado; el cálculo usa directamente la onza en MXN). */
+export function computePurchaseExchangeRate(usdMxn: number, _adjustmentMxn = 0): number {
     const safeFx = Number.isFinite(usdMxn) && usdMxn > 0 ? usdMxn : DEFAULT_GOLD_CONFIG.fallbackUsdMxn;
-    const safeAdjustment = Number.isFinite(adjustmentMxn)
-        ? Math.max(0, adjustmentMxn)
-        : DEFAULT_GOLD_CONFIG.exchangeRateAdjustmentMxn;
-    return Number(Math.max(0.01, safeFx - safeAdjustment).toFixed(4));
+    return Number(safeFx.toFixed(4));
 }
 
 /** Calcula el precio oficial del taller por gramo en MXN según el modo configurado por Administración. */
@@ -342,6 +340,7 @@ export async function fetchLiveGoldMarket(config: GoldQuoteConfig): Promise<Gold
 
         return saveSnapshot({
             spotUsdOz: Number(liveSpotUsd.toFixed(2)),
+            spotMxnOz: Number((liveSpotUsd * usdMxn).toFixed(2)),
             usdMxn: Number(usdMxn.toFixed(4)),
             previousMxn24k: baseline24k,
             changePercent,

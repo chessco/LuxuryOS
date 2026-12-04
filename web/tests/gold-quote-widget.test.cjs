@@ -47,7 +47,7 @@ test('goldQuoteUtils exposes 4 karats, 3 pricing modes, enabled flag, and /setti
   assert.match(goldUtilsSource, /pricingMode:\s*'MANUAL'/);
   assert.match(goldUtilsSource, /31\.1034768/);
   assert.match(goldUtilsSource, /exchangeRateAdjustmentMxn:\s*1/);
-  assert.match(goldUtilsSource, /safeFx\s*-\s*safeAdjustment/);
+  assert.match(goldUtilsSource, /Number\(safeFx\.toFixed\(4\)\)/);
   assert.match(goldUtilsSource, /1\s*-\s*pct\s*\/\s*100/);
 });
 
@@ -67,8 +67,9 @@ test('GoldQuoteWidget separates Seller purchase calculator from Admin market/dis
   assert.match(goldWidgetSource, /isAdmin/);
   assert.match(goldWidgetSource, /Calculadora de Compra de Oro/);
   assert.match(goldWidgetSource, /Oferta de Compra/);
-  assert.match(goldWidgetSource, /TC compra/);
-  assert.match(goldWidgetSource, /TC Compra \$\{purchaseExchangeRate\.toFixed\(2\)\}/);
+  assert.match(goldWidgetSource, /Solo informativo/);
+  assert.match(goldWidgetSource, /TC \$\{market\.usdMxn\.toFixed\(2\)\}/);
+  assert.match(goldWidgetSource, /Spot XAU \/ Oz \(MXN\)/);
   assert.match(goldWidgetSource, /Comentario \(opcional\):/);
   assert.match(goldWidgetSource, /activeComment/);
   assert.match(goldWidgetSource, /calculate/);
@@ -79,6 +80,8 @@ test('GoldQuoteWidget separates Seller purchase calculator from Admin market/dis
 test('GoldQuoteWidget offers a Centenario preset worth 21.5 grams', () => {
   assert.match(goldWidgetSource, /grams:\s*['"]21\.5['"],\s*label:\s*['"]Centenario['"]/);
   assert.match(goldWidgetSource, /onClick=\{\(\) => setCalcGrams\(grams\)\}/);
+  assert.match(goldWidgetSource, /grid-cols-5/);
+  assert.match(goldWidgetSource, /workshopPrices\['24K'\] \* 21\.5/);
 });
 
 test('WidgetDock hosts GoldQuoteWidget, respects visibility, and supports extensible widgets', () => {
