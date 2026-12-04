@@ -977,8 +977,11 @@ export class OrdersService {
         specifications: true,
         client: { select: { name: true, phone: true } },
       },
-      orderBy: { createdAt: 'desc' },
     });
+
+    // Ordenar en memoria tras proyectar: evita que MySQL sature sort_buffer_size (error 1038)
+    // al ordenar filas con columnas JSON/TEXT (specifications, notes).
+    orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return orders.map((order) => {
       const specifications = (order.specifications || {}) as Record<string, any>;

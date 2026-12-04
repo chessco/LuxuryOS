@@ -11,5 +11,6 @@ describe('order search index contract', () => {
     expect(method).toContain('where: { tenantId');
     expect(method).toContain('orderCode: specifications.orderCode');
     expect(method).not.toContain('imageUrl: true');
+    expect(method).not.toContain('orderBy:');
   });
 });
