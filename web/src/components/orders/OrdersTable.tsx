@@ -307,14 +307,14 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                     <thead>
                         <tr className="border-b border-zinc-100 dark:border-zinc-800/50 bg-zinc-50 dark:bg-zinc-900/60 transition-colors">
                             <HeaderTh label="Pedido" sortKey="id" />
+                            <HeaderTh label="Cliente" sortKey="client" />
+                            <HeaderTh label="Descripción" sortKey="item" />
+                            <HeaderTh label="Estado" sortKey="status" />
                             <HeaderTh label="Semáforo" sortKey="urgency" />
                             <HeaderTh label="Fecha Entrega" sortKey="promisedDate" />
                             <HeaderTh label="Prioridad" sortKey="priority" />
-                            <HeaderTh label="Cliente" sortKey="client" />
-                            <HeaderTh label="Descripción" sortKey="item" />
                             <HeaderTh label="Asignado a" sortKey="jeweler" />
                             <HeaderTh label="Mano de Obra" sortKey="laborCost" />
-                            <HeaderTh label="Estado" sortKey="status" />
                             {isSystemAdmin && <th className="px-6 py-5 w-14"></th>}
                         </tr>
                     </thead>
@@ -330,140 +330,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                                     <span className="text-zinc-900 dark:text-white text-xs font-black tracking-wider uppercase transition-colors">{order.orderCode || formatOrderCode(order)}</span>
                                 </td>
 
-                                {/* 2. Semáforo de Fechas (RF-03) */}
-                                <td className="px-6 py-5" onClick={stopPropagationTouch}>
-                                    {(() => {
-                                        const traffic = getTrafficLight(order);
-                                        if (traffic.color === 'RED') {
-                                            return (
-                                                <div
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-xs"
-                                                    title={traffic.description}
-                                                >
-                                                    <span className="size-2 rounded-full bg-rose-500 animate-pulse" />
-                                                    <span>{traffic.label}</span>
-                                                </div>
-                                            );
-                                        }
-                                        if (traffic.color === 'YELLOW') {
-                                            return (
-                                                <div
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-xs"
-                                                    title={traffic.description}
-                                                >
-                                                    <span className="size-2 rounded-full bg-amber-500" />
-                                                    <span>{traffic.label}</span>
-                                                </div>
-                                            );
-                                        }
-                                        if (traffic.color === 'GREEN') {
-                                            return (
-                                                <div
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-xs"
-                                                    title={traffic.description}
-                                                >
-                                                    <span className="size-2 rounded-full bg-emerald-500" />
-                                                    <span>{traffic.label}</span>
-                                                </div>
-                                            );
-                                        }
-                                        return (
-                                            <div
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-muted-foreground bg-muted/40 border border-border/50"
-                                                title={traffic.description}
-                                            >
-                                                <span>{traffic.label}</span>
-                                            </div>
-                                        );
-                                    })()}
-                                </td>
-
-                                {/* 2. Fecha Entrega */}
-                                <td
-                                    className="px-6 py-5"
-                                    onClick={stopPropagationTouch}
-                                    onTouchStart={stopPropagationTouch}
-                                    onTouchEnd={stopPropagationTouch}
-                                    onPointerDown={stopPropagationTouch}
-                                >
-                                    {isJoyero ? (
-                                        <div
-                                            className="relative flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20 w-fit"
-                                            title="Fecha de entrega (Solo lectura para rol Joyero)"
-                                        >
-                                            <span className="material-symbols-outlined text-[13px]">event</span>
-                                            <span className="text-[11px] font-black tracking-tight">{order.promisedDate || order.deliveredDate || '—'}</span>
-                                        </div>
-                                    ) : (
-                                        <div
-                                            className="relative flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 active:scale-95 px-2.5 py-1 rounded-lg border border-emerald-500/20 w-fit transition-all cursor-pointer group/date"
-                                            title="Tocar para cambiar fecha de entrega"
-                                        >
-                                            <span className="material-symbols-outlined text-[13px]">event</span>
-                                            <span className="text-[11px] font-black tracking-tight">{order.promisedDate || order.deliveredDate || '—'}</span>
-                                            <input
-                                                type="date"
-                                                value={getInputValueForPromisedDate(order)}
-                                                onChange={async (e) => {
-                                                    const val = e.target.value;
-                                                    try {
-                                                        await OrdersService.updateOrder(order.id, { promisedAt: val ? new Date(val + 'T12:00:00.000Z').toISOString() : null });
-                                                        if (onRefresh) onRefresh();
-                                                    } catch (err) {
-                                                        console.error("Error updating promisedAt date:", err);
-                                                        alert("Error al cambiar fecha de entrega");
-                                                    }
-                                                }}
-                                                onClick={stopPropagationTouch}
-                                                onTouchStart={stopPropagationTouch}
-                                                onTouchEnd={stopPropagationTouch}
-                                                onPointerDown={stopPropagationTouch}
-                                                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10"
-                                                title="Cambiar fecha de entrega"
-                                            />
-                                        </div>
-                                    )}
-                                </td>
-
-                                {/* 3. Prioridad */}
-                                <td
-                                    className="px-6 py-5"
-                                    onClick={stopPropagationTouch}
-                                    onTouchStart={stopPropagationTouch}
-                                    onTouchEnd={stopPropagationTouch}
-                                    onPointerDown={stopPropagationTouch}
-                                >
-                                    <select
-                                        value={(order.priority || 'MEDIA').toUpperCase()}
-                                        onChange={async (e) => {
-                                            const newPriority = e.target.value;
-                                            try {
-                                                await OrdersService.updateOrder(order.id, { priority: newPriority });
-                                                if (onRefresh) onRefresh();
-                                            } catch (err) {
-                                                console.error("Error updating priority:", err);
-                                            }
-                                        }}
-                                        onClick={stopPropagationTouch}
-                                        onTouchStart={stopPropagationTouch}
-                                        onTouchEnd={stopPropagationTouch}
-                                        onPointerDown={stopPropagationTouch}
-                                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest cursor-pointer outline-none border transition-all shadow-sm ${
-                                            (order.priority || '').toUpperCase() === 'ALTA'
-                                                ? 'bg-amber-400 text-black border-amber-500 font-black'
-                                                : (order.priority || '').toUpperCase() === 'MEDIA'
-                                                ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 font-bold'
-                                                : 'bg-muted text-muted-foreground border-border font-medium'
-                                        }`}
-                                        title="Cambiar prioridad"
-                                    >
-                                        <option value="BAJA" className="bg-background text-foreground">! BAJA</option>
-                                        <option value="MEDIA" className="bg-background text-foreground">! MEDIA</option>
-                                        <option value="ALTA" className="bg-background font-bold text-amber-500">! ALTA ⚡</option>
-                                    </select>
-                                </td>
-
-                                {/* 4. Cliente */}
+                                {/* 2. Cliente */}
                                 <td className="px-6 py-5">
                                     <div className="flex items-center gap-2.5">
                                         <div className={`size-7 rounded-full flex items-center justify-center text-[9px] font-black border border-zinc-100 dark:border-zinc-800 transition-colors ${order.initialsColor || 'bg-zinc-50 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'}`}>
@@ -487,25 +354,12 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                                     </div>
                                 </td>
 
-                                {/* 5. Descripción */}
+                                {/* 3. Descripción */}
                                 <td className="px-6 py-5">
                                     <span className="text-zinc-800 dark:text-zinc-200 text-xs font-bold transition-colors">{order.description || order.item}</span>
                                 </td>
 
-                                {/* 6. Asignado a */}
-                                <td className="px-6 py-5">
-                                    <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                                        <span className="material-symbols-outlined text-[15px] text-indigo-500">assignment_ind</span>
-                                        <span>{displayAssignedUser(order.jeweler || order.specifications?.assignedTo || order.specifications?.assignedJeweler)}</span>
-                                    </div>
-                                </td>
-
-                                {/* 7. Mano de Obra */}
-                                <td className="px-6 py-5">
-                                    <span className="text-zinc-900 dark:text-white font-black text-xs tracking-tight transition-colors">{order.laborCost || order.value}</span>
-                                </td>
-
-                                {/* 7. Estado */}
+                                {/* 4. Estado */}
                                 <td
                                     className="px-6 py-5"
                                     onClick={(e) => e.stopPropagation()}
@@ -586,6 +440,152 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                                             </select>
                                         );
                                     })()}
+                                </td>
+
+                                {/* 5. Semáforo de Fechas (RF-03) */}
+                                <td className="px-6 py-5" onClick={stopPropagationTouch}>
+                                    {(() => {
+                                        const traffic = getTrafficLight(order);
+                                        if (traffic.color === 'RED') {
+                                            return (
+                                                <div
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-xs"
+                                                    title={traffic.description}
+                                                >
+                                                    <span className="size-2 rounded-full bg-rose-500 animate-pulse" />
+                                                    <span>{traffic.label}</span>
+                                                </div>
+                                            );
+                                        }
+                                        if (traffic.color === 'YELLOW') {
+                                            return (
+                                                <div
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-xs"
+                                                    title={traffic.description}
+                                                >
+                                                    <span className="size-2 rounded-full bg-amber-500" />
+                                                    <span>{traffic.label}</span>
+                                                </div>
+                                            );
+                                        }
+                                        if (traffic.color === 'GREEN') {
+                                            return (
+                                                <div
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-xs"
+                                                    title={traffic.description}
+                                                >
+                                                    <span className="size-2 rounded-full bg-emerald-500" />
+                                                    <span>{traffic.label}</span>
+                                                </div>
+                                            );
+                                        }
+                                        return (
+                                            <div
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-muted-foreground bg-muted/40 border border-border/50"
+                                                title={traffic.description}
+                                            >
+                                                <span>{traffic.label}</span>
+                                            </div>
+                                        );
+                                    })()}
+                                </td>
+
+                                {/* 6. Fecha Entrega */}
+                                <td
+                                    className="px-6 py-5"
+                                    onClick={stopPropagationTouch}
+                                    onTouchStart={stopPropagationTouch}
+                                    onTouchEnd={stopPropagationTouch}
+                                    onPointerDown={stopPropagationTouch}
+                                >
+                                    {isJoyero ? (
+                                        <div
+                                            className="relative flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20 w-fit"
+                                            title="Fecha de entrega (Solo lectura para rol Joyero)"
+                                        >
+                                            <span className="material-symbols-outlined text-[13px]">event</span>
+                                            <span className="text-[11px] font-black tracking-tight">{order.promisedDate || order.deliveredDate || '—'}</span>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            className="relative flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 active:scale-95 px-2.5 py-1 rounded-lg border border-emerald-500/20 w-fit transition-all cursor-pointer group/date"
+                                            title="Tocar para cambiar fecha de entrega"
+                                        >
+                                            <span className="material-symbols-outlined text-[13px]">event</span>
+                                            <span className="text-[11px] font-black tracking-tight">{order.promisedDate || order.deliveredDate || '—'}</span>
+                                            <input
+                                                type="date"
+                                                value={getInputValueForPromisedDate(order)}
+                                                onChange={async (e) => {
+                                                    const val = e.target.value;
+                                                    try {
+                                                        await OrdersService.updateOrder(order.id, { promisedAt: val ? new Date(val + 'T12:00:00.000Z').toISOString() : null });
+                                                        if (onRefresh) onRefresh();
+                                                    } catch (err) {
+                                                        console.error("Error updating promisedAt date:", err);
+                                                        alert("Error al cambiar fecha de entrega");
+                                                    }
+                                                }}
+                                                onClick={stopPropagationTouch}
+                                                onTouchStart={stopPropagationTouch}
+                                                onTouchEnd={stopPropagationTouch}
+                                                onPointerDown={stopPropagationTouch}
+                                                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10"
+                                                title="Cambiar fecha de entrega"
+                                            />
+                                        </div>
+                                    )}
+                                </td>
+
+                                {/* 7. Prioridad */}
+                                <td
+                                    className="px-6 py-5"
+                                    onClick={stopPropagationTouch}
+                                    onTouchStart={stopPropagationTouch}
+                                    onTouchEnd={stopPropagationTouch}
+                                    onPointerDown={stopPropagationTouch}
+                                >
+                                    <select
+                                        value={(order.priority || 'MEDIA').toUpperCase()}
+                                        onChange={async (e) => {
+                                            const newPriority = e.target.value;
+                                            try {
+                                                await OrdersService.updateOrder(order.id, { priority: newPriority });
+                                                if (onRefresh) onRefresh();
+                                            } catch (err) {
+                                                console.error("Error updating priority:", err);
+                                            }
+                                        }}
+                                        onClick={stopPropagationTouch}
+                                        onTouchStart={stopPropagationTouch}
+                                        onTouchEnd={stopPropagationTouch}
+                                        onPointerDown={stopPropagationTouch}
+                                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest cursor-pointer outline-none border transition-all shadow-sm ${
+                                            (order.priority || '').toUpperCase() === 'ALTA'
+                                                ? 'bg-amber-400 text-black border-amber-500 font-black'
+                                                : (order.priority || '').toUpperCase() === 'MEDIA'
+                                                ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 font-bold'
+                                                : 'bg-muted text-muted-foreground border-border font-medium'
+                                        }`}
+                                        title="Cambiar prioridad"
+                                    >
+                                        <option value="BAJA" className="bg-background text-foreground">! BAJA</option>
+                                        <option value="MEDIA" className="bg-background text-foreground">! MEDIA</option>
+                                        <option value="ALTA" className="bg-background font-bold text-amber-500">! ALTA ⚡</option>
+                                    </select>
+                                </td>
+
+                                {/* 8. Asignado a */}
+                                <td className="px-6 py-5">
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                                        <span className="material-symbols-outlined text-[15px] text-indigo-500">assignment_ind</span>
+                                        <span>{displayAssignedUser(order.jeweler || order.specifications?.assignedTo || order.specifications?.assignedJeweler)}</span>
+                                    </div>
+                                </td>
+
+                                {/* 9. Mano de Obra */}
+                                <td className="px-6 py-5">
+                                    <span className="text-zinc-900 dark:text-white font-black text-xs tracking-tight transition-colors">{order.laborCost || order.value}</span>
                                 </td>
 
                                 {isSystemAdmin && (
