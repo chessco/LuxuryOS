@@ -77,11 +77,15 @@ test('GoldQuoteWidget separates Seller purchase calculator from Admin market/dis
   assert.match(goldWidgetSource, /\{isAdmin && \(/);
 });
 
-test('GoldQuoteWidget offers a Centenario preset worth 21.5 grams', () => {
+test('GoldQuoteWidget offers a Centenario preset worth 21.5 grams and 21.5K between 18K and 24K', () => {
   assert.match(goldWidgetSource, /grams:\s*['"]21\.5['"],\s*label:\s*['"]Centenario['"]/);
   assert.match(goldWidgetSource, /onClick=\{\(\) => setCalcGrams\(grams\)\}/);
   assert.match(goldWidgetSource, /grid-cols-5/);
-  assert.match(goldWidgetSource, /workshopPrices\['24K'\] \* 21\.5/);
+  assert.match(goldWidgetSource, /CENTENARIO_PURITY = 21\.5 \/ 24/);
+  const idx18k = goldWidgetSource.indexOf("(['10K', '14K', '18K']");
+  const idxCent = goldWidgetSource.indexOf('title="Centenario (21.5K)"');
+  const idx24k = goldWidgetSource.indexOf("onClick={(e) => handleSelectKarat('24K', e)}");
+  assert.ok(idx18k > 0 && idxCent > idx18k && idx24k > idxCent, 'Centenario must appear between 18K and 24K');
 });
 
 test('WidgetDock hosts GoldQuoteWidget, respects visibility, and supports extensible widgets', () => {

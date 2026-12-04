@@ -344,6 +344,7 @@ export const GoldQuoteWidget: React.FC = () => {
 
     const [config, setConfig] = useState<GoldQuoteConfig>(() => readLocalGoldConfig());
     const [selectedKarat, setSelectedKarat] = useState<GoldKarat>(config.primaryKarat);
+    const [isCentenarioSelected, setIsCentenarioSelected] = useState(false);
     const [market, setMarket] = useState<GoldMarketSnapshot>(() => {
         return (
             readCachedMarket() || {
@@ -471,8 +472,12 @@ export const GoldQuoteWidget: React.FC = () => {
         return null;
     }
 
-    const activeWorkshopPrice = workshopPrices[selectedKarat];
-    const activeMarketPrice = marketPrices[selectedKarat];
+    const CENTENARIO_PURITY = 21.5 / 24;
+    const centenarioWorkshopPrice = Number((workshopPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
+    const centenarioMarketPrice = Number((marketPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
+    const activeKaratLabel = isCentenarioSelected ? 'Centenario (21.5K)' : selectedKarat;
+    const activeWorkshopPrice = isCentenarioSelected ? centenarioWorkshopPrice : workshopPrices[selectedKarat];
+    const activeMarketPrice = isCentenarioSelected ? centenarioMarketPrice : marketPrices[selectedKarat];
     const spotMxnOz = market.spotMxnOz && market.spotMxnOz > 0 ? market.spotMxnOz : market.spotUsdOz * market.usdMxn;
     const activeComment = String(isAdmin ? (config.comment || serverComment || '') : (serverComment ?? config.comment ?? '')).trim();
 
@@ -490,6 +495,7 @@ export const GoldQuoteWidget: React.FC = () => {
 
     const handleSelectKarat = (karat: GoldKarat, e?: React.MouseEvent) => {
         if (e) e.stopPropagation();
+        setIsCentenarioSelected(false);
         setSelectedKarat(karat);
     };
 
@@ -589,7 +595,7 @@ export const GoldQuoteWidget: React.FC = () => {
                 <div className="flex items-baseline justify-between gap-2 mb-2">
                     <div className="flex items-baseline gap-1.5 min-w-0">
                         <span className="text-[11px] font-black uppercase text-amber-600 dark:text-amber-400">
-                            {selectedKarat} Compra
+                            {isCentenarioSelected ? 'Centenario' : selectedKarat} Compra
                         </span>
                         <span className="text-lg sm:text-xl font-black tracking-tight text-foreground tabular-nums leading-none">
                             {formatMxn(activeWorkshopPrice, 0)}
@@ -618,10 +624,10 @@ export const GoldQuoteWidget: React.FC = () => {
                     </p>
                 )}
 
-                {/* Fila inferior: Selector táctil rápido 10K / 14K / 18K / 24K + Centenario */}
+                {/* Fila inferior: Selector táctil rápido 10K / 14K / 18K / Centenario (21.5K) / 24K */}
                 <div className="grid grid-cols-5 gap-1">
-                    {KARAT_LIST.map(({ karat }) => {
-                        const isActive = karat === selectedKarat;
+                    {(['10K', '14K', '18K'] as GoldKarat[]).map((karat) => {
+                        const isActive = !isCentenarioSelected && karat === selectedKarat;
                         return (
                             <button
                                 key={karat}
@@ -644,16 +650,32 @@ export const GoldQuoteWidget: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedKarat('24K');
-                            setCalcGrams('21.5');
-                            setIsModalOpen(true);
+                            setIsCentenarioSelected(true);
                         }}
-                        title="Centenario (21.5g oro 24K)"
-                        className="flex flex-col items-center justify-center rounded-xl py-1 px-1 text-center transition-all cursor-pointer border bg-muted/40 border-transparent hover:bg-amber-500/10 hover:border-amber-500/30 text-muted-foreground hover:text-foreground min-w-0"
+                        title="Centenario (21.5K)"
+                        className={`flex flex-col items-center justify-center rounded-xl py-1 px-1 text-center transition-all cursor-pointer border min-w-0 ${
+                            isCentenarioSelected
+                                ? 'bg-amber-500/15 border-amber-500/50 text-amber-700 dark:text-amber-300 shadow-2xs'
+                                : 'bg-muted/40 border-transparent hover:bg-muted text-muted-foreground hover:text-foreground'
+                        }`}
                     >
                         <span className="text-[8px] sm:text-[9px] font-black uppercase leading-tight truncate w-full">Centenario</span>
                         <span className="text-[10px] font-bold tabular-nums leading-tight">
-                            {formatMxn(workshopPrices['24K'] * 21.5, 0)}
+                            {formatMxn(centenarioWorkshopPrice, 0)}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={(e) => handleSelectKarat('24K', e)}
+                        className={`flex flex-col items-center justify-center rounded-xl py-1 px-1 text-center transition-all cursor-pointer border ${
+                            !isCentenarioSelected && selectedKarat === '24K'
+                                ? 'bg-amber-500/15 border-amber-500/50 text-amber-700 dark:text-amber-300 shadow-2xs'
+                                : 'bg-muted/40 border-transparent hover:bg-muted text-muted-foreground hover:text-foreground'
+                        }`}
+                    >
+                        <span className="text-[9px] font-black uppercase leading-tight">24K</span>
+                        <span className="text-[10px] font-bold tabular-nums leading-tight">
+                            {formatMxn(workshopPrices['24K'], 0)}
                         </span>
                     </button>
                 </div>
@@ -784,16 +806,16 @@ export const GoldQuoteWidget: React.FC = () => {
                                 <div className="rounded-2xl bg-muted/40 border border-border/70 p-3.5 sm:p-4 space-y-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="text-xs font-black uppercase tracking-wider text-foreground">
-                                            Calculadora Rápida ({selectedKarat})
+                                            Calculadora Rápida ({activeKaratLabel})
                                         </span>
-                                        <div className="flex items-center gap-1">
-                                            {KARAT_LIST.map(({ karat }) => (
+                                        <div className="flex items-center gap-1 flex-wrap">
+                                            {(['10K', '14K', '18K'] as GoldKarat[]).map((karat) => (
                                                 <button
                                                     key={karat}
                                                     type="button"
-                                                    onClick={() => setSelectedKarat(karat)}
+                                                    onClick={() => handleSelectKarat(karat)}
                                                     className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors ${
-                                                        selectedKarat === karat
+                                                        !isCentenarioSelected && selectedKarat === karat
                                                             ? 'bg-amber-500 text-black'
                                                             : 'bg-background border border-border text-muted-foreground hover:text-foreground'
                                                     }`}
@@ -801,6 +823,28 @@ export const GoldQuoteWidget: React.FC = () => {
                                                     {karat}
                                                 </button>
                                             ))}
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsCentenarioSelected(true)}
+                                                className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors ${
+                                                    isCentenarioSelected
+                                                        ? 'bg-amber-500 text-black'
+                                                        : 'bg-background border border-border text-muted-foreground hover:text-foreground'
+                                                }`}
+                                            >
+                                                Centenario
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSelectKarat('24K')}
+                                                className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors ${
+                                                    !isCentenarioSelected && selectedKarat === '24K'
+                                                        ? 'bg-amber-500 text-black'
+                                                        : 'bg-background border border-border text-muted-foreground hover:text-foreground'
+                                                }`}
+                                            >
+                                                24K
+                                            </button>
                                         </div>
                                     </div>
 
