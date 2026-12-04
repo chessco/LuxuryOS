@@ -614,6 +614,7 @@ const OrderDetail: React.FC = () => {
     };
 
     const receivedByLabel = order.createdBy?.name || order.specifications?.receivedBy || order.specifications?.createdByName || '—';
+    const clientOwnerLabel = String(order.specifications?.clientOwner || '').trim() || 'No Asignado';
     const promisedLabel = order.promisedAt
         ? fmtDate(order.promisedAt)
         : (order.specifications?.promisedDate || (order.dueDate ? fmtDate(order.dueDate) : 'Sin fecha'));
@@ -791,8 +792,9 @@ const OrderDetail: React.FC = () => {
                     </div>
 
                     {/* The facts have the full row on desktop, keeping complete date/time values visible. */}
-                    <dl className={`grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 ${order.specifications?.assignedDesigner ? 'xl:grid-cols-10' : 'xl:grid-cols-9'}`}>
+                    <dl className={`grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 ${order.specifications?.assignedDesigner ? 'xl:grid-cols-11' : 'xl:grid-cols-10'}`}>
                         <MetaItem icon="person" label="Recibió" value={receivedByLabel} />
+                        <MetaItem icon="support_agent" label="Cliente de" value={clientOwnerLabel} tone="indigo" />
                         <MetaItem icon="history" label="Recibido" value={order.date} />
                         <MetaItem icon="store" label="Depto" value={order.specifications?.department || order.department || 'CARED'} />
                         <MetaItem icon="event" label="Promesa" value={promisedLabel} tone="emerald" />

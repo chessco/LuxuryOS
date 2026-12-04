@@ -478,6 +478,8 @@ const Orders: React.FC = () => {
                 specifications: {
                     items: uppercaseItems,
                     department: (newOrder.department || 'Taller Cared').trim(),
+                    clientOwner: (newOrder.clientOwner || '').trim(),
+                    clientOwnerId: newOrder.clientOwnerId || undefined,
                     promisedDate: newOrder.promisedDate || '',
                     assignedTo: (newOrder.assignedTo || '').trim(),
                     assignedJeweler: newOrder.requiresDesign ? undefined : (newOrder.assignedTo || '').trim(),
@@ -1132,6 +1134,7 @@ const NewOrderDrawer: React.FC<{
     const [phoneSearchValue, setPhoneSearchValue] = useState('');
     const [shouldPrintLabel, setShouldPrintLabel] = useState(false);
     const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
+    const [clientOwnerUsers, setClientOwnerUsers] = useState<any[]>([]);
     const [isClientHistoryOpen, setIsClientHistoryOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const submitGuardRef = useRef<ReturnType<typeof createOrderSubmitGuard> | null>(null);
@@ -1178,6 +1181,20 @@ const NewOrderDrawer: React.FC<{
                 );
             });
             setAssignableUsers(filtered);
+
+            const owners = (allUsers || []).filter(u => {
+                if (u.isActive === false) return false;
+                const r = String(u.role || '').toUpperCase();
+                const n = String(u.name || '').toLowerCase();
+                const e = String(u.email || '').toLowerCase();
+
+                if (r === 'SYSTEM' || r === 'SYSTEM_ADMIN' || n.includes('system') || e.includes('system')) {
+                    return false;
+                }
+
+                return r === 'VENDEDOR' || r === 'TENANT_ADMIN';
+            });
+            setClientOwnerUsers(owners);
         }).catch(err => {
             console.error('Error fetching assignable users:', err);
         });
@@ -1197,6 +1214,7 @@ const NewOrderDrawer: React.FC<{
         cost: '',
         priority: 'Media',
         department: 'Taller Cared',
+        clientOwner: '',
         assignedTo: '',
         promisedDate: '',
         notes: '',
@@ -1365,6 +1383,11 @@ const NewOrderDrawer: React.FC<{
             return;
         }
 
+        if (!String(formData.clientOwner || '').trim() || String(formData.clientOwner || '').trim().toUpperCase() === 'NO ASIGNADO') {
+            failValidation('Selecciona de quién es el cliente ("Cliente de") antes de registrar la orden.', 'client-owner');
+            return;
+        }
+
         // Strict validation: Ensure all required fields for each item are filled
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
@@ -1465,8 +1488,13 @@ const NewOrderDrawer: React.FC<{
         const mainItem = items[0] || {};
         const requiresDesign = Boolean(formData.requiresDesign || orderType === 'DESIGN');
         const parsedAdvance = parseMoney(advanceAmount);
+        const matchedClientOwner = clientOwnerUsers.find(
+            u => (u.name || u.email) === formData.clientOwner,
+        );
         const submissionData = {
             ...formData,
+            clientOwner: String(formData.clientOwner || '').trim(),
+            clientOwnerId: matchedClientOwner?.id,
             leftGold: leftGoldAnswer === 'YES',
             leftGoldItems: normalizedLeftGoldItems,
             leftGoldTotalGrams,
@@ -1494,6 +1522,8 @@ const NewOrderDrawer: React.FC<{
             notes: formData.notes || '', // Independent order notes
             specifications: {
                 items,
+                clientOwner: String(formData.clientOwner || '').trim(),
+                clientOwnerId: matchedClientOwner?.id,
                 requiresDesign,
                 designStatus: requiresDesign ? 'PENDING_DESIGN' : undefined,
                 assignedDesigner: requiresDesign ? (formData.assignedTo || undefined) : undefined,
@@ -1959,6 +1989,38 @@ const NewOrderDrawer: React.FC<{
                                 )}
                             </>
                         )}
+                    </div>
+
+                    {/* Section: Cliente de (Vendedor / Tenant Admin) */}
+                    <div className="space-y-2 border-t border-border pt-4">
+                        <label htmlFor="client-owner" className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center gap-1">
+                            Cliente de <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                            <select
+                                id="client-owner"
+                                name="clientOwner"
+                                value={formData.clientOwner || ''}
+                                onChange={handleChange as any}
+                                required
+                                aria-invalid={Boolean(validationError?.toLowerCase().includes('cliente de'))}
+                                className="w-full bg-muted/50 border border-border rounded-xl py-3 px-4 text-base sm:text-sm text-foreground focus:border-indigo-500 outline-none appearance-none cursor-pointer"
+                            >
+                                <option value="">Seleccionar vendedor o admin...</option>
+                                {clientOwnerUsers.map(u => {
+                                    const r = String(u.role || '').toUpperCase();
+                                    const roleLabel = r === 'VENDEDOR' ? 'Vendedor' : 'Admin';
+                                    return (
+                                        <option key={u.id} value={u.name || u.email}>
+                                            {u.name || u.email} ({roleLabel})
+                                        </option>
+                                    );
+                                })}
+                            </select>
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-muted-foreground">
+                                <span className="material-symbols-outlined text-base">unfold_more</span>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Section: Piezas */}

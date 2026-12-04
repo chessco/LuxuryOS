@@ -528,6 +528,19 @@ export class OrdersService {
     if (
       data.specifications &&
       typeof data.specifications === 'object' &&
+      'clientOwner' in data.specifications
+    ) {
+      const cleanClientOwner = String(data.specifications.clientOwner || '').trim();
+      if (!cleanClientOwner || cleanClientOwner.toUpperCase() === 'NO ASIGNADO') {
+        throw new BadRequestException(
+          'Selecciona de quién es el cliente ("Cliente de") antes de registrar la orden.',
+        );
+      }
+    }
+
+    if (
+      data.specifications &&
+      typeof data.specifications === 'object' &&
       'leftGold' in data.specifications
     ) {
       if (typeof data.specifications.leftGold !== 'boolean') {
