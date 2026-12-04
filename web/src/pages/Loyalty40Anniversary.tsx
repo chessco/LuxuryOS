@@ -17,7 +17,7 @@ const defaultTiers: LoyaltyTier[] = [
 
 const money = (value: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(value || 0));
 
-export default function Loyalty40Anniversary() {
+export default function Loyalty40Anniversary({ embedded = false }: { embedded?: boolean } = {}) {
     const [program, setProgram] = useState<LoyaltyProgram>(defaultProgram);
     const [tiers, setTiers] = useState<LoyaltyTier[]>(defaultTiers);
     const [members, setMembers] = useState<LoyaltyMember[]>([]);
@@ -48,6 +48,24 @@ export default function Loyalty40Anniversary() {
     const sortedMembers = useMemo(() => [...members].sort((a, b) => b.pointsBalance - a.pointsBalance), [members]);
 
     const updateTier = (index: number, patch: Partial<LoyaltyTier>) => setTiers(current => current.map((tier, i) => i === index ? { ...tier, ...patch } : tier));
+    const addTier = () => {
+        const maxMin = tiers.reduce((acc, t) => Math.max(acc, Number(t.minimumSpend || 0)), 0);
+        setTiers(current => [
+            ...current,
+            {
+                name: `Nivel ${current.length + 1}`,
+                minimumSpend: maxMin + 1000,
+                pointsPerBlock: Math.max(1, (current[current.length - 1]?.pointsPerBlock || 1) + 1),
+                color: 'Rojo Cared',
+                freeShipping: true,
+                benefits: 'Beneficios preferentes en pedidos de joyería Cared.',
+            },
+        ]);
+    };
+    const removeTier = (index: number) => {
+        if (tiers.length <= 1) return;
+        setTiers(current => current.filter((_, i) => i !== index));
+    };
     const save = async (event: FormEvent) => {
         event.preventDefault(); setSaving(true); setError(''); setMessage('');
         try {
@@ -75,10 +93,10 @@ export default function Loyalty40Anniversary() {
 
     if (loading) return <div className="p-8 text-muted-foreground">Cargando 40 Aniversario…</div>;
 
-    return <div className="min-h-full bg-background p-4 sm:p-8 space-y-7">
+    return <div className={embedded ? 'space-y-6' : 'min-h-full bg-background p-4 sm:p-8 space-y-7'}>
         <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-border pb-6">
-            <div><p className="text-[10px] font-black uppercase tracking-[.25em] text-red-500">Programa de lealtad Cared</p><h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight">40 Aniversario</h1><p className="mt-2 text-sm text-muted-foreground">Configura cómo acumulan y canjean puntos los revendedores al liquidar ventas en Cared.</p></div>
-            <label className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold"><input type="checkbox" checked={program.active} onChange={e => setProgram({ ...program, active: e.target.checked })} className="size-4 accent-red-600" /> Programa activo</label>
+            <div><p className="text-[10px] font-black uppercase tracking-[.25em] text-red-500">Programa de lealtad Cared · Joyería</p><h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight">40 Aniversario</h1><p className="mt-2 text-sm text-muted-foreground">Configura niveles por gasto acumulado en joyería, valor del punto en MXN y reglas de acumulación y canje para revendedores en Cared.</p></div>
+            <label className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold cursor-pointer"><input type="checkbox" checked={program.active} onChange={e => setProgram({ ...program, active: e.target.checked })} className="size-4 accent-red-600" /> Programa activo</label>
         </header>
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500">{error}</p>}
         {message && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-600">{message}</p>}
@@ -94,17 +112,46 @@ export default function Loyalty40Anniversary() {
             </section>
 
             <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4">
-                <div><h2 className="font-black">Niveles de lealtad</h2><p className="text-xs text-muted-foreground">Los umbrales se calculan con gasto liquidado acumulado.</p></div>
-                {tiers.map((tier, index) => <article key={tier.id || `${tier.name}-${index}`} className="rounded-xl border border-border bg-muted/40 p-4 space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-                        <input aria-label="Nombre del nivel" value={tier.name} onChange={e => updateTier(index, { name: e.target.value })} className="rounded-lg border border-border bg-background px-3 py-2" />
-                        <input aria-label="Gasto mínimo" type="number" min="0" value={tier.minimumSpend} onChange={e => updateTier(index, { minimumSpend: Number(e.target.value) })} className="rounded-lg border border-border bg-background px-3 py-2" />
-                        <input aria-label="Puntos por bloque" type="number" min="0" value={tier.pointsPerBlock} onChange={e => updateTier(index, { pointsPerBlock: Number(e.target.value) })} className="rounded-lg border border-border bg-background px-3 py-2" />
-                        <select aria-label="Color distintivo" value={tier.color} onChange={e => updateTier(index, { color: e.target.value })} className="rounded-lg border border-border bg-background px-3 py-2"><option>Bronce</option><option>Plata</option><option>Oro</option><option>Diamante</option><option>Rojo Cared</option></select>
-                        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tier.freeShipping} onChange={e => updateTier(index, { freeShipping: e.target.checked })} /> Envío preferente</label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="font-black">Niveles de lealtad ({tiers.length})</h2>
+                        <p className="text-xs text-muted-foreground">Personaliza nombres, umbrales de gasto acumulado en joyería y puntos por cada ${program.spendBlockAmount || 20} MXN.</p>
                     </div>
-                    <input aria-label="Beneficios del nivel" value={tier.benefits} onChange={e => updateTier(index, { benefits: e.target.value })} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
-                </article>)}
+                    <button type="button" onClick={addTier} className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background hover:bg-muted px-3.5 py-2 text-xs font-black uppercase tracking-wider cursor-pointer">
+                        <span className="material-symbols-outlined text-[16px]">add</span>
+                        <span>Agregar nivel</span>
+                    </button>
+                </div>
+                {tiers.map((tier, index) => {
+                    const sortedBySpend = [...tiers].sort((a, b) => Number(a.minimumSpend || 0) - Number(b.minimumSpend || 0));
+                    const posInSorted = sortedBySpend.findIndex(t => t === tier);
+                    const nextTier = posInSorted >= 0 ? sortedBySpend[posInSorted + 1] : undefined;
+                    const rangeLabel = nextTier
+                        ? `${money(tier.minimumSpend)} a ${money(Math.max(Number(tier.minimumSpend), Number(nextTier.minimumSpend) - 1))}`
+                        : `${money(tier.minimumSpend)} en adelante`;
+                    const block = Math.max(0.01, Number(program.spendBlockAmount || 20));
+                    const returnPct = ((Number(tier.pointsPerBlock || 0) * Number(program.pointValue || 1)) / block) * 100;
+                    return (
+                        <article key={tier.id || `${tier.name}-${index}`} className="rounded-xl border border-border bg-muted/40 p-4 space-y-3">
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6 items-end">
+                                <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">Nombre del nivel<input aria-label="Nombre del nivel" value={tier.name} onChange={e => updateTier(index, { name: e.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
+                                <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">Gasto mínimo (MXN)<input aria-label="Gasto mínimo" type="number" min="0" value={tier.minimumSpend} onChange={e => updateTier(index, { minimumSpend: Number(e.target.value) })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
+                                <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">Pts c/ ${program.spendBlockAmount || 20} MXN<input aria-label="Puntos por bloque" type="number" min="1" value={tier.pointsPerBlock} onChange={e => updateTier(index, { pointsPerBlock: Number(e.target.value) })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
+                                <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">Color distintivo<select aria-label="Color distintivo" value={tier.color} onChange={e => updateTier(index, { color: e.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"><option>Bronce</option><option>Plata</option><option>Oro</option><option>Diamante</option><option>Rojo Cared</option></select></label>
+                                <label className="flex items-center gap-2 text-sm h-10 cursor-pointer"><input type="checkbox" checked={tier.freeShipping} onChange={e => updateTier(index, { freeShipping: e.target.checked })} className="size-4 accent-red-600" /> Envío preferente</label>
+                                <div className="flex justify-end">
+                                    <button type="button" disabled={tiers.length <= 1} onClick={() => removeTier(index)} title="Eliminar nivel" aria-label={`Eliminar nivel ${tier.name}`} className="size-10 rounded-lg border border-border bg-background hover:border-red-500 hover:text-red-500 disabled:opacity-40 flex items-center justify-center cursor-pointer">
+                                        <span className="material-symbols-outlined text-[18px]">delete</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                                <span className="text-xs font-mono text-muted-foreground shrink-0">Rango: <strong className="text-foreground">{rangeLabel}</strong> · {tier.pointsPerBlock} pt(s) / ${block} ({returnPct.toFixed(1).replace(/\.0$/, '')}% retorno)</span>
+                                <input aria-label="Beneficios del nivel" value={tier.benefits} onChange={e => updateTier(index, { benefits: e.target.value })} className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+                            </div>
+                        </article>
+                    );
+                })}
             </section>
 
             <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4"><div><h2 className="font-black">Reglas avanzadas</h2><p className="text-xs text-muted-foreground">Bonos manuales configurables, caducidad y campañas multiplicadoras auditables.</p></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

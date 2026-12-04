@@ -39,4 +39,5 @@ test('Caja POS queries loyalty eligibility and sends loyaltyPointsToRedeem atomi
   assert.match(posSales, /LoyaltyService\.getSaleEligibility/);
   assert.match(posSales, /loyaltyPointsToRedeem/);
   assert.match(posSales, /40 Aniversario/);
+  assert.match(posSales, /<Loyalty40Anniversary embedded \/>/);
 });

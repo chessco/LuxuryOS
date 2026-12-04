@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom';
 import api, { resolveMediaUrl } from '../services/api';
 import { LoyaltySaleEligibility, LoyaltyService } from '../services/loyalty.service';
+import Loyalty40Anniversary from './Loyalty40Anniversary';
 
 type CommerceSaleStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED';
 type CommercePaymentStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'FAILED' | 'REFUNDED';
@@ -11,7 +12,7 @@ type ChannelFilter = 'ALL' | CommerceSalesChannel;
 type TrafficFilter = 'ALL' | 'RED' | 'YELLOW' | 'GREEN';
 type SortKey = 'handoffCode' | 'urgency' | 'resellerName' | 'customerName' | 'itemCount' | 'totalAmount' | 'balanceDue' | 'status' | 'createdAt';
 type SortConfig = { key: SortKey; direction: 'asc' | 'desc' };
-type WorkspaceTab = 'SALES' | 'CREDIT';
+type WorkspaceTab = 'SALES' | 'CREDIT' | 'LOYALTY';
 type CreditSubTab = 'OBLIGATIONS' | 'ACCOUNTS';
 type CreditSubjectType = 'RESELLER' | 'CLIENT';
 type CreditFacilityType = 'REVOLVING' | 'NON_REVOLVING';
@@ -774,9 +775,12 @@ const PosSales: React.FC = () => {
     const userRole = useMemo(() => getLoggedUserRole(), []);
     const isCreditAdmin = userRole === 'TENANT_ADMIN' || userRole === 'SYSTEM_ADMIN';
 
-    const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(() =>
-        new URLSearchParams(location.search).get('workspace') === 'credit' ? 'CREDIT' : 'SALES',
-    );
+    const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(() => {
+        const ws = new URLSearchParams(location.search).get('workspace');
+        if (ws === 'credit') return 'CREDIT';
+        if (ws === 'loyalty') return 'LOYALTY';
+        return 'SALES';
+    });
     const [sales, setSales] = useState<CommerceSale[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -1846,12 +1850,18 @@ const PosSales: React.FC = () => {
                                 Omnichannel OMS · Caja Cared
                             </div>
                             <h1 className="text-foreground text-3xl font-black tracking-tight font-display transition-colors">
-                                {workspaceTab === 'SALES' ? 'Órdenes de Venta POS' : 'Crédito y Cartera (30d)'}
+                                {workspaceTab === 'SALES'
+                                    ? 'Órdenes de Venta POS'
+                                    : workspaceTab === 'CREDIT'
+                                      ? 'Crédito y Cartera (30d)'
+                                      : '40 Aniversario · Lealtad'}
                             </h1>
                             <p className="text-muted-foreground text-sm transition-colors">
                                 {workspaceTab === 'SALES'
                                     ? 'Gestiona, filtra y liquida de forma ágil los pases de revendedores y ventas de mostrador.'
-                                    : 'Control dual de líneas revolventes permanentes y créditos individuales por pieza a 30 días.'}
+                                    : workspaceTab === 'CREDIT'
+                                      ? 'Control dual de líneas revolventes permanentes y créditos individuales por pieza a 30 días.'
+                                      : 'Configura niveles, economía de puntos y ajustes para revendedores de joyería Cared.'}
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-3">
@@ -1943,6 +1953,20 @@ const PosSales: React.FC = () => {
                                 </span>
                             )}
                         </button>
+                        {isCreditAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => setWorkspaceTab('LOYALTY')}
+                                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all border cursor-pointer ${
+                                    workspaceTab === 'LOYALTY'
+                                        ? 'bg-amber-500 text-black border-amber-500 shadow-sm'
+                                        : 'bg-card text-muted-foreground border-border hover:text-foreground'
+                                }`}
+                            >
+                                <span className="material-symbols-outlined text-[16px]">workspace_premium</span>
+                                <span>40 Aniversario</span>
+                            </button>
+                        )}
                     </div>
 
                     {workspaceTab === 'SALES' && (
@@ -2332,7 +2356,9 @@ const PosSales: React.FC = () => {
                     </div>
                 )}
 
-                {workspaceTab === 'SALES' ? (
+                {workspaceTab === 'LOYALTY' ? (
+                    <Loyalty40Anniversary embedded />
+                ) : workspaceTab === 'SALES' ? (
                 <>
                 {/* Grid Full-Width estilo OrdersTable.tsx */}
                 <div className="bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-900 rounded-[32px] overflow-hidden backdrop-blur-sm shadow-sm dark:shadow-2xl transition-colors">
