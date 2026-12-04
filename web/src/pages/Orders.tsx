@@ -1140,6 +1140,7 @@ const NewOrderDrawer: React.FC<{
     const [advanceAmount, setAdvanceAmount] = useState<string>('');
     const [advanceMethod, setAdvanceMethod] = useState<string>('Efectivo');
     const [advanceReference, setAdvanceReference] = useState<string>('');
+    const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
     const [leftGoldAnswer, setLeftGoldAnswer] = useState<'' | 'YES' | 'NO'>('');
     const [leftGoldItems, setLeftGoldItems] = useState<Array<{ karats: string; grams: string }>>([
         { karats: '', grams: '' },
@@ -2236,9 +2237,27 @@ const NewOrderDrawer: React.FC<{
                                             />
                                             <p className="text-[10px] text-muted-foreground">Solo para reporte de joyero; no modifica el subtotal, total ni mensajes.</p>
                                         </div>
-                                        <p className="col-span-2 text-[11px] text-muted-foreground px-1">
-                                            Subtotal de la pieza: <span className="font-black text-foreground">{formatMoney(parseMoney(item.laborCost) + parseMoney(item.materialCost))}</span>
-                                        </p>
+                                        <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Subtotal de la pieza: <span className="font-black text-foreground">{formatMoney(parseMoney(item.laborCost) + parseMoney(item.materialCost))}</span>
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsAdvanceModalOpen(true)}
+                                                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                                                    parseMoney(advanceAmount) > 0
+                                                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
+                                                        : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15'
+                                                }`}
+                                            >
+                                                <span className="material-symbols-outlined text-[15px]">payments</span>
+                                                <span>
+                                                    {parseMoney(advanceAmount) > 0
+                                                        ? `Anticipo: ${formatMoney(parseMoney(advanceAmount))} · Editar`
+                                                        : 'Dejar anticipo'}
+                                                </span>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -2323,76 +2342,17 @@ const NewOrderDrawer: React.FC<{
                                     <span className="font-black uppercase tracking-widest text-[10px] text-foreground">Total</span>
                                     <span className="font-mono font-black text-base text-foreground">{formatMoney(orderTotal)}</span>
                                 </div>
-                            </div>
-
-                            {/* Anticipo Inicial (Opcional) */}
-                            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-emerald-500 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
-                                        <span className="material-symbols-outlined text-[16px]">payments</span>
-                                        Dejar Anticipo (Opcional)
-                                    </label>
-                                    {parseMoney(advanceAmount) > 0 && (
-                                        <span className="text-[10px] font-mono font-black text-emerald-500">
-                                            {formatMoney(parseMoney(advanceAmount))}
-                                        </span>
-                                    )}
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div className="space-y-1.5">
-                                        <label className="text-muted-foreground text-[9px] font-black uppercase tracking-wider">
-                                            Monto de Anticipo
-                                        </label>
-                                        <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">$</span>
-                                            <input
-                                                type="text"
-                                                inputMode="decimal"
-                                                value={advanceAmount}
-                                                onChange={(e) => setAdvanceAmount(e.target.value)}
-                                                placeholder="0.00"
-                                                className="w-full bg-background border border-border rounded-xl py-2.5 pl-8 pr-3 text-sm font-bold text-foreground focus:border-emerald-500 outline-none"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <label className="text-muted-foreground text-[9px] font-black uppercase tracking-wider">
-                                            Método de Pago
-                                        </label>
-                                        <select
-                                            value={advanceMethod}
-                                            onChange={(e) => setAdvanceMethod(e.target.value)}
-                                            className="w-full bg-background border border-border rounded-xl py-2.5 px-3 text-sm font-bold text-foreground focus:border-emerald-500 outline-none cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
-                                        >
-                                            <option value="Efectivo">Efectivo</option>
-                                            <option value="Tarjeta">Tarjeta</option>
-                                            <option value="Transferencia">Transferencia</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="text-muted-foreground text-[9px] font-black uppercase tracking-wider">
-                                        Referencia / Comprobante (Opcional)
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={advanceReference}
-                                        onChange={(e) => setAdvanceReference(e.target.value)}
-                                        placeholder="Ej. Autorización 4821, Folio Transf. 9923..."
-                                        className="w-full bg-background border border-border rounded-xl py-2 px-3 text-xs text-foreground focus:border-emerald-500 outline-none"
-                                    />
-                                </div>
-
                                 {parseMoney(advanceAmount) > 0 && (
-                                    <div className="pt-2 border-t border-emerald-500/20 flex items-center justify-between text-xs">
-                                        <span className="text-muted-foreground font-medium">Saldo Restante al Entregar:</span>
-                                        <span className="font-mono font-black text-amber-500">
-                                            {formatMoney(Math.max(0, orderTotal - parseMoney(advanceAmount)))}
-                                        </span>
-                                    </div>
+                                    <>
+                                        <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400">
+                                            <span className="font-black uppercase tracking-widest text-[9px]">Anticipo ({advanceMethod})</span>
+                                            <span className="font-mono font-bold">-{formatMoney(parseMoney(advanceAmount))}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs text-amber-500">
+                                            <span className="font-black uppercase tracking-widest text-[9px]">Saldo restante</span>
+                                            <span className="font-mono font-black">{formatMoney(Math.max(0, orderTotal - parseMoney(advanceAmount)))}</span>
+                                        </div>
+                                    </>
                                 )}
                             </div>
                             <div className="space-y-2">
@@ -2628,6 +2588,119 @@ const NewOrderDrawer: React.FC<{
                 clientId={selectedClientInfo?.id}
                 clientName={selectedClientInfo?.name || formData.client}
             />
+
+            {/* Modal para Dejar Anticipo (Opcional) */}
+            {isAdvanceModalOpen && (
+                <div
+                    className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+                    onClick={() => setIsAdvanceModalOpen(false)}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="advance-modal-title"
+                        className="w-full max-w-lg rounded-3xl border border-emerald-500/30 bg-card p-6 shadow-2xl space-y-5"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between">
+                            <h3 id="advance-modal-title" className="text-emerald-500 text-xs font-black uppercase tracking-widest flex items-center gap-2">
+                                <span className="material-symbols-outlined text-[18px]">payments</span>
+                                Dejar Anticipo (Opcional)
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setIsAdvanceModalOpen(false)}
+                                className="size-8 rounded-xl border border-border text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+                                aria-label="Cerrar ventana de anticipo"
+                            >
+                                <span className="material-symbols-outlined text-[18px]">close</span>
+                            </button>
+                        </div>
+
+                        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="space-y-1.5">
+                                    <label className="text-muted-foreground text-[9px] font-black uppercase tracking-wider">
+                                        Monto de Anticipo
+                                    </label>
+                                    <div className="relative">
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">$</span>
+                                        <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            autoFocus
+                                            value={advanceAmount}
+                                            onChange={(e) => setAdvanceAmount(e.target.value)}
+                                            placeholder="0.00"
+                                            className="w-full bg-background border border-border rounded-xl py-2.5 pl-8 pr-3 text-sm font-bold text-foreground focus:border-emerald-500 outline-none"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-muted-foreground text-[9px] font-black uppercase tracking-wider">
+                                        Método de Pago
+                                    </label>
+                                    <select
+                                        value={advanceMethod}
+                                        onChange={(e) => setAdvanceMethod(e.target.value)}
+                                        className="w-full bg-background border border-border rounded-xl py-2.5 px-3 text-sm font-bold text-foreground focus:border-emerald-500 outline-none cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
+                                    >
+                                        <option value="Efectivo">Efectivo</option>
+                                        <option value="Tarjeta">Tarjeta</option>
+                                        <option value="Transferencia">Transferencia</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-muted-foreground text-[9px] font-black uppercase tracking-wider">
+                                    Referencia / Comprobante (Opcional)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={advanceReference}
+                                    onChange={(e) => setAdvanceReference(e.target.value)}
+                                    placeholder="Ej. Autorización 4821, Folio Transf. 9923..."
+                                    className="w-full bg-background border border-border rounded-xl py-2.5 px-3 text-xs text-foreground focus:border-emerald-500 outline-none"
+                                />
+                            </div>
+
+                            {parseMoney(advanceAmount) > 0 && (
+                                <div className="pt-2 border-t border-emerald-500/20 flex items-center justify-between text-xs">
+                                    <span className="text-muted-foreground font-medium">Saldo Restante al Entregar:</span>
+                                    <span className="font-mono font-black text-amber-500">
+                                        {formatMoney(Math.max(0, orderTotal - parseMoney(advanceAmount)))}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3">
+                            {parseMoney(advanceAmount) > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setAdvanceAmount('');
+                                        setAdvanceReference('');
+                                        setIsAdvanceModalOpen(false);
+                                    }}
+                                    className="px-4 py-2.5 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-black uppercase tracking-wider cursor-pointer"
+                                >
+                                    Quitar anticipo
+                                </button>
+                            ) : <span />}
+                            <button
+                                type="button"
+                                onClick={() => setIsAdvanceModalOpen(false)}
+                                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-widest cursor-pointer"
+                            >
+                                Listo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 };
