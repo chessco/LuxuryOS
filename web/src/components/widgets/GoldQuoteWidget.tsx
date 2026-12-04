@@ -475,7 +475,7 @@ export const GoldQuoteWidget: React.FC = () => {
     const CENTENARIO_PURITY = 21.5 / 24;
     const centenarioWorkshopPrice = Number((workshopPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
     const centenarioMarketPrice = Number((marketPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
-    const activeKaratLabel = isCentenarioSelected ? 'Centenario (21.5K)' : selectedKarat;
+    const activeKaratLabel = isCentenarioSelected ? '21.5K' : selectedKarat;
     const activeWorkshopPrice = isCentenarioSelected ? centenarioWorkshopPrice : workshopPrices[selectedKarat];
     const activeMarketPrice = isCentenarioSelected ? centenarioMarketPrice : marketPrices[selectedKarat];
     const spotMxnOz = market.spotMxnOz && market.spotMxnOz > 0 ? market.spotMxnOz : market.spotUsdOz * market.usdMxn;
@@ -923,30 +923,55 @@ export const GoldQuoteWidget: React.FC = () => {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-border/60">
-                                            {KARAT_LIST.map(({ karat, fineness }) => {
-                                                const mkt = marketPrices[karat];
-                                                const wrk = workshopPrices[karat];
-                                                const diff = wrk - mkt;
-                                                const isSelected = karat === selectedKarat;
+                                            {[
+                                                ...KARAT_LIST.filter((k) => k.karat !== '24K').map((k) => ({
+                                                    key: k.karat,
+                                                    label: k.karat,
+                                                    fineness: k.fineness,
+                                                    mkt: marketPrices[k.karat],
+                                                    wrk: workshopPrices[k.karat],
+                                                    isSelected: !isCentenarioSelected && k.karat === selectedKarat,
+                                                    onSelect: () => handleSelectKarat(k.karat),
+                                                })),
+                                                {
+                                                    key: 'CENTENARIO',
+                                                    label: 'Centenario 21.5K',
+                                                    fineness: '.896',
+                                                    mkt: centenarioMarketPrice,
+                                                    wrk: centenarioWorkshopPrice,
+                                                    isSelected: isCentenarioSelected,
+                                                    onSelect: () => setIsCentenarioSelected(true),
+                                                },
+                                                {
+                                                    key: '24K',
+                                                    label: '24K',
+                                                    fineness: '.999',
+                                                    mkt: marketPrices['24K'],
+                                                    wrk: workshopPrices['24K'],
+                                                    isSelected: !isCentenarioSelected && selectedKarat === '24K',
+                                                    onSelect: () => handleSelectKarat('24K'),
+                                                },
+                                            ].map((row) => {
+                                                const diff = row.wrk - row.mkt;
                                                 return (
                                                     <tr
-                                                        key={karat}
-                                                        onClick={() => setSelectedKarat(karat)}
+                                                        key={row.key}
+                                                        onClick={row.onSelect}
                                                         className={`cursor-pointer transition-colors ${
-                                                            isSelected ? 'bg-amber-500/10' : 'hover:bg-muted/40'
+                                                            row.isSelected ? 'bg-amber-500/10' : 'hover:bg-muted/40'
                                                         }`}
                                                     >
                                                         <td className="py-2.5 px-3 font-black text-foreground">
-                                                            {karat}{' '}
-                                                            <span className="text-[10px] font-bold text-muted-foreground">({fineness})</span>
+                                                            {row.label}{' '}
+                                                            <span className="text-[10px] font-bold text-muted-foreground">({row.fineness})</span>
                                                         </td>
                                                         {isAdmin && (
                                                             <td className="py-2.5 px-3 text-right font-bold text-muted-foreground tabular-nums">
-                                                                {formatMxn(mkt, 2)}
+                                                                {formatMxn(row.mkt, 2)}
                                                             </td>
                                                         )}
                                                         <td className="py-2.5 px-3 text-right font-black text-amber-600 dark:text-amber-400 tabular-nums">
-                                                            {formatMxn(wrk, 2)}
+                                                            {formatMxn(row.wrk, 2)}
                                                         </td>
                                                         {isAdmin && (
                                                             <td className="py-2.5 px-3 text-right font-bold tabular-nums text-emerald-600 dark:text-emerald-400">

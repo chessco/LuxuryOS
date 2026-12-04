@@ -86,6 +86,8 @@ test('GoldQuoteWidget offers a Centenario preset worth 21.5 grams and 21.5K betw
   const idxCent = goldWidgetSource.indexOf('title="Centenario (21.5K)"');
   const idx24k = goldWidgetSource.indexOf("onClick={(e) => handleSelectKarat('24K', e)}");
   assert.ok(idx18k > 0 && idxCent > idx18k && idx24k > idxCent, 'Centenario must appear between 18K and 24K');
+  assert.match(goldWidgetSource, /label: 'Centenario 21\.5K'/);
+  assert.match(goldWidgetSource, /isCentenarioSelected \? '21\.5K' : selectedKarat/);
 });
 
 test('WidgetDock hosts GoldQuoteWidget, respects visibility, and supports extensible widgets', () => {
