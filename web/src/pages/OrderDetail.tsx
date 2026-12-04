@@ -952,142 +952,162 @@ const OrderDetail: React.FC = () => {
                 </div>
 
                 <div className="space-y-6">
-                    {(order.specifications?.items || [{
-                        item: order.pieceType || order.item || (order.type === 'DESIGN' ? 'Diseño de Joya' : order.type === 'LASER' ? 'Grabado / Corte Láser' : order.type === OrderType.REPAIR ? 'Reparación de Joya' : 'Pieza de Joyería'),
-                        metal: order.metal || order.specifications?.metal,
-                        color: order.color || order.specifications?.color,
-                        karats: order.karats || order.specifications?.karats,
-                        weight: order.weight || order.specifications?.weight,
-                        size: order.size || order.specifications?.size,
-                        thickness: order.thickness || order.specifications?.thickness,
-                        itemCode: order.itemCode || order.specifications?.itemCode,
-                        laborCost: order.laborCost || order.specifications?.laborCost,
-                        jewelerLaborCost: order.specifications?.jewelerLaborCost,
-                        commission: order.commission || order.specifications?.commission,
-                        materialCost: order.materialCost || order.specifications?.materialCost,
-                        description: order.description || order.specifications?.diagnosis || order.specifications?.description || '',
-                        imageUrl: order.imageUrl || order.specifications?.imageUrl,
-                    }]).map((piece: any, idx: number) => {
-                        const formatSpecVal = (v: any, suffix: string) => {
-                            if (!v && v !== 0) return undefined;
-                            const str = String(v).trim();
-                            if (str.toLowerCase().includes(suffix.toLowerCase().trim())) return str;
-                            return `${str} ${suffix}`;
-                        };
-                        const piecePhoto = piece.imageUrl || (idx === 0 ? order.imageUrl : undefined);
+                    {(() => {
+                        const orderItems = order.specifications?.items || [{
+                            item: order.pieceType || order.item || (order.type === 'DESIGN' ? 'Diseño de Joya' : order.type === 'LASER' ? 'Grabado / Corte Láser' : order.type === OrderType.REPAIR ? 'Reparación de Joya' : 'Pieza de Joyería'),
+                            metal: order.metal || order.specifications?.metal,
+                            color: order.color || order.specifications?.color,
+                            karats: order.karats || order.specifications?.karats,
+                            weight: order.weight || order.specifications?.weight,
+                            size: order.size || order.specifications?.size,
+                            thickness: order.thickness || order.specifications?.thickness,
+                            itemCode: order.itemCode || order.specifications?.itemCode,
+                            laborCost: order.laborCost || order.specifications?.laborCost,
+                            jewelerLaborCost: order.specifications?.jewelerLaborCost,
+                            commission: order.commission || order.specifications?.commission,
+                            materialCost: order.materialCost || order.specifications?.materialCost,
+                            description: order.description || order.specifications?.diagnosis || order.specifications?.description || '',
+                            imageUrl: order.imageUrl || order.specifications?.imageUrl,
+                        }];
+                        const piecePhotos: string[] = Array.from(new Set(
+                            [
+                                ...orderItems.map((p: any) => p?.imageUrl),
+                                order.imageUrl,
+                                order.specifications?.imageUrl,
+                            ].filter((url): url is string => Boolean(url && String(url).trim()))
+                        ));
 
                         return (
-                            <div key={idx} className="bg-muted/30 hover:bg-muted/50 border border-border rounded-[28px] p-6 sm:p-8 transition-all shadow-sm">
-                                <div className="space-y-4 w-full">
-                                    <div className="flex flex-wrap items-center gap-3.5">
-                                        <div className="flex flex-wrap items-center gap-3.5">
-                                            <span className="text-xs font-black uppercase tracking-widest px-3 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                                                Pieza #{idx + 1}
-                                            </span>
-                                            <h4 className="text-foreground text-xl sm:text-2xl font-black uppercase tracking-tight truncate font-display">
-                                                {piece.item || (order.type === 'DESIGN' ? 'Diseño de Joya' : order.type === 'LASER' ? 'Grabado / Corte Láser' : order.type === OrderType.REPAIR ? 'Reparación de Joya' : 'Pieza de Joyería')}
-                                            </h4>
-                                            {piece.itemCode && (
-                                                <span className="text-muted-foreground text-xs font-mono font-bold bg-muted px-2.5 py-1 rounded-lg border border-border">
-                                                    {piece.itemCode}
-                                                </span>
-                                            )}
-                                        </div>
+                            <>
+                                {orderItems.map((piece: any, idx: number) => {
+                                    const formatSpecVal = (v: any, suffix: string) => {
+                                        if (!v && v !== 0) return undefined;
+                                        const str = String(v).trim();
+                                        if (str.toLowerCase().includes(suffix.toLowerCase().trim())) return str;
+                                        return `${str} ${suffix}`;
+                                    };
 
-                                    </div>
+                                    return (
+                                        <div key={idx} className="bg-muted/30 hover:bg-muted/50 border border-border rounded-[28px] p-6 sm:p-8 transition-all shadow-sm">
+                                            <div className="space-y-4 w-full">
+                                                <div className="flex flex-wrap items-center gap-3.5">
+                                                    <div className="flex flex-wrap items-center gap-3.5">
+                                                        <span className="text-xs font-black uppercase tracking-widest px-3 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                                                            Pieza #{idx + 1}
+                                                        </span>
+                                                        <h4 className="text-foreground text-xl sm:text-2xl font-black uppercase tracking-tight truncate font-display">
+                                                            {piece.item || (order.type === 'DESIGN' ? 'Diseño de Joya' : order.type === 'LASER' ? 'Grabado / Corte Láser' : order.type === OrderType.REPAIR ? 'Reparación de Joya' : 'Pieza de Joyería')}
+                                                        </h4>
+                                                        {piece.itemCode && (
+                                                            <span className="text-muted-foreground text-xs font-mono font-bold bg-muted px-2.5 py-1 rounded-lg border border-border">
+                                                                {piece.itemCode}
+                                                            </span>
+                                                        )}
+                                                    </div>
 
-                                    {/* Horizontal Specs Badges */}
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-                                        <SpecBadge label="Metal" value={piece.metal} />
-                                        <SpecBadge label="Color" value={piece.color} />
-                                        <SpecBadge label="Kilataje" value={piece.karats} />
-                                        <SpecBadge label="Peso" value={formatSpecVal(piece.weight, 'gr')} />
-                                        <SpecBadge label="Medida" value={formatSpecVal(piece.size, 'cm')} />
-                                        <SpecBadge label="Grosor" value={formatSpecVal(piece.thickness, 'mm')} />
-                                    </div>
-
-                                    {/* Description / Work / Diagnosis */}
-                                    {(() => {
-                                        const pieceDescription = 
-                                            piece.description || 
-                                            piece.notes || 
-                                            piece.trabajo || 
-                                            piece.work || 
-                                            order.specifications?.diagnosis || 
-                                            order.description || 
-                                            '';
-
-                                        return (
-                                            <div className="text-xs sm:text-sm font-medium leading-relaxed bg-muted/60 p-4 sm:p-5 rounded-2xl border border-border/80 text-foreground space-y-1.5 shadow-inner">
-                                                <div>
-                                                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Trabajo:</span>
-                                                    <span className={pieceDescription ? "font-bold text-foreground" : "italic text-muted-foreground"}>
-                                                        {pieceDescription || "Sin descripción de trabajo especificada"}
-                                                    </span>
                                                 </div>
-                                                {order.specifications?.diagnosis && order.specifications?.diagnosis !== pieceDescription && (
-                                                    <div>
-                                                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Diagnóstico:</span>
-                                                        {order.specifications.diagnosis}
-                                                    </div>
-                                                )}
-                                                {order.specifications?.partsNeeded && (
-                                                    <div>
-                                                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Refacciones:</span>
-                                                        {order.specifications.partsNeeded}
-                                                    </div>
-                                                )}
-                                                {/* RF-08: costos por pieza */}
-                                                {piece.laborCost !== undefined && piece.laborCost !== null && piece.laborCost !== '' && (
-                                                    <div>
-                                                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Mano de Obra:</span>
-                                                        <span className="font-bold text-foreground">{Number(piece.laborCost).toLocaleString()} MXN</span>
-                                                    </div>
-                                                )}
-                                                {piece.jewelerLaborCost !== undefined && piece.jewelerLaborCost !== null && piece.jewelerLaborCost !== '' && (
-                                                    <div>
-                                                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Mano de Obra Joyero:</span>
-                                                        <span className="font-bold text-foreground">{Number(piece.jewelerLaborCost).toLocaleString()} MXN</span>
-                                                    </div>
-                                                )}
-                                                {!isJoyero && !isVendedor && canViewCostsMargins && piece.materialCost && (
-                                                    <div>
-                                                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Costo Material:</span>
-                                                        <span className="font-bold text-foreground">{Number(piece.materialCost).toLocaleString()} MXN</span>
-                                                    </div>
-                                                )}
-                                                {!isJoyero && !isVendedor && canViewCostsMargins && (piece.laborCost || piece.materialCost) && (
-                                                    <div>
-                                                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Subtotal Pieza:</span>
-                                                        <span className="font-bold text-foreground">{((parseFloat(piece.laborCost) || 0) + (parseFloat(piece.materialCost) || 0)).toLocaleString()} MXN</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })()}
 
-                                    {piecePhoto && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedPhoto(piecePhoto)}
-                                            className="group/photo relative block w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-muted/50 cursor-zoom-in shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                                            title="Ampliar fotografía de la pieza"
-                                        >
-                                            <img
-                                                src={resolveMediaUrl(piecePhoto)}
-                                                alt={`Fotografía de la pieza ${idx + 1}`}
-                                                className="block w-full max-h-[420px] object-contain bg-background transition-transform duration-300 group-hover/photo:scale-[1.02]"
-                                            />
-                                            <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-xl bg-black/70 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white backdrop-blur-sm">
-                                                <span className="material-symbols-outlined text-sm">zoom_in</span>
-                                                Ampliar foto
-                                            </span>
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
+                                                {/* Horizontal Specs Badges */}
+                                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                                                    <SpecBadge label="Metal" value={piece.metal} />
+                                                    <SpecBadge label="Color" value={piece.color} />
+                                                    <SpecBadge label="Kilataje" value={piece.karats} />
+                                                    <SpecBadge label="Peso" value={formatSpecVal(piece.weight, 'gr')} />
+                                                    <SpecBadge label="Medida" value={formatSpecVal(piece.size, 'cm')} />
+                                                    <SpecBadge label="Grosor" value={formatSpecVal(piece.thickness, 'mm')} />
+                                                </div>
+
+                                                {/* Description / Work / Diagnosis */}
+                                                {(() => {
+                                                    const pieceDescription = 
+                                                        piece.description || 
+                                                        piece.notes || 
+                                                        piece.trabajo || 
+                                                        piece.work || 
+                                                        order.specifications?.diagnosis || 
+                                                        order.description || 
+                                                        '';
+
+                                                    return (
+                                                        <div className="text-xs sm:text-sm font-medium leading-relaxed bg-muted/60 p-4 sm:p-5 rounded-2xl border border-border/80 text-foreground space-y-1.5 shadow-inner">
+                                                            <div>
+                                                                <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Trabajo:</span>
+                                                                <span className={pieceDescription ? "font-bold text-foreground" : "italic text-muted-foreground"}>
+                                                                    {pieceDescription || "Sin descripción de trabajo especificada"}
+                                                                </span>
+                                                            </div>
+                                                            {order.specifications?.diagnosis && order.specifications?.diagnosis !== pieceDescription && (
+                                                                <div>
+                                                                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Diagnóstico:</span>
+                                                                    {order.specifications.diagnosis}
+                                                                </div>
+                                                            )}
+                                                            {order.specifications?.partsNeeded && (
+                                                                <div>
+                                                                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Refacciones:</span>
+                                                                    {order.specifications.partsNeeded}
+                                                                </div>
+                                                            )}
+                                                            {/* RF-08: costos por pieza */}
+                                                            {piece.laborCost !== undefined && piece.laborCost !== null && piece.laborCost !== '' && (
+                                                                <div>
+                                                                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Mano de Obra:</span>
+                                                                    <span className="font-bold text-foreground">{Number(piece.laborCost).toLocaleString()} MXN</span>
+                                                                </div>
+                                                            )}
+                                                            {piece.jewelerLaborCost !== undefined && piece.jewelerLaborCost !== null && piece.jewelerLaborCost !== '' && (
+                                                                <div>
+                                                                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Mano de Obra Joyero:</span>
+                                                                    <span className="font-bold text-foreground">{Number(piece.jewelerLaborCost).toLocaleString()} MXN</span>
+                                                                </div>
+                                                            )}
+                                                            {!isJoyero && !isVendedor && canViewCostsMargins && piece.materialCost && (
+                                                                <div>
+                                                                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Costo Material:</span>
+                                                                    <span className="font-bold text-foreground">{Number(piece.materialCost).toLocaleString()} MXN</span>
+                                                                </div>
+                                                            )}
+                                                            {!isJoyero && !isVendedor && canViewCostsMargins && (piece.laborCost || piece.materialCost) && (
+                                                                <div>
+                                                                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-wider mr-2">Subtotal Pieza:</span>
+                                                                    <span className="font-bold text-foreground">{((parseFloat(piece.laborCost) || 0) + (parseFloat(piece.materialCost) || 0)).toLocaleString()} MXN</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })()}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+
+                                {/* Fotografía(s) de las piezas al final, sin duplicar entre items */}
+                                {piecePhotos.length > 0 && (
+                                    <div className={piecePhotos.length === 1 ? 'pt-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2'}>
+                                        {piecePhotos.map((photoUrl, photoIdx) => (
+                                            <button
+                                                key={photoUrl}
+                                                type="button"
+                                                onClick={() => setSelectedPhoto(photoUrl)}
+                                                className="group/photo relative block w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-muted/50 cursor-zoom-in shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                                title="Ampliar fotografía de la pieza"
+                                            >
+                                                <img
+                                                    src={resolveMediaUrl(photoUrl)}
+                                                    alt={`Fotografía de la pieza ${photoIdx + 1}`}
+                                                    className="block w-full max-h-[420px] object-contain bg-background transition-transform duration-300 group-hover/photo:scale-[1.02]"
+                                                />
+                                                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-xl bg-black/70 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white backdrop-blur-sm">
+                                                    <span className="material-symbols-outlined text-sm">zoom_in</span>
+                                                    Ampliar foto
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
                         );
-                    })}
+                    })()}
                 </div>
             </section>
 
@@ -1352,10 +1372,16 @@ const OrderDetail: React.FC = () => {
 
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
                         {(() => {
-                            const allImages: string[] = Array.from(new Set([
-                                ...(order.specifications?.envelopeImages || []),
-                                ...(order.imageUrl ? [order.imageUrl] : [])
-                            ])).filter(Boolean);
+                            const piecePhotoSet = new Set(
+                                [
+                                    ...((order.specifications?.items || []).map((p: any) => p?.imageUrl)),
+                                    order.imageUrl,
+                                    order.specifications?.imageUrl,
+                                ].filter(Boolean)
+                            );
+                            const allImages: string[] = Array.from(new Set(
+                                order.specifications?.envelopeImages || []
+                            )).filter((img): img is string => Boolean(img) && !piecePhotoSet.has(img));
 
                             if (allImages.length === 0) {
                                 return (
