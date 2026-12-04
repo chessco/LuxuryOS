@@ -18,16 +18,16 @@ export class LoyaltyService {
 
   private tenantAdmin(actor: LoyaltyActor) {
     const id = actor.id || actor.sub;
-    if (!id || !actor.tenantId || actor.role !== Role.TENANT_ADMIN) {
-      throw new ForbiddenException('Sólo TENANT_ADMIN puede administrar 40 Aniversario');
+    if (!id || !actor.tenantId || (actor.role !== Role.TENANT_ADMIN && actor.role !== Role.SYSTEM_ADMIN)) {
+      throw new ForbiddenException('Sólo administradores pueden administrar 40 Aniversario');
     }
     return { id, tenantId: actor.tenantId };
   }
 
   private self(actor: LoyaltyActor) {
     const id = actor.id || actor.sub;
-    if (!id || !actor.tenantId || actor.role !== Role.REVENDEDOR) {
-      throw new ForbiddenException('Sólo el revendedor puede consultar su cuenta 40 Aniversario');
+    if (!id || !actor.tenantId || (actor.role !== Role.REVENDEDOR && actor.role !== Role.TENANT_ADMIN && actor.role !== Role.SYSTEM_ADMIN)) {
+      throw new ForbiddenException('Sólo el revendedor o administrador puede consultar 40 Aniversario');
     }
     return { id, tenantId: actor.tenantId };
   }

@@ -9,10 +9,10 @@ const sidebar = fs.readFileSync(path.join(root, 'src/components/Sidebar.tsx'), '
 const pagePath = path.join(root, 'src/pages/Loyalty40Anniversary.tsx');
 const servicePath = path.join(root, 'src/services/loyalty.service.ts');
 
-test('40 Aniversario admin route is exclusive to TENANT_ADMIN', () => {
-  assert.match(app, /path="\/pos\/loyalty"[\s\S]*allowedRoles=\{\['TENANT_ADMIN'\]\}/);
+test('40 Aniversario admin route is available to TENANT_ADMIN and SYSTEM_ADMIN', () => {
+  assert.match(app, /path="\/pos\/loyalty"[\s\S]*allowedRoles=\{\['TENANT_ADMIN', 'SYSTEM_ADMIN'\]\}/);
   assert.match(sidebar, /40 Aniversario[\s\S]*\/pos\/loyalty/);
-  assert.match(sidebar, /user\.role !== 'TENANT_ADMIN'[\s\S]*\/pos\/loyalty/);
+  assert.match(sidebar, /user\.role !== 'TENANT_ADMIN' && user\.role !== 'SYSTEM_ADMIN'[\s\S]*\/pos\/loyalty/);
 });
 
 test('40 Aniversario page supports configuration, tiers, members and adjustments', () => {

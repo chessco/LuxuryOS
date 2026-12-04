@@ -133,8 +133,8 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             items = items.filter(item => item.path !== '/pos');
         }
 
-        // La administración de 40 Aniversario pertenece exclusivamente al admin del tenant.
-        if (user.role !== 'TENANT_ADMIN') {
+        // La administración de 40 Aniversario pertenece a los administradores del tenant y sistema.
+        if (user.role !== 'TENANT_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
             items = items.filter(item => item.path !== '/pos/loyalty');
         }
 

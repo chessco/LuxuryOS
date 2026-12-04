@@ -8,7 +8,7 @@ import { LoyaltyService } from './loyalty.service';
 
 @Controller('commerce/loyalty')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.TENANT_ADMIN)
+@Roles(Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
 export class LoyaltyController {
   constructor(private readonly loyalty: LoyaltyService) {}
   @Get() getProgram(@Request() req: any) { return this.loyalty.getAdminProgram(req.user); }

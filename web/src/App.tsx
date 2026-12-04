@@ -115,7 +115,7 @@ function App() {
                             </RoleRedirect>
                         } />
                         <Route path="/pos/loyalty" element={
-                            <RoleRedirect allowedRoles={['TENANT_ADMIN']} redirectTo="/pos">
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
                                 <Loyalty40Anniversary />
                             </RoleRedirect>
                         } />

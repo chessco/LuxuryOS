@@ -19,8 +19,16 @@ describe('LoyaltyService 40 Aniversario', () => {
     expect(result.tiers.map((tier: any) => tier.name)).toEqual(['Bronce', 'Plata', 'Oro', 'Diamante']);
   });
 
-  it.each([Role.SYSTEM_ADMIN, Role.VENDEDOR, Role.REVENDEDOR])('rejects %s from administration', async role => {
+  it.each([Role.VENDEDOR, Role.REVENDEDOR])('rejects %s from administration', async role => {
     await expect(service.getAdminProgram({ id: 'actor', tenantId: 'tenant-a', role })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it.each([Role.TENANT_ADMIN, Role.SYSTEM_ADMIN])('allows %s to access administration and reseller loyalty view', async role => {
+    prisma.loyaltyProgram.findUnique.mockResolvedValue(null);
+    const adminRes = await service.getAdminProgram({ id: 'actor', tenantId: 'tenant-a', role });
+    const selfRes = await service.getSelf({ id: 'actor', tenantId: 'tenant-a', role });
+    expect(adminRes.program.name).toBe('40 Aniversario');
+    expect(selfRes.program.name).toBe('40 Aniversario');
   });
 
   it('allows a reseller to read only their own empty account', async () => {

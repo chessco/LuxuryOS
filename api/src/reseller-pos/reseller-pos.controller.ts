@@ -21,7 +21,7 @@ export class ResellerPosController {
   ) {}
 
   @Get('loyalty')
-  @Roles(Role.REVENDEDOR)
+  @Roles(Role.REVENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
   getLoyalty(@Request() req: { user: { id: string; tenantId: string; role: Role } }) {
     return this.loyaltyService.getSelf(req.user);
   }
