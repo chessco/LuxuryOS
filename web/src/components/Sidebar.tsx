@@ -60,6 +60,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
         },
         { title: 'POS', items: [
             { name: 'Caja POS', icon: 'point_of_sale', path: '/pos' },
+            { name: '40 Aniversario', icon: 'workspace_premium', path: '/pos/loyalty' },
         ] },
         { title: 'Inventario', items: [
             { name: 'Inventario', icon: 'precision_manufacturing', path: '/inventory' },
@@ -67,6 +68,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
         ] },
         { title: 'Reportes', items: [
             { name: 'Reporte de Entregas', icon: 'local_shipping', path: '/reports' },
+            { name: 'Órdenes Creadas', icon: 'fact_check', path: '/reports/created-orders' },
             { name: 'Órdenes Borradas', icon: 'delete_sweep', path: '/reports/deleted-orders' },
         ] },
         {
@@ -112,7 +114,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
         }
 
         if (!isAdminOrSystem) {
-            items = items.filter(item => item.path !== '/reports/deleted-orders');
+            items = items.filter(item => item.path !== '/reports/deleted-orders' && item.path !== '/reports/created-orders');
         }
 
         // Ocultar Clientes para el Joyero
@@ -129,6 +131,11 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
         // Caja POS solo para Admin, System y Vendedor (no Taller/Joyero)
         if (!isAdminOrSystem && user.role !== 'VENDEDOR') {
             items = items.filter(item => item.path !== '/pos');
+        }
+
+        // La administración de 40 Aniversario pertenece exclusivamente al admin del tenant.
+        if (user.role !== 'TENANT_ADMIN') {
+            items = items.filter(item => item.path !== '/pos/loyalty');
         }
 
         return {

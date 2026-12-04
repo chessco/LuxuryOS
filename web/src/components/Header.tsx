@@ -18,6 +18,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
     const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
     const [orderNotifications, setNotifications] = useState<any[]>([]);
     const [allOrders, setAllOrders] = useState<any[]>([]);
+    const [isSearchIndexLoading, setIsSearchIndexLoading] = useState(true);
     const [headerSearch, setHeaderSearch] = useState('');
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [whatsappAlert, setWhatsappAlert] = useState<any | null>(null);
@@ -66,7 +67,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
     // Load active notifications and all orders for global search
     useEffect(() => {
         let isMounted = true;
-        OrdersService.getOrders().then((orders: any[]) => {
+        OrdersService.getSearchIndex().then((orders: any[]) => {
             if (!isMounted || !Array.isArray(orders)) return;
             setAllOrders(orders);
             const alerts: any[] = [];
@@ -125,7 +126,9 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
             });
 
             setNotifications(alerts.slice(0, 8));
-        }).catch(() => {});
+        }).catch(() => {}).finally(() => {
+            if (isMounted) setIsSearchIndexLoading(false);
+        });
         return () => { isMounted = false; };
     }, []);
 
@@ -312,9 +315,10 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                         }}
                         onFocus={() => {
                             if (allOrders.length === 0) {
-                                OrdersService.getOrders().then((ords: any[]) => {
+                                setIsSearchIndexLoading(true);
+                                OrdersService.getSearchIndex(true).then((ords: any[]) => {
                                     if (Array.isArray(ords)) setAllOrders(ords);
-                                }).catch(() => {});
+                                }).catch(() => {}).finally(() => setIsSearchIndexLoading(false));
                             }
                             if (headerSearch.trim()) setIsSearchOpen(true);
                         }}
@@ -347,7 +351,12 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                         </div>
 
                         <div className="max-h-[360px] overflow-y-auto no-scrollbar py-1 space-y-1">
-                            {matchingOrders.length > 0 ? (
+                            {isSearchIndexLoading && allOrders.length === 0 ? (
+                                <div className="p-5 text-center text-muted-foreground" role="status">
+                                    <span className="material-symbols-outlined text-2xl animate-spin mb-1">progress_activity</span>
+                                    <p className="text-xs font-bold text-foreground">Buscando pedidos...</p>
+                                </div>
+                            ) : matchingOrders.length > 0 ? (
                                 matchingOrders.map((o) => {
                                     const code = o.orderCode || formatOrderCode(o);
                                     const typeInfo = getTypeInfo(o.type);

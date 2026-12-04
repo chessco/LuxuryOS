@@ -8,6 +8,7 @@ import { CommerceService } from '../commerce/commerce.service';
 import { CreateProductDto } from '../commerce/dto/commerce-product.dto';
 import { CancelSaleDto, CreateSaleDto } from '../commerce/dto/commerce-sale.dto';
 import { ResellerQuoteDto } from './dto/reseller-quote.dto';
+import { LoyaltyService } from '../commerce/loyalty.service';
 
 @Controller('reseller')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -16,7 +17,14 @@ export class ResellerPosController {
   constructor(
     private readonly resellerPosService: ResellerPosService,
     private readonly commerceService: CommerceService,
+    private readonly loyaltyService: LoyaltyService,
   ) {}
+
+  @Get('loyalty')
+  @Roles(Role.REVENDEDOR)
+  getLoyalty(@Request() req: { user: { id: string; tenantId: string; role: Role } }) {
+    return this.loyaltyService.getSelf(req.user);
+  }
 
   @Get('profile')
   getProfile(

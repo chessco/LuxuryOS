@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import api, { resolveMediaUrl } from '../services/api';
+import { LoyaltySaleEligibility, LoyaltyService } from '../services/loyalty.service';
 
 type CommerceSaleStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED';
 type CommercePaymentStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'FAILED' | 'REFUNDED';
@@ -810,6 +811,10 @@ const PosSales: React.FC = () => {
     const [settleAllowOverdueOverride, setSettleAllowOverdueOverride] = useState(false);
     const [settleCreditSummary, setSettleCreditSummary] = useState<CreditSubjectSummary | null>(null);
     const [settleCreditLoading, setSettleCreditLoading] = useState(false);
+    const [loyaltyEligibility, setLoyaltyEligibility] = useState<LoyaltySaleEligibility | null>(null);
+    const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+    const [applyLoyaltyPoints, setApplyLoyaltyPoints] = useState(false);
+    const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('');
     const settleRequestRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
     // Cancellation state
@@ -1034,6 +1039,9 @@ const PosSales: React.FC = () => {
             setSettleClientIdOverride('');
             setSettleAllowOverdueOverride(false);
             setSettleCreditSummary(null);
+            setLoyaltyEligibility(null);
+            setApplyLoyaltyPoints(false);
+            setLoyaltyPointsInput('');
             return;
         }
         setPayAmount(selectedSale.balanceDue > 0 ? String(roundMoney(selectedSale.balanceDue)) : '');
@@ -1044,6 +1052,8 @@ const PosSales: React.FC = () => {
         setSettleFinancingMode('CASH');
         setSettleMixedFacility('REVOLVING');
         setSettleAllowOverdueOverride(false);
+        setApplyLoyaltyPoints(false);
+        setLoyaltyPointsInput('');
         const initialTitle = selectedSale.items
             .map((i) => `${i.quantity}x ${i.nameSnapshot}`)
             .join(', ')
@@ -1089,6 +1099,33 @@ const PosSales: React.FC = () => {
         settleClientIdOverride,
         loadSubjectCreditSummary,
     ]);
+
+    useEffect(() => {
+        if (!selectedSale || selectedSale.status !== 'PENDING_PAYMENT' || selectedSale.salesChannel !== 'RESELLER_POS') {
+            setLoyaltyEligibility(null);
+            setLoyaltyLoading(false);
+            return;
+        }
+        let cancelled = false;
+        setLoyaltyLoading(true);
+        void LoyaltyService.getSaleEligibility(selectedSale.id)
+            .then((data) => {
+                if (cancelled) return;
+                setLoyaltyEligibility(data);
+                if (data.eligible && data.maxPointsToRedeem > 0) {
+                    setLoyaltyPointsInput(String(data.maxPointsToRedeem));
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setLoyaltyEligibility(null);
+            })
+            .finally(() => {
+                if (!cancelled) setLoyaltyLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedSale?.id, selectedSale?.status, selectedSale?.salesChannel]);
 
     useEffect(() => {
         if (!directClientId) {
@@ -1346,14 +1383,43 @@ const PosSales: React.FC = () => {
         };
     };
 
+    const loyaltyPointValue = Number(loyaltyEligibility?.program?.pointValue || 1);
+    const loyaltyMinPoints = Number(loyaltyEligibility?.program?.minRedemptionPoints || 0);
+    const loyaltyMaxPoints = Number(loyaltyEligibility?.maxPointsToRedeem || 0);
+    const parsedLoyaltyPoints = Math.floor(Number(loyaltyPointsInput) || 0);
+    const appliedLoyaltyPoints =
+        applyLoyaltyPoints &&
+        loyaltyEligibility?.eligible &&
+        parsedLoyaltyPoints >= loyaltyMinPoints &&
+        parsedLoyaltyPoints <= loyaltyMaxPoints
+            ? parsedLoyaltyPoints
+            : 0;
+    const loyaltyDiscountAmount = roundMoney(appliedLoyaltyPoints * loyaltyPointValue);
+    const effectiveSettleBalanceDue = selectedSale
+        ? Math.max(0, roundMoney(selectedSale.balanceDue - loyaltyDiscountAmount))
+        : 0;
+
     const handleSettle = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!selectedSale) return;
         setActionError('');
 
+        if (applyLoyaltyPoints && loyaltyEligibility?.eligible) {
+            if (
+                !Number.isInteger(parsedLoyaltyPoints) ||
+                parsedLoyaltyPoints < loyaltyMinPoints ||
+                parsedLoyaltyPoints > loyaltyMaxPoints
+            ) {
+                setActionError(
+                    `Ingresa entre ${loyaltyMinPoints} y ${loyaltyMaxPoints} puntos 40 Aniversario para canjear.`,
+                );
+                return;
+            }
+        }
+
         const built = buildFinancingPayload({
             mode: settleFinancingMode,
-            totalAmount: selectedSale.balanceDue,
+            totalAmount: effectiveSettleBalanceDue,
             cashAmountRaw: payAmount,
             method: payMethod,
             reference: payReference,
@@ -1378,6 +1444,7 @@ const PosSales: React.FC = () => {
             saleId: selectedSale.id,
             payments: built.payments || [],
             creditDrawdowns: built.creditDrawdowns || [],
+            loyaltyPointsToRedeem: appliedLoyaltyPoints > 0 ? appliedLoyaltyPoints : undefined,
             clientId: effectiveClientId || selectedSale.clientId || null,
             allowOverdueOverride: Boolean(built.allowOverdueOverride),
             notes: paymentNotes,
@@ -1392,6 +1459,7 @@ const PosSales: React.FC = () => {
                 {
                     payments: built.payments,
                     creditDrawdowns: built.creditDrawdowns,
+                    loyaltyPointsToRedeem: appliedLoyaltyPoints > 0 ? appliedLoyaltyPoints : undefined,
                     clientId: effectiveClientId || (selectedSale.clientId || undefined),
                     allowOverdueOverride: built.allowOverdueOverride,
                     notes: paymentNotes || undefined,
@@ -3085,7 +3153,7 @@ const PosSales: React.FC = () => {
                                                 {settleFinancingMode === 'CASH' && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => setPayAmount(String(roundMoney(selectedSale.balanceDue)))}
+                                                        onClick={() => setPayAmount(String(roundMoney(effectiveSettleBalanceDue)))}
                                                         className="px-2.5 py-1 rounded-lg border border-border bg-muted/60 hover:bg-muted text-[10px] font-black uppercase tracking-wider cursor-pointer"
                                                     >
                                                         100% Saldo
@@ -3093,7 +3161,7 @@ const PosSales: React.FC = () => {
                                                 )}
                                                 <button
                                                     type="button"
-                                                    onClick={() => setPayAmount(String(roundMoney(selectedSale.balanceDue / 2)))}
+                                                    onClick={() => setPayAmount(String(roundMoney(effectiveSettleBalanceDue / 2)))}
                                                     className="px-2.5 py-1 rounded-lg border border-border bg-muted/60 hover:bg-muted text-[10px] font-black uppercase tracking-wider cursor-pointer"
                                                 >
                                                     50%
@@ -3101,6 +3169,100 @@ const PosSales: React.FC = () => {
                                             </div>
                                         )}
                                     </div>
+
+                                    {selectedSale.salesChannel === 'RESELLER_POS' && (loyaltyLoading || loyaltyEligibility) && (
+                                        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5 space-y-2.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div>
+                                                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">
+                                                        40 Aniversario · Puntos Cared
+                                                    </p>
+                                                    {loyaltyLoading ? (
+                                                        <p className="text-xs text-muted-foreground mt-0.5">Verificando saldo elegible…</p>
+                                                    ) : loyaltyEligibility ? (
+                                                        <p className="text-xs text-foreground mt-0.5">
+                                                            Saldo: <span className="font-black tabular-nums">{loyaltyEligibility.pointsBalance} pts</span>
+                                                            {loyaltyEligibility.eligible
+                                                                ? ` · Máx. canjeable: ${loyaltyEligibility.maxPointsToRedeem} pts (${money(loyaltyEligibility.discountAmount, selectedSale.currency)})`
+                                                                : ' · No elegible para canje en esta compra'}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+                                                {loyaltyEligibility?.eligible && (
+                                                    <label className="inline-flex items-center gap-2 text-xs font-black text-foreground cursor-pointer shrink-0">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={applyLoyaltyPoints}
+                                                            onChange={(e) => {
+                                                                const checked = e.target.checked;
+                                                                setApplyLoyaltyPoints(checked);
+                                                                const pts = checked
+                                                                    ? Math.min(
+                                                                          loyaltyMaxPoints,
+                                                                          Math.max(loyaltyMinPoints, Math.floor(Number(loyaltyPointsInput) || loyaltyMaxPoints)),
+                                                                      )
+                                                                    : 0;
+                                                                if (checked && !loyaltyPointsInput) {
+                                                                    setLoyaltyPointsInput(String(pts));
+                                                                }
+                                                                const nextBalance = Math.max(0, roundMoney(selectedSale.balanceDue - pts * loyaltyPointValue));
+                                                                if (settleFinancingMode === 'CASH') {
+                                                                    setPayAmount(String(nextBalance));
+                                                                } else if (settleFinancingMode === 'MIXED') {
+                                                                    setPayAmount(String(roundMoney(nextBalance * 0.3)));
+                                                                }
+                                                            }}
+                                                            className="size-4 accent-amber-500 cursor-pointer"
+                                                        />
+                                                        <span>Canjear</span>
+                                                    </label>
+                                                )}
+                                            </div>
+                                            {applyLoyaltyPoints && loyaltyEligibility?.eligible && (
+                                                <div className="flex flex-wrap items-center gap-2 pt-1">
+                                                    <input
+                                                        id="settle-loyalty-points"
+                                                        type="number"
+                                                        min={loyaltyMinPoints}
+                                                        max={loyaltyMaxPoints}
+                                                        step={1}
+                                                        value={loyaltyPointsInput}
+                                                        onChange={(e) => {
+                                                            const val = e.target.value;
+                                                            setLoyaltyPointsInput(val);
+                                                            const n = Math.floor(Number(val) || 0);
+                                                            const validPts = n >= loyaltyMinPoints && n <= loyaltyMaxPoints ? n : 0;
+                                                            const nextBalance = Math.max(0, roundMoney(selectedSale.balanceDue - validPts * loyaltyPointValue));
+                                                            if (settleFinancingMode === 'CASH') {
+                                                                setPayAmount(String(nextBalance));
+                                                            } else if (settleFinancingMode === 'MIXED') {
+                                                                setPayAmount(String(roundMoney(nextBalance * 0.3)));
+                                                            }
+                                                        }}
+                                                        className="w-28 h-9 rounded-xl border border-border bg-background px-3 text-xs font-black tabular-nums focus:border-amber-500 focus:outline-none"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setLoyaltyPointsInput(String(loyaltyMaxPoints));
+                                                            const nextBalance = Math.max(0, roundMoney(selectedSale.balanceDue - loyaltyMaxPoints * loyaltyPointValue));
+                                                            if (settleFinancingMode === 'CASH') {
+                                                                setPayAmount(String(nextBalance));
+                                                            } else if (settleFinancingMode === 'MIXED') {
+                                                                setPayAmount(String(roundMoney(nextBalance * 0.3)));
+                                                            }
+                                                        }}
+                                                        className="px-2.5 h-9 rounded-xl border border-border bg-background hover:bg-muted text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                                                    >
+                                                        Máximo ({loyaltyMaxPoints})
+                                                    </button>
+                                                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                                                        Descuento: -{money(loyaltyDiscountAmount, selectedSale.currency)} · Saldo neto: {money(effectiveSettleBalanceDue, selectedSale.currency)}
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
 
                                     {selectedSale.salesChannel === 'JEWELRY_INTERNAL' && !selectedSale.clientId && (
                                         <div>
@@ -3124,7 +3286,7 @@ const PosSales: React.FC = () => {
                                     )}
 
                                     <CreditFinancingPanel
-                                        totalAmount={selectedSale.balanceDue}
+                                        totalAmount={effectiveSettleBalanceDue}
                                         currency={selectedSale.currency}
                                         hasSubject={
                                             selectedSale.salesChannel === 'RESELLER_POS' ||
@@ -3137,9 +3299,9 @@ const PosSales: React.FC = () => {
                                         onFinancingModeChange={(mode) => {
                                             setSettleFinancingMode(mode);
                                             if (mode === 'MIXED') {
-                                                setPayAmount(String(roundMoney(selectedSale.balanceDue * 0.3)));
+                                                setPayAmount(String(roundMoney(effectiveSettleBalanceDue * 0.3)));
                                             } else if (mode === 'CASH') {
-                                                setPayAmount(String(roundMoney(selectedSale.balanceDue)));
+                                                setPayAmount(String(roundMoney(effectiveSettleBalanceDue)));
                                             }
                                         }}
                                         mixedFacility={settleMixedFacility}

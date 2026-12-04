@@ -1,5 +1,10 @@
 import api from './api';
 
+let searchIndexCache: any[] | null = null;
+let searchIndexRequest: Promise<any[]> | null = null;
+let searchIndexCachedAt = 0;
+const SEARCH_INDEX_TTL_MS = 60_000;
+
 export const OrdersService = {
     getBoard: async (type?: string) => {
         const response = await api.get('/kanban/board', { params: { type } });
@@ -9,8 +14,32 @@ export const OrdersService = {
         const response = await api.get('/kanban/orders');
         return response.data;
     },
-    create: async (orderData: any) => {
-        const response = await api.post('/kanban/orders', orderData);
+    getSearchIndex: async (forceRefresh = false) => {
+        const cacheIsFresh = searchIndexCache && Date.now() - searchIndexCachedAt < SEARCH_INDEX_TTL_MS;
+        if (!forceRefresh && cacheIsFresh) return searchIndexCache;
+        if (searchIndexRequest) return searchIndexRequest;
+
+        searchIndexRequest = api.get('/kanban/orders/search-index')
+            .then((response) => {
+                const nextIndex = Array.isArray(response.data) ? response.data : [];
+                searchIndexCache = nextIndex;
+                searchIndexCachedAt = Date.now();
+                return nextIndex;
+            })
+            .catch((error) => {
+                if (searchIndexCache) return searchIndexCache;
+                throw error;
+            })
+            .finally(() => {
+                searchIndexRequest = null;
+            });
+
+        return searchIndexRequest;
+    },
+    create: async (orderData: any, idempotencyKey: string) => {
+        const response = await api.post('/kanban/orders', orderData, {
+            headers: { 'Idempotency-Key': idempotencyKey },
+        });
         return response.data;
     },
     moveOrder: async (id: string, toStage: string) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { OrdersService } from '../services/orders.service';
 import { ClientsService } from '../services/clients.service';
@@ -22,6 +22,7 @@ import RingSizeInput from '../components/orders/RingSizeInput';
 import WidgetDock from '../components/widgets/WidgetDock';
 import { DeletedOrdersModal } from '../components/orders/DeletedOrdersModal';
 import { DeleteOrderModal } from '../components/orders/DeleteOrderModal';
+import { createOrderSubmitGuard } from '../utils/order-submit-guard';
 
 const isAppleMobileDevice = () => typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
@@ -337,7 +338,7 @@ const Orders: React.FC = () => {
         fetchClients();
     }, [orderType]);
 
-    const handleCreateOrder = async (newOrder: any) => {
+    const handleCreateOrder = async (newOrder: any, idempotencyKey: string) => {
         if (isJoyero) {
             alert("El rol Joyero no tiene permisos para crear órdenes o reparaciones.");
             return;
@@ -489,7 +490,7 @@ const Orders: React.FC = () => {
                 }
             };
 
-            const created = await OrdersService.create(payload);
+            const created = await OrdersService.create(payload, idempotencyKey);
 
             if (prefillTicketId) {
                 try {
@@ -519,6 +520,7 @@ const Orders: React.FC = () => {
         } catch (error) {
             console.error("Create order error", error);
             alert("Error al crear el pedido. Verifica que los datos sean correctos.");
+            throw error;
         }
     };
 
@@ -1112,7 +1114,7 @@ const compressImageFile = (file: File, maxWidth = 1200, maxHeight = 1200, qualit
 
 const NewOrderDrawer: React.FC<{
     onClose: () => void;
-    onSave: (order: any) => void;
+    onSave: (order: any, idempotencyKey: string) => Promise<void>;
     clients: any[];
     clientOptions: string[];
     onClientCreated?: () => Promise<void> | void;
@@ -1132,6 +1134,8 @@ const NewOrderDrawer: React.FC<{
     const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
     const [isClientHistoryOpen, setIsClientHistoryOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const submitGuardRef = useRef<ReturnType<typeof createOrderSubmitGuard> | null>(null);
+    if (!submitGuardRef.current) submitGuardRef.current = createOrderSubmitGuard();
     const [validationError, setValidationError] = useState<string | null>(null);
     const [advanceAmount, setAdvanceAmount] = useState<string>('');
     const [advanceMethod, setAdvanceMethod] = useState<string>('Efectivo');
@@ -1331,7 +1335,7 @@ const NewOrderDrawer: React.FC<{
     };
 
     const executeSubmit = async (printLabel: boolean) => {
-        if (isSubmitting) return;
+        if (submitGuardRef.current.isLocked()) return;
 
         const failValidation = (message: string, targetId?: string) => {
             setValidationError(message);
@@ -1500,10 +1504,13 @@ const NewOrderDrawer: React.FC<{
             shouldPrintLabel: printLabel
         };
 
+        setValidationError(null);
+        setIsSubmitting(true);
         try {
-            setValidationError(null);
-            setIsSubmitting(true);
-            await onSave(submissionData);
+            await submitGuardRef.current.run((idempotencyKey) => onSave(submissionData, idempotencyKey));
+        } catch {
+            // The guard unlocks after an error while retaining the same key, so
+            // an uncertain network result can be replayed safely.
         } finally {
             setIsSubmitting(false);
         }
@@ -2087,56 +2094,6 @@ const NewOrderDrawer: React.FC<{
                                         />
                                     </div>
 
-                                    {/* RF-08: costos por pieza */}
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="space-y-2">
-                                            <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
-                                                <span>Mano de Obra</span>
-                                                <span className="text-red-500 font-bold">*</span>
-                                            </label>
-                                            <input
-                                                inputMode="decimal"
-                                                value={item.laborCost ?? ''}
-                                                onChange={(e) => handleItemChange(index, 'laborCost', e.target.value)}
-                                                className="w-full bg-muted/50 border border-border rounded-xl py-3 px-4 text-base sm:text-sm text-foreground focus:border-indigo-500 outline-none"
-                                                placeholder="0.00"
-                                                required
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
-                                                <span>Material</span>
-                                                <span className="text-red-500 font-bold">*</span>
-                                            </label>
-                                            <input
-                                                inputMode="decimal"
-                                                value={item.materialCost ?? ''}
-                                                onChange={(e) => handleItemChange(index, 'materialCost', e.target.value)}
-                                                className="w-full bg-muted/50 border border-border rounded-xl py-3 px-4 text-base sm:text-sm text-foreground focus:border-indigo-500 outline-none"
-                                                placeholder="0.00"
-                                                required
-                                            />
-                                        </div>
-                                        <div className="col-span-2 space-y-2">
-                                            <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
-                                                <span>Mano de Obra Joyero</span>
-                                                <span className="text-red-500 font-bold">*</span>
-                                            </label>
-                                            <input
-                                                inputMode="decimal"
-                                                value={item.jewelerLaborCost ?? ''}
-                                                onChange={(e) => handleItemChange(index, 'jewelerLaborCost', e.target.value)}
-                                                className="w-full bg-muted border border-border rounded-xl py-3 px-4 text-sm text-foreground focus:border-indigo-500/30 outline-none transition-colors shadow-inner"
-                                                placeholder="0.00"
-                                                required
-                                            />
-                                            <p className="text-[10px] text-muted-foreground">Solo para reporte de joyero; no modifica el subtotal, total ni mensajes.</p>
-                                        </div>
-                                        <p className="col-span-2 text-[11px] text-muted-foreground px-1">
-                                            Subtotal de la pieza: <span className="font-black text-foreground">{formatMoney(parseMoney(item.laborCost) + parseMoney(item.materialCost))}</span>
-                                        </p>
-                                    </div>
-
                                     {/* Subir foto de la pieza: Cámara y Galería */}
                                     <div id={`piece-photo-${index}`} className="space-y-2 pt-1">
                                         <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
@@ -2232,6 +2189,56 @@ const NewOrderDrawer: React.FC<{
                                                 </button>
                                             </div>
                                         )}
+                                    </div>
+
+                                    {/* RF-08: costos por pieza */}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-2">
+                                            <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
+                                                <span>Mano de Obra</span>
+                                                <span className="text-red-500 font-bold">*</span>
+                                            </label>
+                                            <input
+                                                inputMode="decimal"
+                                                value={item.laborCost ?? ''}
+                                                onChange={(e) => handleItemChange(index, 'laborCost', e.target.value)}
+                                                className="w-full bg-muted/50 border border-border rounded-xl py-3 px-4 text-base sm:text-sm text-foreground focus:border-indigo-500 outline-none"
+                                                placeholder="0.00"
+                                                required
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
+                                                <span>Material</span>
+                                                <span className="text-red-500 font-bold">*</span>
+                                            </label>
+                                            <input
+                                                inputMode="decimal"
+                                                value={item.materialCost ?? ''}
+                                                onChange={(e) => handleItemChange(index, 'materialCost', e.target.value)}
+                                                className="w-full bg-muted/50 border border-border rounded-xl py-3 px-4 text-base sm:text-sm text-foreground focus:border-indigo-500 outline-none"
+                                                placeholder="0.00"
+                                                required
+                                            />
+                                        </div>
+                                        <div className="col-span-2 space-y-2">
+                                            <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
+                                                <span>Mano de Obra Joyero</span>
+                                                <span className="text-red-500 font-bold">*</span>
+                                            </label>
+                                            <input
+                                                inputMode="decimal"
+                                                value={item.jewelerLaborCost ?? ''}
+                                                onChange={(e) => handleItemChange(index, 'jewelerLaborCost', e.target.value)}
+                                                className="w-full bg-muted border border-border rounded-xl py-3 px-4 text-sm text-foreground focus:border-indigo-500/30 outline-none transition-colors shadow-inner"
+                                                placeholder="0.00"
+                                                required
+                                            />
+                                            <p className="text-[10px] text-muted-foreground">Solo para reporte de joyero; no modifica el subtotal, total ni mensajes.</p>
+                                        </div>
+                                        <p className="col-span-2 text-[11px] text-muted-foreground px-1">
+                                            Subtotal de la pieza: <span className="font-black text-foreground">{formatMoney(parseMoney(item.laborCost) + parseMoney(item.materialCost))}</span>
+                                        </p>
                                     </div>
                                 </div>
                             </div>

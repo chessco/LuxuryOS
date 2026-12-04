@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   CommerceSaleStatus,
@@ -24,6 +25,7 @@ import {
   RecordCreditPaymentDto,
   UpsertCreditAccountDto,
 } from './dto/commerce-credit.dto';
+import { LoyaltyService } from './loyalty.service';
 
 type Actor = { id?: string; sub?: string; tenantId?: string; role?: Role };
 
@@ -37,7 +39,7 @@ export function roundMoney(value: unknown): number {
 
 @Injectable()
 export class CreditService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly loyaltyService?: LoyaltyService) {}
 
   private salesActor(actor: Actor) {
     const id = actor?.id || actor?.sub;
@@ -1175,7 +1177,7 @@ export class CreditService {
         where: { id: obligationId, tenantId: session.tenantId },
         include: {
           account: true,
-          sale: { select: { id: true, paidAmount: true, creditedAmount: true, commissionStatus: true } },
+          sale: { select: { id: true, tenantId: true, resellerId: true, salesChannel: true, totalAmount: true, paidAmount: true, creditedAmount: true, commissionStatus: true } },
         },
       });
       if (!obligation) {
@@ -1274,6 +1276,9 @@ export class CreditService {
         });
         if (saleClaim.count !== 1) {
           throw new ConflictException('El saldo de la venta cambiÃ³; vuelve a intentar el abono');
+        }
+        if (nextSaleCredited === 0 && this.loyaltyService) {
+          await this.loyaltyService.accrueSaleInTx(tx, { ...obligation.sale, creditedAmount: 0 }, session.id);
         }
       }
 

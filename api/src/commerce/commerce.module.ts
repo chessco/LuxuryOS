@@ -4,10 +4,12 @@ import { CreditController } from './credit.controller';
 import { CreditService } from './credit.service';
 import { InternalPosController } from './internal-pos.controller';
 import { ReservationExpiryService } from './reservation-expiry.service';
+import { LoyaltyService } from './loyalty.service';
+import { LoyaltyController } from './loyalty.controller';
 
 @Module({
-  controllers: [InternalPosController, CreditController],
-  providers: [CommerceService, CreditService, ReservationExpiryService],
-  exports: [CommerceService, CreditService],
+  controllers: [InternalPosController, CreditController, LoyaltyController],
+  providers: [CommerceService, CreditService, ReservationExpiryService, LoyaltyService],
+  exports: [CommerceService, CreditService, LoyaltyService],
 })
 export class CommerceModule {}

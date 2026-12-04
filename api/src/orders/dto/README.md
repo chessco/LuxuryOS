@@ -15,6 +15,7 @@ Request payload contracts validated with `class-validator` for creating orders a
   - `CreateOrderNoteDto`: `content: string` (`@IsString() @IsNotEmpty() @MaxLength(10000)`).
 
 ## Invariants
+- `Idempotency-Key` is an HTTP header contract enforced by `OrdersController`, not a body DTO field. It must remain stable for retries of one creation attempt and must never be reused for different order data.
 - Financial amounts `value`, `totalAmount`, `cost`, and `advanceAmount` cannot be negative (`@Min(0)`).
 - Order notes are bounded to `10000` characters.
 

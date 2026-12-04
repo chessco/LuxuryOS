@@ -13,6 +13,7 @@ import {
     BadRequestException,
     UseInterceptors,
     UploadedFile,
+    Headers,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { OrdersService } from './orders.service';
@@ -46,7 +47,11 @@ export class OrdersController {
     }
 
     @Post('orders')
-    async createOrder(@Body() body: CreateOrderDto, @Request() req) {
+    async createOrder(
+        @Body() body: CreateOrderDto,
+        @Headers('idempotency-key') idempotencyKey: string | undefined,
+        @Request() req,
+    ) {
         const userRole = String(req.user?.role || '').toUpperCase();
         if (userRole === 'JOYERO') {
             throw new ForbiddenException('El rol Joyero no tiene permisos para crear órdenes o reparaciones');
@@ -55,7 +60,27 @@ export class OrdersController {
         if (!isAdminRole(userRole, req.user?.email)) {
             (body as any).createdById = undefined;
         }
-        return this.ordersService.createOrder(req.user.tenantId, body, userId);
+        const key = String(idempotencyKey || '').trim();
+        if (!/^[A-Za-z0-9._:-]{16,191}$/.test(key)) {
+            throw new BadRequestException(
+                'Idempotency-Key es obligatorio y debe tener entre 16 y 191 caracteres seguros',
+            );
+        }
+        return this.ordersService.createOrder(req.user.tenantId, body, userId, key);
+    }
+
+    @Get('reports/created-orders')
+    async getCreatedOrdersReport(@Request() req, @Query() query: any) {
+        const role = String(req.user?.role || '').toUpperCase();
+        if (role !== 'TENANT_ADMIN' && role !== 'SYSTEM_ADMIN') {
+            throw new ForbiddenException('Solo administradores pueden consultar este reporte');
+        }
+        return this.ordersService.getCreatedOrdersReport(req.user.tenantId, query);
+    }
+
+    @Get('orders/search-index')
+    async getOrderSearchIndex(@Request() req) {
+        return this.ordersService.getOrderSearchIndex(req.user.tenantId);
     }
 
     @Get('orders/:id')

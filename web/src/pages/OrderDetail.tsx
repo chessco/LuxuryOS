@@ -54,6 +54,7 @@ const OrderDetail: React.FC = () => {
     const envelopeFileInputRef = React.useRef<HTMLInputElement>(null);
     const envelopeCameraInputRef = React.useRef<HTMLInputElement>(null);
     const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+    const [workflowActionTarget, setWorkflowActionTarget] = useState<HTMLDivElement | null>(null);
 
     const compressImageFile = (file: File, maxWidth = 1200, maxHeight = 1200, quality = 0.7): Promise<string> => {
         return new Promise((resolve, reject) => {
@@ -454,9 +455,10 @@ const OrderDetail: React.FC = () => {
     const userRoleUpper = String(user?.role || '').toUpperCase();
     const userEmailLower = String(user?.email || '').toLowerCase();
     const userNameLower = String(user?.name || '').toLowerCase();
+    const isSystemAdmin = userRoleUpper === 'SYSTEM_ADMIN';
 
     const isAuthorized = 
-        userRoleUpper === 'SYSTEM_ADMIN' || 
+        isSystemAdmin || 
         userRoleUpper === 'TENANT_ADMIN' || 
         userRoleUpper === 'ADMIN' || 
         userRoleUpper === 'SUPER_ADMIN' ||
@@ -769,6 +771,7 @@ const OrderDetail: React.FC = () => {
                                 <span>Etiqueta</span>
                             </button>
                         )}
+                        <div ref={setWorkflowActionTarget} className="contents" />
                         {isAuthorized && (
                             <>
                                 <span className="hidden sm:block h-8 w-px bg-border" aria-hidden="true"></span>
@@ -976,7 +979,7 @@ const OrderDetail: React.FC = () => {
                         return (
                             <div key={idx} className="bg-muted/30 hover:bg-muted/50 border border-border rounded-[28px] p-6 sm:p-8 transition-all shadow-sm">
                                 <div className="space-y-4 w-full">
-                                    <div className="flex flex-wrap items-center justify-between gap-3.5">
+                                    <div className="flex flex-wrap items-center gap-3.5">
                                         <div className="flex flex-wrap items-center gap-3.5">
                                             <span className="text-xs font-black uppercase tracking-widest px-3 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                                                 Pieza #{idx + 1}
@@ -991,22 +994,6 @@ const OrderDetail: React.FC = () => {
                                             )}
                                         </div>
 
-                                        {piecePhoto && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedPhoto(piecePhoto)}
-                                                className="flex items-center gap-2 p-1.5 pr-3 bg-muted/80 hover:bg-muted rounded-xl border border-border transition-all cursor-pointer group/photo"
-                                                title="Ver fotografía de la pieza"
-                                            >
-                                                <img
-                                                    src={resolveMediaUrl(piecePhoto)}
-                                                    alt="Pieza"
-                                                    className="size-9 rounded-lg object-cover border border-border"
-                                                />
-                                                <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground group-hover/photo:text-foreground">Ver Foto</span>
-                                                <span className="material-symbols-outlined text-sm text-indigo-500">zoom_in</span>
-                                            </button>
-                                        )}
                                     </div>
 
                                     {/* Horizontal Specs Badges */}
@@ -1078,6 +1065,25 @@ const OrderDetail: React.FC = () => {
                                             </div>
                                         );
                                     })()}
+
+                                    {piecePhoto && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedPhoto(piecePhoto)}
+                                            className="group/photo relative block w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-muted/50 cursor-zoom-in shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                            title="Ampliar fotografía de la pieza"
+                                        >
+                                            <img
+                                                src={resolveMediaUrl(piecePhoto)}
+                                                alt={`Fotografía de la pieza ${idx + 1}`}
+                                                className="block w-full max-h-[420px] object-contain bg-background transition-transform duration-300 group-hover/photo:scale-[1.02]"
+                                            />
+                                            <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-xl bg-black/70 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white backdrop-blur-sm">
+                                                <span className="material-symbols-outlined text-sm">zoom_in</span>
+                                                Ampliar foto
+                                            </span>
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         );
@@ -1145,14 +1151,14 @@ const OrderDetail: React.FC = () => {
                 </section>
             )}
 
-            {/* Dynamic Operational Panel - Only for System & Admin */}
-            {isAuthorized && (
+            {/* Dynamic Operational Panel - Exclusivo para SYSTEM_ADMIN */}
+            {isSystemAdmin && (
                 <div className="space-y-10 mb-10">
                     {(order.type === OrderType.REPAIR || order.type === OrderType.DESIGN || order.type === OrderType.LASER || order.type === 'DESIGN' || order.type === 'LASER') && (
-                        <RepairPanel order={order} onUpdateStatus={handleSaveDetails} />
+                        <RepairPanel order={order} onUpdateStatus={handleSaveDetails} actionPortalTarget={workflowActionTarget} />
                     )}
                     {order.type === OrderType.MANUFACTURE && (
-                        <ManufacturePanel order={order} onUpdateStatus={handleSaveDetails} />
+                        <ManufacturePanel order={order} onUpdateStatus={handleSaveDetails} actionPortalTarget={workflowActionTarget} />
                     )}
                 </div>
             )}
@@ -1389,8 +1395,8 @@ const OrderDetail: React.FC = () => {
                 </section>
             )}
 
-            {/* Stats Grid - Solo visible para el rol Admin y System */}
-            {isAuthorized && (
+            {/* Stats Grid - Exclusivo para SYSTEM_ADMIN */}
+            {isSystemAdmin && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mt-10 mb-10">
                     <StatCard label="Valor Total" value={Number(order.totalAmount || 0).toLocaleString() + ' MXN'} onUpdate={canModifyOrderDetails ? (v) => updateField('totalAmount', v) : undefined} subtext="Venta" icon="payments" color="text-foreground" />
                     <StatCard label="Anticipo" value={Number(order.paidAmount || 0).toLocaleString() + ' MXN'} subtext="Pagado" icon="account_balance_wallet" color="text-emerald-500" />

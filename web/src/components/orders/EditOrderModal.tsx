@@ -5,6 +5,40 @@ import { PieceSelect } from './PieceSelect';
 import { ClientsService } from '../../services/clients.service';
 import { UsersService } from '../../services/users.service';
 import { SelectWithOther } from './SelectWithOther';
+import CameraCaptureModal from './CameraCaptureModal';
+import { resolveMediaUrl } from '../../services/api';
+
+const isAppleMobileDevice = () => typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+const compressImageFile = (file: File, maxWidth = 1200, maxHeight = 1200, quality = 0.7): Promise<string> => {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onerror = () => resolve('');
+        reader.onload = (event) => {
+            const result = event.target?.result as string;
+            const image = new Image();
+            image.onerror = () => resolve(result || '');
+            image.onload = () => {
+                try {
+                    const canvas = document.createElement('canvas');
+                    let width = image.width;
+                    let height = image.height;
+                    const scale = Math.min(1, maxWidth / width, maxHeight / height);
+                    width = Math.round(width * scale);
+                    height = Math.round(height * scale);
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas.getContext('2d')?.drawImage(image, 0, 0, width, height);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                } catch {
+                    resolve(result || '');
+                }
+            };
+            image.src = result;
+        };
+        reader.readAsDataURL(file);
+    });
+};
 
 interface EditOrderModalProps {
     isOpen: boolean;
@@ -14,6 +48,7 @@ interface EditOrderModalProps {
 }
 
 export const EditOrderModal: React.FC<EditOrderModalProps> = ({ isOpen, onClose, order, onSave }) => {
+    const [cameraPieceIndex, setCameraPieceIndex] = useState<number | null>(null);
     const user = React.useMemo(() => {
         try {
             const raw = localStorage.getItem('user');
@@ -133,7 +168,8 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({ isOpen, onClose,
             size: order.size || '',
             thickness: order.thickness || '',
             itemCode: order.itemCode || '',
-            description: order.description || order.notes || ''
+            description: order.description || order.notes || '',
+            imageUrl: order.imageUrl || ''
         }
     ];
 
@@ -163,7 +199,7 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({ isOpen, onClose,
     };
 
     const addItem = () => {
-        setItems([...items, { item: '', metal: '', color: '', karats: '', weight: '', size: '', thickness: '', itemCode: '', description: '', laborCost: 0, jewelerLaborCost: '', materialCost: 0 }]);
+        setItems([...items, { item: '', metal: '', color: '', karats: '', weight: '', size: '', thickness: '', itemCode: '', description: '', imageUrl: '', laborCost: 0, jewelerLaborCost: '', materialCost: 0 }]);
     };
 
     const removeItem = (index: number) => {
@@ -575,6 +611,72 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({ isOpen, onClose,
                                             placeholder="Ajuste, pulido, etc."
                                         />
                                     </div>
+                                    <div className="space-y-2 pt-1">
+                                        <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1 flex items-center justify-between">
+                                            <span>Fotografía de la Pieza</span>
+                                            <span className="text-[9px] text-zinc-400 font-normal">Cámara o archivo</span>
+                                        </label>
+                                        <input
+                                            type="file"
+                                            id={`edit-piece-camera-${index}`}
+                                            accept="image/*"
+                                            capture="environment"
+                                            className="hidden"
+                                            onChange={async (event) => {
+                                                const file = event.target.files?.[0];
+                                                if (file) {
+                                                    const compressed = await compressImageFile(file);
+                                                    if (compressed) handleItemChange(index, 'imageUrl', compressed);
+                                                }
+                                                event.target.value = '';
+                                            }}
+                                        />
+                                        <input
+                                            type="file"
+                                            id={`edit-piece-gallery-${index}`}
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={async (event) => {
+                                                const file = event.target.files?.[0];
+                                                if (file) {
+                                                    const compressed = await compressImageFile(file);
+                                                    if (compressed) handleItemChange(index, 'imageUrl', compressed);
+                                                }
+                                                event.target.value = '';
+                                            }}
+                                        />
+                                        {item.imageUrl ? (
+                                            <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border">
+                                                <img src={resolveMediaUrl(item.imageUrl)} alt={`Fotografía de pieza ${index + 1}`} className="size-16 object-cover rounded-lg border border-border shadow-sm shrink-0 bg-background" />
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-xs font-bold text-foreground truncate">Foto adjuntada</p>
+                                                    <p className="text-[10px] text-muted-foreground">Puedes reemplazarla o eliminarla</p>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    <button type="button" onClick={() => isAppleMobileDevice() ? document.getElementById(`edit-piece-camera-${index}`)?.click() : setCameraPieceIndex(index)} title="Tomar otra foto" className="p-2 rounded-lg bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all">
+                                                        <span className="material-symbols-outlined text-base">photo_camera</span>
+                                                    </button>
+                                                    <button type="button" onClick={() => document.getElementById(`edit-piece-gallery-${index}`)?.click()} title="Seleccionar otra foto" className="p-2 rounded-lg bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/20 transition-all">
+                                                        <span className="material-symbols-outlined text-base">upload_file</span>
+                                                    </button>
+                                                    <button type="button" onClick={() => handleItemChange(index, 'imageUrl', '')} title="Eliminar foto" className="p-2 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-all">
+                                                        <span className="material-symbols-outlined text-base">delete</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button type="button" onClick={() => isAppleMobileDevice() ? document.getElementById(`edit-piece-camera-${index}`)?.click() : setCameraPieceIndex(index)} className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-dashed border-border hover:border-red-500/50 bg-muted/30 hover:bg-muted/60 text-xs font-bold text-muted-foreground hover:text-foreground transition-all active:scale-95">
+                                                    <span className="material-symbols-outlined text-base text-red-500">photo_camera</span>
+                                                    <span>Cámara</span>
+                                                </button>
+                                                <button type="button" onClick={() => document.getElementById(`edit-piece-gallery-${index}`)?.click()} className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-dashed border-indigo-500/40 hover:border-indigo-500/70 bg-indigo-500/5 hover:bg-indigo-500/10 text-xs font-bold text-muted-foreground hover:text-foreground transition-all active:scale-95">
+                                                    <span className="material-symbols-outlined text-base text-indigo-500">upload_file</span>
+                                                    <span>Subir archivo</span>
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
                                     {/* RF-08: costos por pieza */}
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="space-y-2">
@@ -681,6 +783,17 @@ export const EditOrderModal: React.FC<EditOrderModalProps> = ({ isOpen, onClose,
                     </button>
                 </div>
             </motion.div>
+            {cameraPieceIndex !== null && (
+                <CameraCaptureModal
+                    isOpen
+                    onClose={() => setCameraPieceIndex(null)}
+                    onCapture={(capturedImage) => {
+                        handleItemChange(cameraPieceIndex, 'imageUrl', capturedImage);
+                        setCameraPieceIndex(null);
+                    }}
+                    title={`Fotografía de Pieza #${cameraPieceIndex + 1}`}
+                />
+            )}
         </>
     );
 };

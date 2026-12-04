@@ -15,7 +15,8 @@ describe('ResellerPosController', () => {
     createProduct: jest.fn(),
     getResellerCredit: jest.fn(),
   };
-  const controller = new ResellerPosController(service as any, commerceService as any);
+  const loyaltyService = { getSelf: jest.fn() };
+  const controller = new ResellerPosController(service as any, commerceService as any, loyaltyService as any);
 
   beforeEach(() => jest.resetAllMocks());
 

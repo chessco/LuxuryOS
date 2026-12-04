@@ -760,18 +760,25 @@ export const GoldQuoteWidget: React.FC = () => {
 
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                         <span className="text-[10px] font-bold uppercase text-muted-foreground mr-1">Gramos:</span>
-                                        {['1', '3', '5', '10', '15'].map((g) => (
+                                        {[
+                                            { grams: '1', label: '1g' },
+                                            { grams: '3', label: '3g' },
+                                            { grams: '5', label: '5g' },
+                                            { grams: '10', label: '10g' },
+                                            { grams: '15', label: '15g' },
+                                            { grams: '21.5', label: 'Centenario' },
+                                        ].map(({ grams, label }) => (
                                             <button
-                                                key={g}
+                                                key={grams}
                                                 type="button"
-                                                onClick={() => setCalcGrams(g)}
+                                                onClick={() => setCalcGrams(grams)}
                                                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                                                    calcGrams === g
+                                                    calcGrams === grams
                                                         ? 'bg-foreground text-background'
                                                         : 'bg-background border border-border text-muted-foreground hover:text-foreground'
                                                 }`}
                                             >
-                                                {g}g
+                                                {label}
                                             </button>
                                         ))}
                                     </div>

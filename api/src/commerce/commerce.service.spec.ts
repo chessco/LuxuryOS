@@ -449,7 +449,7 @@ describe('Commerce Product DTOs & Controller', () => {
       deleteProduct: jest.fn(),
       settleSale: jest.fn(),
     } as any;
-    const controller = new InternalPosController(mockService);
+    const controller = new InternalPosController(mockService, {} as any);
     const req = { user: { id: 'admin-1', tenantId: 'tenant-1', role: 'TENANT_ADMIN' } };
 
     controller.listProducts(req, CommerceProductStatus.ACTIVE);

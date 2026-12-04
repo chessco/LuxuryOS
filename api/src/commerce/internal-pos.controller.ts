@@ -6,12 +6,13 @@ import { RolesGuard } from '../auth/roles.guard';
 import { CommerceService } from './commerce.service';
 import { CreateProductDto, RecordProductMovementDto, UpdateProductDto } from './dto/commerce-product.dto';
 import { CancelSaleDto, CreateSaleDto, SettleSaleDto } from './dto/commerce-sale.dto';
+import { LoyaltyService } from './loyalty.service';
 
 @Controller('commerce')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
 export class InternalPosController {
-  constructor(private readonly commerce: CommerceService) {}
+  constructor(private readonly commerce: CommerceService, private readonly loyalty: LoyaltyService) {}
   @Get('catalog') catalog(@Request() req: any) { return this.commerce.catalog(req.user, SalesChannel.JEWELRY_INTERNAL); }
   @Get('products') @Roles(Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) listProducts(@Request() req: any, @Query('status') status?: CommerceProductStatus) { return this.commerce.listProducts(req.user, status); }
   @Get('products/:id') @Roles(Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) getProduct(@Request() req: any, @Param('id') id: string) { return this.commerce.getProduct(req.user, id); }
@@ -24,5 +25,6 @@ export class InternalPosController {
   @Get('sales/:id') getSale(@Request() req: any, @Param('id') id: string) { return this.commerce.getSale(req.user, id); }
   @Post('sales') checkout(@Request() req: any, @Body() body: CreateSaleDto, @Headers('idempotency-key') key?: string) { return this.commerce.checkout(req.user, SalesChannel.JEWELRY_INTERNAL, body, key); }
   @Post('sales/:id/settle') settleSale(@Request() req: any, @Param('id') id: string, @Body() body: SettleSaleDto, @Headers('idempotency-key') key?: string) { return this.commerce.settleSale(req.user, id, body, key); }
+  @Get('loyalty/sales/:id/eligibility') @Roles(Role.VENDEDOR, Role.TENANT_ADMIN) loyaltyEligibility(@Request() req: any, @Param('id') id: string) { return this.loyalty.getSaleEligibility(req.user, id); }
   @Post('sales/:id/cancel') @Roles(Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) cancelSale(@Request() req: any, @Param('id') id: string, @Body() body: CancelSaleDto) { return this.commerce.cancelSale(req.user, id, body); }
 }

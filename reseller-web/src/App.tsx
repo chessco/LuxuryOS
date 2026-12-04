@@ -8,6 +8,7 @@ import {
   getResellerCredit,
   getResellerCommissions,
   getResellerInventory,
+  getResellerLoyalty,
   getResellerProfile,
   getResellerSales,
   login,
@@ -23,6 +24,7 @@ import type {
   ResellerCommissionStatus,
   ResellerInventoryAvailabilityStatus,
   ResellerInventoryResponse,
+  ResellerLoyaltyResponse,
   ResellerProfile,
   ResellerSale,
   ResellerSaleStatus,
@@ -140,7 +142,7 @@ function ThemeSelector({ compact = false }: { compact?: boolean }) {
   );
 }
 
-type ResellerSection = 'dashboard' | 'inventory' | 'catalog' | 'cart' | 'sales' | 'credit' | 'commissions';
+type ResellerSection = 'dashboard' | 'inventory' | 'catalog' | 'cart' | 'sales' | 'credit' | 'commissions' | 'loyalty';
 
 const NAV_SECTIONS: ReadonlyArray<{
   id: ResellerSection;
@@ -155,11 +157,12 @@ const NAV_SECTIONS: ReadonlyArray<{
   { id: 'sales', label: 'Mis ventas', icon: 'receipt_long', hash: '#mis-ventas' },
   { id: 'credit', label: 'Mi crédito', icon: 'credit_score', hash: '#credito' },
   { id: 'commissions', label: 'Mis márgenes', icon: 'payments', hash: '#comisiones' },
+  { id: 'loyalty', label: '40 Aniversario', icon: 'workspace_premium', hash: '#40-aniversario' },
 ];
 
 function sectionFromHash(hash: string): ResellerSection {
   const match = NAV_SECTIONS.find((section) => section.hash === hash.toLowerCase());
-  return match ? match.id : 'dashboard';
+  return match ? match.id : 'cart';
 }
 
 function ResellerNavigation({
@@ -202,7 +205,7 @@ function ResellerNavigation({
         >
           <span className="material-symbols-outlined" aria-hidden="true">menu</span>
         </button>
-        <button type="button" className="nav-rail-brand" onClick={() => navigateTo('catalog')} aria-label="Ir al catálogo">
+        <button type="button" className="nav-rail-brand" onClick={() => navigateTo('cart')} aria-label="Ir a Orden para caja">
           C
         </button>
         <nav className="nav-rail-links" aria-label="Accesos rápidos">
@@ -461,6 +464,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [commissionsCurrency, setCommissionsCurrency] = useState('');
   const [commissionsFrom, setCommissionsFrom] = useState('');
   const [commissionsTo, setCommissionsTo] = useState('');
+  const [loyalty, setLoyalty] = useState<ResellerLoyaltyResponse | null>(null);
+  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
 
   const selectSection = useCallback((section: ResellerSection) => {
     setActiveSection(section);
@@ -472,6 +478,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   }, []);
 
   useEffect(() => {
+    if (!NAV_SECTIONS.some((section) => section.hash === window.location.hash.toLowerCase())) {
+      window.history.replaceState(null, '', '#venta');
+    }
     const onHashChange = () => setActiveSection(sectionFromHash(window.location.hash));
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -570,6 +579,22 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       .catch(requestError => { if (!cancelled) setError(errorMessage(requestError)); });
     return () => { cancelled = true; };
   }, [activeSection, commissionsPage, commissionsStatus, commissionsCurrency, commissionsFrom, commissionsTo]);
+
+  const loadLoyalty = useCallback(async () => {
+    setLoyaltyLoading(true);
+    setLoyaltyError(null);
+    try {
+      setLoyalty(await getResellerLoyalty());
+    } catch (requestError) {
+      setLoyaltyError(errorMessage(requestError));
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection === 'loyalty') void loadLoyalty();
+  }, [activeSection, loadLoyalty]);
 
   const cartQuantity = useCallback(
     (productId: string) => cart.find((line) => line.item.id === productId)?.quantity || 0,
@@ -748,8 +773,18 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <p className="eyebrow">CARED</p>
             <h1>Revendedores</h1>
           </div>
+          <nav className="store-quick-nav" aria-label="Accesos rápidos de Revendedores">
+            <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={() => selectSection('catalog')}>Catálogo</button>
+            <button type="button" className={activeSection === 'inventory' ? 'active' : ''} onClick={() => selectSection('inventory')}>Disponibilidad</button>
+            <button type="button" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>Mis ventas</button>
+          </nav>
           <div className="account">
             <span className="account-name">{profile.name || profile.role}</span>
+            <button type="button" className="store-bag-button" onClick={() => selectSection('cart')} aria-label={`Abrir Orden para caja con ${cartItemCount} piezas`}>
+              <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+              Orden para caja
+              <strong>{cartItemCount}</strong>
+            </button>
           </div>
         </header>
 
@@ -888,23 +923,40 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
         {activeSection === 'catalog' && (
           <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="Catálogo disponible">
-            <div className="hero">
+            <section className="storefront-hero" aria-labelledby="storefront-title">
+              <img src="/images/cared-jewelry-catalog-hero.png" alt="Selección de cadenas, anillo, dije y pulsera de joyería Cared" />
+              <div className="storefront-hero-copy">
+                <p className="eyebrow">COLECCIÓN PARA REVENDEDORES · INVENTARIO EN VIVO</p>
+                <h2 id="storefront-title">Joyería que convierte cada recomendación en una venta.</h2>
+                <p>Explora piezas Cared con precio para revendedor, disponibilidad actualizada y preparación inmediata para cobro en caja.</p>
+                <div className="storefront-hero-actions">
+                  <button type="button" className="storefront-primary" onClick={() => document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth' })}>
+                    Explorar catálogo
+                    <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                  </button>
+                  <button type="button" className="storefront-secondary" onClick={() => selectSection('cart')}>
+                    <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+                    Ver orden ({cartItemCount})
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section className="storefront-benefits" aria-label="Beneficios del canal Revendedores">
+              <article><span className="material-symbols-outlined" aria-hidden="true">verified</span><div><strong>Selección Cared</strong><p>Piezas habilitadas para tu canal.</p></div></article>
+              <article><span className="material-symbols-outlined" aria-hidden="true">inventory_2</span><div><strong>Inventario en vivo</strong><p>Disponibilidad sincronizada al momento.</p></div></article>
+              <article><span className="material-symbols-outlined" aria-hidden="true">lock_clock</span><div><strong>Reserva por 30 min</strong><p>Tiempo protegido para cobrar en Cared.</p></div></article>
+              <article><span className="material-symbols-outlined" aria-hidden="true">credit_score</span><div><strong>Crédito disponible</strong><p>Consulta tus líneas desde el portal.</p></div></article>
+            </section>
+            <div id="catalog-products" className="storefront-section-heading">
               <div>
-                <p className="eyebrow">CATÁLOGO</p>
-                <h2>Piezas disponibles para vender</h2>
-                <p>Precios y existencias sincronizados directamente con LuxuryOS.</p>
+                <p className="eyebrow">SELECCIÓN DISPONIBLE</p>
+                <h2>Piezas para tu próxima venta</h2>
               </div>
               <div className="hero-actions">
                 <span className="channel-badge">Canal Revendedores</span>
-                {cartItemCount > 0 && (
-                  <button type="button" className="secondary" onClick={() => selectSection('cart')}>
-                    <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-                    Ver venta ({cartItemCount})
-                  </button>
-                )}
                 <button type="button" className="secondary refresh-catalog" onClick={() => void loadCatalog()} disabled={loading}>
                   <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
-                  Actualizar catálogo
+                  Actualizar
                 </button>
               </div>
             </div>
@@ -1323,6 +1375,51 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               <span>Página {commissionsPage}</span>
               <button type="button" className="secondary" disabled={!commissions || commissionsPage * commissions.limit >= commissions.total} onClick={() => setCommissionsPage(page => page + 1)}>Siguiente</button>
             </div>
+          </section>
+        )}
+
+        {activeSection === 'loyalty' && (
+          <section id="reseller-loyalty" className="loyalty-workspace section-view" aria-labelledby="loyalty-title">
+            <header className="loyalty-hero">
+              <div>
+                <p className="eyebrow">PROGRAMA CARED PARA REVENDEDORES</p>
+                <h2 id="loyalty-title">40 Aniversario</h2>
+                <p>Tu constancia se convierte en puntos, beneficios y un nuevo nivel dentro de Cared.</p>
+              </div>
+              <button type="button" className="secondary" onClick={() => void loadLoyalty()} disabled={loyaltyLoading}>
+                <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
+                Actualizar
+              </button>
+            </header>
+
+            {loyaltyError && <p className="form-error" role="alert">{loyaltyError}</p>}
+            {loyaltyLoading && !loyalty ? <p className="empty-state">Consultando tus beneficios…</p> : loyalty && (
+              <>
+                {!loyalty.program.isActive && <p className="loyalty-notice">40 Aniversario está en preparación. Tu saldo se mostrará cuando Cared active el programa.</p>}
+                <div className="loyalty-overview">
+                  <article className="loyalty-level-card">
+                    <span className="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+                    <div><small>Nivel actual</small><strong>{loyalty.account.currentTier?.name || 'Por asignar'}</strong></div>
+                  </article>
+                  <article><small>Puntos disponibles</small><strong>{loyalty.account.pointsBalance.toLocaleString('es-MX')}</strong></article>
+                  <article><small>Valor estimado</small><strong>{currency(loyalty.account.pointsBalance * loyalty.program.pointValue, 'MXN')}</strong></article>
+                  <article><small>Compras acumuladas</small><strong>{currency(loyalty.account.lifetimeSpend, 'MXN')}</strong></article>
+                </div>
+
+                <section className="loyalty-progress-card" aria-labelledby="loyalty-progress-title">
+                  <div className="loyalty-progress-head"><div><small id="loyalty-progress-title">Progreso al siguiente nivel</small><strong>{loyalty.account.nextTier?.name || 'Nivel máximo alcanzado'}</strong></div><span>{Math.max(0, Math.min(100, loyalty.account.progressPercent))}%</span></div>
+                  <div className="loyalty-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, loyalty.account.progressPercent))}><span style={{ width: `${Math.max(0, Math.min(100, loyalty.account.progressPercent))}%` }} /></div>
+                  {loyalty.account.nextTier && <p>Meta de compras acumuladas: {currency(loyalty.account.nextTier.minSpend, 'MXN')}</p>}
+                </section>
+
+                <section className="loyalty-history" aria-labelledby="loyalty-history-title">
+                  <div><p className="eyebrow">MOVIMIENTOS</p><h3 id="loyalty-history-title">Historial de puntos</h3></div>
+                  {loyalty.movements.length === 0 ? <p className="empty-state">Aún no tienes movimientos de puntos.</p> : <div className="loyalty-movement-list">{loyalty.movements.map((movement) => (
+                    <article key={movement.id}><div><strong>{movement.description}</strong><small>{formatDateTime(movement.createdAt)} · Saldo {movement.balanceAfter.toLocaleString('es-MX')}</small></div><span className={movement.points >= 0 ? 'positive' : 'negative'}>{movement.points >= 0 ? '+' : ''}{movement.points.toLocaleString('es-MX')} pts</span></article>
+                  ))}</div>}
+                </section>
+              </>
+            )}
           </section>
         )}
 

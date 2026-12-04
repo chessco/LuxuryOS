@@ -1,7 +1,7 @@
 # Commerce & Dual Credit Blueprint (`api/src/commerce`)
 
 ## System Overview
-Shared commerce core supporting internal POS (`JEWELRY_INTERNAL`), reseller POS (`RESELLER_POS`), shared tenant catalog/inventory with kardex movements, time-bounded compare-and-swap reservations, 4-mode sale settlement, and dual credit facilities (`REVOLVING` + 30-day `NON_REVOLVING`).
+Shared commerce core supporting internal POS (`JEWELRY_INTERNAL`), reseller POS (`RESELLER_POS`), shared tenant catalog/inventory with kardex movements, time-bounded compare-and-swap reservations, 4-mode sale settlement, dual credit facilities (`REVOLVING` + 30-day `NON_REVOLVING`), and the tenant-scoped Cared loyalty program **40 Aniversario**.
 
 ## Local Interface & Invariants
 - [`commerce.module.ts`](./commerce.module.ts): `CommerceModule` exposes `InternalPosController` and `CreditController`, and exports `CommerceService` and `CreditService`.
@@ -14,6 +14,8 @@ Shared commerce core supporting internal POS (`JEWELRY_INTERNAL`), reseller POS 
 - [`commerce-pricing.util.ts`](./commerce-pricing.util.ts): Cent-exact reseller Price 1/Price 2 snapshots and deterministic quote fingerprint shared by quote preview and checkout.
 - [`credit.service.ts`](./credit.service.ts): `CreditService` manages credit accounts, overdue synchronization (`syncOverdueObligationsInTx`), `applySaleCreditDrawdownsInTx`, `recordObligationPayment`, ledger entries (`CreditLedgerEntry`), and `getResellerCredit`.
 - [`reservation-expiry.service.ts`](./reservation-expiry.service.ts): `ReservationExpiryService` runs every `60_000 ms` on all API replicas using optimistic claims to expire abandoned cart reservations.
+- [`loyalty.service.ts`](./loyalty.service.ts): immutable points ledger, tenant configuration, reseller self-view, manual audited adjustments and idempotent accrual for fully paid cash `RESELLER_POS` sales.
+- [`loyalty.controller.ts`](./loyalty.controller.ts): `/commerce/loyalty` administration is strictly limited to `TENANT_ADMIN`; `SYSTEM_ADMIN` is intentionally excluded.
 
 ## Subdirectories & System Boundaries
 - **DTOs**: [`./dto/README.md`](./dto/README.md) — Validation contracts for products, inventory movements, sales checkout/settlement, and dual credit operations.
@@ -26,6 +28,7 @@ Shared commerce core supporting internal POS (`JEWELRY_INTERNAL`), reseller POS 
   - Supports `REVOLVING` (bounded by authorized `revolvingLimit`) and `NON_REVOLVING` (default `30` days term), supporting cash/transfer, revolving, non-revolving, or mixed settlement across unregistered/registered subjects (client credit drawdowns require `clientId`).
   - Accounts with `status === 'SUSPENDED'` or unresolved `OVERDUE` obligations (`> 30` days / past `dueAt`) block new drawdowns unless `allowOverdueOverride === true` is authorized by `TENANT_ADMIN` or `SYSTEM_ADMIN` (recorded in `CommerceAuditLog`).
 - **Reseller margin lifecycle**: Checkout freezes public prices and `max(0, P1 - P2)` spread. Settlement marks it `EARNED` only when the sale is fully paid without outstanding credit; final credit repayment promotes `PENDING_CREDIT` to `EARNED`. Cancellation and expiration void pending margins. Cashier responses omit all margin fields.
+- **40 Aniversario**: only `RESELLER_POS` sales participate. Reservations never earn points. A fully paid cash sale earns once under the unique ledger event key. Credit-backed sales remain ineligible until the final-credit integration is completed. Ledger entries are append-only and configuration defaults to disabled.
 
 ## Global Side Effects
 - Transactional MySQL reads/writes on `CommerceProduct`, `InventoryMovement`, `InventoryReservation`, `CommerceSale`, `CommerceSaleItem`, `CommercePayment`, `CreditAccount`, `CreditObligation`, `CreditPayment`, `CreditLedgerEntry`, and `CommerceAuditLog`.

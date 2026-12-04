@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ManufacturePanelProps {
     order: any;
     onUpdateStatus: (data: any) => Promise<void>;
+    actionPortalTarget?: HTMLElement | null;
 }
 
 const DEFAULT_MANUFACTURE_STEPS = [
@@ -19,7 +21,7 @@ const AVAILABLE_ICONS = [
     'hardware', 'architecture', 'photo_camera', 'inventory_2'
 ];
 
-export const ManufacturePanel: React.FC<ManufacturePanelProps> = ({ order, onUpdateStatus }) => {
+export const ManufacturePanel: React.FC<ManufacturePanelProps> = ({ order, onUpdateStatus, actionPortalTarget }) => {
     const currentStatus = (order.status || order.orderStatus || order.stage || 'RECEIVED').toUpperCase();
 
     const getActiveIndex = () => {
@@ -267,14 +269,15 @@ export const ManufacturePanel: React.FC<ManufacturePanelProps> = ({ order, onUpd
                     )}
                 </div>
 
-                {currentIndex < DEFAULT_MANUFACTURE_STEPS.length - 1 && (
+                {actionPortalTarget && currentIndex < DEFAULT_MANUFACTURE_STEPS.length - 1 && createPortal(
                     <button
                         onClick={handleNextStatus}
-                        className="flex items-center gap-3 px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-xl shadow-indigo-600/10 active:scale-95"
+                        className="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-white shadow-md shadow-indigo-600/20 transition-all hover:bg-indigo-500 active:scale-95 cursor-pointer"
                     >
                         <span>Avanzar a: {DEFAULT_MANUFACTURE_STEPS[currentIndex + 1].label}</span>
                         <span className="material-symbols-outlined text-[18px]">trending_flat</span>
-                    </button>
+                    </button>,
+                    actionPortalTarget,
                 )}
             </footer>
         </section>

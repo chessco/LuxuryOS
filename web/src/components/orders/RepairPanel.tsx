@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { OrderStatus } from '../../types';
 import { getStatusLabel } from '../../pages/Orders';
 
 interface RepairPanelProps {
     order: any;
     onUpdateStatus: (data: any) => Promise<void>;
+    actionPortalTarget?: HTMLElement | null;
 }
 
 const REPAIR_STEPS = [
@@ -22,7 +24,7 @@ const AVAILABLE_ICONS = [
     'hardware', 'architecture', 'photo_camera', 'inventory_2'
 ];
 
-export const RepairPanel: React.FC<RepairPanelProps> = ({ order, onUpdateStatus }) => {
+export const RepairPanel: React.FC<RepairPanelProps> = ({ order, onUpdateStatus, actionPortalTarget }) => {
     const currentStatus = String(order.status || order.orderStatus || OrderStatus.RECEIVED).toUpperCase();
     const currentIndex = REPAIR_STEPS.findIndex(s => String(s.status).toUpperCase() === currentStatus);
 
@@ -284,14 +286,15 @@ export const RepairPanel: React.FC<RepairPanelProps> = ({ order, onUpdateStatus 
                     )}
                 </div>
 
-                {currentIndex < REPAIR_STEPS.length - 1 && REPAIR_STEPS[currentIndex + 1].status !== OrderStatus.RETURNED && (
+                {actionPortalTarget && currentIndex < REPAIR_STEPS.length - 1 && REPAIR_STEPS[currentIndex + 1].status !== OrderStatus.RETURNED && createPortal(
                     <button
                         onClick={handleNextStatus}
-                        className="flex items-center gap-3 px-8 py-3 bg-amber-500 hover:bg-amber-400 text-black rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-xl shadow-amber-500/10 active:scale-95"
+                        className="flex min-h-11 items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-black shadow-md shadow-amber-500/20 transition-all hover:bg-amber-400 active:scale-95 cursor-pointer"
                     >
                         <span>Avanzar a: {REPAIR_STEPS[currentIndex + 1].label}</span>
                         <span className="material-symbols-outlined text-[18px]">trending_flat</span>
-                    </button>
+                    </button>,
+                    actionPortalTarget,
                 )}
             </footer>
         </section>

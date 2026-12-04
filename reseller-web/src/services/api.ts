@@ -10,6 +10,7 @@ import type {
   ResellerSaleStatus,
   ResellerQuote,
   ResellerCommissions,
+  ResellerLoyaltyResponse,
 } from '../types';
 
 const TOKEN_KEY = 'cared_revendedores_token';
@@ -103,6 +104,11 @@ export async function cancelResellerSale(saleId: string, reason?: string): Promi
 
 export async function getResellerCredit(): Promise<ResellerCreditResponse> {
   const response = await api.get<ResellerCreditResponse>('/reseller/credit');
+  return response.data;
+}
+
+export async function getResellerLoyalty(): Promise<ResellerLoyaltyResponse> {
+  const response = await api.get<ResellerLoyaltyResponse>('/reseller/loyalty');
   return response.data;
 }
 

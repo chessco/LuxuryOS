@@ -1,0 +1,28 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const rootDir = path.resolve(__dirname, '..', '..');
+const appSource = fs.readFileSync(path.join(rootDir, 'reseller-web/src/App.tsx'), 'utf8');
+const cssSource = fs.readFileSync(path.join(rootDir, 'reseller-web/src/styles.css'), 'utf8');
+const heroPath = path.join(rootDir, 'reseller-web/public/images/cared-jewelry-catalog-hero.png');
+
+test('reseller catalog exposes a functional ecommerce storefront', () => {
+  assert.match(appSource, /className="store-quick-nav"/);
+  assert.match(appSource, /selectSection\('catalog'\)/);
+  assert.match(appSource, /selectSection\('inventory'\)/);
+  assert.match(appSource, /selectSection\('sales'\)/);
+  assert.match(appSource, /className="store-bag-button"/);
+  assert.match(appSource, /Joyería que convierte cada recomendación en una venta/);
+  assert.match(appSource, /document\.getElementById\('catalog-products'\)/);
+  assert.match(appSource, /Reserva por 30 min/);
+  assert.ok(fs.statSync(heroPath).size > 100_000, 'hero image should be a real local asset');
+});
+
+test('storefront adapts hero and benefits for mobile', () => {
+  assert.match(cssSource, /\.storefront-hero\s*\{/);
+  assert.match(cssSource, /\.storefront-benefits\s*\{/);
+  assert.match(cssSource, /@media \(max-width: 660px\)[\s\S]*\.storefront-hero-copy/);
+  assert.match(cssSource, /@media \(max-width: 660px\)[\s\S]*\.storefront-benefits \{ grid-template-columns: 1fr/);
+});

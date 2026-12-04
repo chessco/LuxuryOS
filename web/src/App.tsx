@@ -21,6 +21,7 @@ import Pickup from './pages/Pickup';
 import Integrations from './pages/Integrations';
 import Reports from './pages/Reports';
 import DeletedOrdersReport from './pages/DeletedOrdersReport';
+import CreatedOrdersReport from './pages/CreatedOrdersReport';
 import Sidebar from './components/Sidebar';
 import PublicOrderTrack from './pages/PublicOrderTrack';
 import PublicQueueTrack from './pages/PublicQueueTrack';
@@ -31,6 +32,7 @@ import PublicQuote from './pages/PublicQuote';
 import InventoryOperations from './pages/InventoryOperations';
 import PosSales from './pages/PosSales';
 import WidgetsSettings from './pages/WidgetsSettings';
+import Loyalty40Anniversary from './pages/Loyalty40Anniversary';
 
 const RoleRedirect = ({ children, allowedRoles, redirectTo }: { children: React.ReactNode, allowedRoles: string[], redirectTo: string }) => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -96,6 +98,11 @@ function App() {
                                 <DeletedOrdersReport />
                             </RoleRedirect>
                         } />
+                        <Route path="/reports/created-orders" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/orders">
+                                <CreatedOrdersReport />
+                            </RoleRedirect>
+                        } />
                         <Route path="/inventory" element={
                             <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/orders">
                                 <Inventory />
@@ -105,6 +112,11 @@ function App() {
                         <Route path="/pos" element={
                             <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN', 'VENDEDOR']} redirectTo="/orders">
                                 <PosSales />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/pos/loyalty" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN']} redirectTo="/pos">
+                                <Loyalty40Anniversary />
                             </RoleRedirect>
                         } />
                         <Route path="/finance" element={

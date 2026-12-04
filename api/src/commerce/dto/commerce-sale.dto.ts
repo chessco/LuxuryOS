@@ -98,6 +98,11 @@ export class CreateSaleDto {
 
 export class SettleSaleDto {
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  loyaltyPointsToRedeem?: number;
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => SalePaymentDto)

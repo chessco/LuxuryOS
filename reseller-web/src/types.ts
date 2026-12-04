@@ -249,3 +249,39 @@ export interface ResellerCreditResponse {
   revolvingObligations: ResellerCreditObligation[];
   nonRevolvingObligations: ResellerCreditObligation[];
 }
+
+export type ResellerLoyaltyMovementType = 'EARN' | 'REDEEM' | 'ADJUSTMENT' | 'BONUS' | 'REVERSAL' | 'EXPIRATION';
+
+export interface ResellerLoyaltyTierSummary {
+  id?: string;
+  name: string;
+  color?: string | null;
+  minSpend: number;
+  pointsPerBlock?: number;
+}
+
+export interface ResellerLoyaltyResponse {
+  program: {
+    name: '40 Aniversario' | string;
+    isActive: boolean;
+    pointValue: number;
+    spendBlock: number;
+    minRedemptionPoints: number;
+  };
+  account: {
+    pointsBalance: number;
+    lifetimePoints: number;
+    lifetimeSpend: number;
+    currentTier: ResellerLoyaltyTierSummary | null;
+    nextTier: ResellerLoyaltyTierSummary | null;
+    progressPercent: number;
+  };
+  movements: Array<{
+    id: string;
+    type: ResellerLoyaltyMovementType;
+    points: number;
+    description: string;
+    createdAt: string;
+    balanceAfter: number;
+  }>;
+}

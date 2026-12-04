@@ -4,6 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrderStrategyFactory } from './strategies/order-strategy.factory';
 import { NotificationService } from '../queue/notification.service';
 import { SettingsService } from '../settings/settings.service';
+import * as fs from 'fs';
+import * as path from 'path';
 
 describe('OrdersService Unit Tests', () => {
   let service: OrdersService;
@@ -335,6 +337,93 @@ Gracias por confiar en nuestras manos el cuidado de tus piezas.`);
   });
 
   describe('createOrder', () => {
+    const idempotentDto: any = {
+      type: 'STANDARD',
+      pieceType: 'CADENA',
+      value: 150,
+      clientId: 'client-123',
+      promisedAt: '2026-12-10T00:00:00.000Z',
+      imageUrl: 'https://example.com/piece.jpg',
+      advanceAmount: 50,
+    };
+
+    it('replays the original order for the same tenant, key and payload without duplicate side effects', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue({ id: 'client-123', phone: '6621234567' });
+      mockPrisma.order.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined);
+      mockPrisma.order.create.mockImplementation(({ data }) => Promise.resolve({ id: 'order-idem-1', ...data }));
+      mockPrisma.payment.create.mockResolvedValue({ id: 'payment-1' });
+      const notifySpy = jest.spyOn(service, 'notifyOrderWorkflowStatus').mockResolvedValue(undefined);
+
+      const first: any = await service.createOrder('tenant-1', idempotentDto, 'user-1', 'create-order-123456');
+      mockPrisma.order.findFirst.mockResolvedValue(first);
+      const replay: any = await service.createOrder('tenant-1', idempotentDto, 'user-1', 'create-order-123456');
+
+      expect(replay.id).toBe('order-idem-1');
+      expect(mockPrisma.order.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.payment.create).toHaveBeenCalledTimes(1);
+      expect(notifySpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects reuse of an idempotency key with a different payload', async () => {
+      mockPrisma.order.findFirst.mockResolvedValue({
+        id: 'order-idem-1',
+        idempotencyHash: 'different-hash',
+      });
+      await expect(
+        service.createOrder('tenant-1', idempotentDto, 'user-1', 'create-order-123456'),
+      ).rejects.toThrow('Idempotency-Key ya fue utilizada con datos diferentes');
+      expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it('recovers the winning order after a concurrent unique-key race', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue({ id: 'client-123', phone: '6621234567' });
+      mockPrisma.order.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined);
+      mockPrisma.order.create.mockImplementation(({ data }) => Promise.resolve({ id: 'seed', ...data }));
+      const seed: any = await service.createOrder('tenant-1', idempotentDto, 'user-1', 'seed-order-key-123');
+      jest.clearAllMocks();
+      mockPrisma.client.findFirst.mockResolvedValue({ id: 'client-123', phone: '6621234567' });
+      mockPrisma.order.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce({
+        id: 'winner-1',
+        idempotencyHash: seed.idempotencyHash,
+      });
+      mockPrisma.$transaction.mockRejectedValueOnce({ code: 'P2002' });
+      const notifySpy = jest.spyOn(service, 'notifyOrderWorkflowStatus').mockResolvedValue(undefined);
+
+      const replay: any = await service.createOrder('tenant-1', idempotentDto, 'user-1', 'seed-order-key-123');
+      expect(replay.id).toBe('winner-1');
+      expect(notifySpy).not.toHaveBeenCalled();
+    });
+
+    it('removes only the losing request photo after a P2002 race', async () => {
+      const photoDto = { ...idempotentDto, imageUrl: 'data:image/jpeg;base64,bG9zZXI=' };
+      mockPrisma.client.findFirst.mockResolvedValue({ id: 'client-123', phone: '6621234567' });
+      mockPrisma.order.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined);
+      const saveSpy = jest.spyOn(service, 'savePhotoFile').mockResolvedValue('/uploads/tenant-1/loser.jpg');
+      mockPrisma.order.create.mockImplementation(({ data }) => Promise.resolve({ id: 'seed-photo', ...data }));
+      const seed: any = await service.createOrder('tenant-1', photoDto as any, 'user-1', 'photo-race-seed-123');
+
+      jest.clearAllMocks();
+      mockPrisma.client.findFirst.mockResolvedValue({ id: 'client-123', phone: '6621234567' });
+      saveSpy.mockResolvedValue('/uploads/tenant-1/loser.jpg');
+      mockPrisma.order.findFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce({
+        id: 'winner-photo',
+        imageUrl: '/uploads/tenant-1/winner.jpg',
+        idempotencyHash: seed.idempotencyHash,
+      });
+      mockPrisma.$transaction.mockRejectedValueOnce({ code: 'P2002' });
+      const existsSpy = jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+      const unlinkSpy = jest.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined);
+
+      const result: any = await service.createOrder('tenant-1', photoDto as any, 'user-1', 'photo-race-seed-123');
+      expect(result.id).toBe('winner-photo');
+      expect(existsSpy).toHaveBeenCalled();
+      expect(unlinkSpy).toHaveBeenCalledWith(expect.stringContaining(`uploads${path.sep}tenant-1${path.sep}loser.jpg`));
+
+      existsSpy.mockRestore();
+      unlinkSpy.mockRestore();
+      saveSpy.mockRestore();
+    });
+
     it('should reject orders without a promised delivery date', async () => {
       mockPrisma.client.findFirst.mockResolvedValue({ id: 'client-123', phone: '6621234567' });
 
@@ -1231,6 +1320,59 @@ Gracias por confiar en nuestras manos el cuidado de tus piezas.`);
         }),
       ).rejects.toThrow('Orden no encontrada');
       expect(mockPrisma.payment.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('created orders report', () => {
+    it('queries only the requested tenant and includes active and deleted audit data', async () => {
+      mockPrisma.order.findMany.mockResolvedValue([
+        {
+          id: 'order-1',
+          type: 'REPAIR',
+          pieceType: 'CADENA',
+          totalAmount: 150,
+          status: 'RECEIVED',
+          createdAt: new Date('2026-12-03T12:00:00Z'),
+          deletedAt: null,
+          deletionReason: null,
+          specifications: { orderCode: 'REP-1', items: [{ item: 'CADENA' }, { item: 'DIJE ESTRELLA' }], assignedJeweler: 'Hugo' },
+          client: { name: 'Cliente', phone: '6621234567' },
+          createdBy: { id: 'admin-1', name: 'Admin', email: 'a@example.com' },
+          deletedBy: null,
+        },
+      ]);
+      const result: any = await service.getCreatedOrdersReport('tenant-1', {
+        status: 'ALL',
+        from: '2026-12-01',
+        to: '2026-12-03',
+        createdBy: 'admin',
+        search: 'REP-1',
+      });
+
+      expect(mockPrisma.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ tenantId: 'tenant-1' }),
+        take: 5001,
+      }));
+      expect(mockPrisma.order.findMany.mock.calls[0][0].where.createdBy).toEqual({
+        is: { OR: [{ name: { contains: 'admin' } }, { email: { contains: 'admin' } }] },
+      });
+      expect(result.items[0]).toEqual(expect.objectContaining({
+        orderCode: 'REP-1',
+        pieces: ['CADENA', 'DIJE ESTRELLA'],
+        assignedTo: 'Hugo',
+        recordStatus: 'ACTIVE',
+      }));
+      expect(result.summary).toEqual({ total: 1, active: 1, deleted: 0, truncated: false });
+
+      const byAdditionalPiece: any = await service.getCreatedOrdersReport('tenant-1', { search: 'dije estrella' });
+      expect(byAdditionalPiece.items).toHaveLength(1);
+    });
+
+    it('rejects malformed or unbounded report filters', async () => {
+      await expect(service.getCreatedOrdersReport('tenant-1', { limit: '2.5' })).rejects.toThrow('limit debe ser un entero');
+      await expect(service.getCreatedOrdersReport('tenant-1', { type: 'UNKNOWN' })).rejects.toThrow('Tipo de orden invÃ¡lido');
+      await expect(service.getCreatedOrdersReport('tenant-1', { from: '2026-02-30' })).rejects.toThrow('Fecha inicial invÃ¡lida');
+      await expect(service.getCreatedOrdersReport('tenant-1', { search: 'x'.repeat(121) })).rejects.toThrow('120 caracteres');
     });
   });
 });

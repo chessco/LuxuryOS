@@ -73,6 +73,11 @@ test('GoldQuoteWidget separates Seller purchase calculator from Admin market/dis
   assert.match(goldWidgetSource, /\{isAdmin && \(/);
 });
 
+test('GoldQuoteWidget offers a Centenario preset worth 21.5 grams', () => {
+  assert.match(goldWidgetSource, /grams:\s*['"]21\.5['"],\s*label:\s*['"]Centenario['"]/);
+  assert.match(goldWidgetSource, /onClick=\{\(\) => setCalcGrams\(grams\)\}/);
+});
+
 test('WidgetDock hosts GoldQuoteWidget, respects visibility, and supports extensible widgets', () => {
   assert.match(widgetDockSource, /GoldQuoteWidget/);
   assert.match(widgetDockSource, /WidgetDefinition/);

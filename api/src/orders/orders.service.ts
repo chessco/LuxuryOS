@@ -3,13 +3,15 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { OrderStage, OrderStatus, PaymentStatus, Prisma } from '@prisma/client';
+import { OrderStage, OrderStatus, OrderType, PaymentStatus, Prisma } from '@prisma/client';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { generateTrackToken, generateHmacToken } from './tracking.util';
 import * as fs from 'fs';
 import * as path from 'path';
+import { createHash } from 'crypto';
 
 import { OrderStrategyFactory } from './strategies/order-strategy.factory';
 import { NotificationService } from '../queue/notification.service';
@@ -53,6 +55,16 @@ const STATUS_ORDER: Record<string, number> = {
 };
 
 type OrderWhatsAppContext = 'WORKFLOW' | 'ORDER_CREATED' | 'ORDER_CREATED_RESEND';
+
+const stableJson = (value: any): string => {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (value instanceof Date) return JSON.stringify(value.toISOString());
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`;
+};
+
+const orderCreationHash = (data: CreateOrderDto) =>
+  createHash('sha256').update(stableJson(data)).digest('hex');
 
 @Injectable()
 export class OrdersService {
@@ -467,7 +479,45 @@ export class OrdersService {
     return '';
   }
 
-  async createOrder(tenantId: string, data: CreateOrderDto, userId?: string) {
+  private removeOrphanedCreationPhoto(tenantId: string, mediaUrl?: string) {
+    const expectedPrefix = `/uploads/${tenantId}/`;
+    if (!mediaUrl?.startsWith(expectedPrefix)) return;
+    const filename = path.basename(mediaUrl);
+    if (!filename || filename !== mediaUrl.slice(expectedPrefix.length)) return;
+    const tenantDir = path.resolve(process.cwd(), 'uploads', tenantId);
+    const target = path.resolve(tenantDir, filename);
+    if (!target.startsWith(`${tenantDir}${path.sep}`)) return;
+    try {
+      if (fs.existsSync(target)) fs.unlinkSync(target);
+    } catch (error) {
+      console.error('[OrdersService] Could not remove orphaned creation photo:', error);
+    }
+  }
+
+  async createOrder(
+    tenantId: string,
+    data: CreateOrderDto,
+    userId?: string,
+    idempotencyKey?: string,
+  ) {
+    const replayKey = String(idempotencyKey || '').trim() || undefined;
+    const idempotencyHash = replayKey ? orderCreationHash(data) : undefined;
+    if (replayKey) {
+      const prior = await this.prisma.order.findFirst({
+        where: { tenantId, idempotencyKey: replayKey },
+        include: {
+          client: true,
+          createdBy: { select: { id: true, name: true, email: true } },
+          queueTicket: true,
+        },
+      });
+      if (prior) {
+        if (prior.idempotencyHash !== idempotencyHash) {
+          throw new ConflictException('Idempotency-Key ya fue utilizada con datos diferentes');
+        }
+        return prior;
+      }
+    }
     if (data.type === 'QUOTE') throw new BadRequestException('Use el módulo de cotizaciones');
     await this.assertClientInTenant(
       tenantId,
@@ -675,9 +725,27 @@ export class OrdersService {
       ...cleanOrderData
     } = data;
 
-    const created = await this.prisma.$transaction(async (tx) => {
-      const orderCode = await allocateOrderCode(tx, tenantId, type);
-      const ord = await tx.order.create({
+    let creationResult: { order: any; replayed: boolean };
+    try {
+      creationResult = await this.prisma.$transaction(async (tx) => {
+        if (replayKey) {
+          const prior = await tx.order.findFirst({
+            where: { tenantId, idempotencyKey: replayKey },
+            include: {
+              client: true,
+              createdBy: { select: { id: true, name: true, email: true } },
+              queueTicket: true,
+            },
+          });
+          if (prior) {
+            if (prior.idempotencyHash !== idempotencyHash) {
+              throw new ConflictException('Idempotency-Key ya fue utilizada con datos diferentes');
+            }
+            return { order: prior, replayed: true };
+          }
+        }
+        const orderCode = await allocateOrderCode(tx, tenantId, type);
+        const ord = await tx.order.create({
         data: {
           ...cleanOrderData,
           ...itemFinancials,
@@ -692,6 +760,8 @@ export class OrdersService {
           margin,
           paymentStatus,
           status: status ?? undefined, // Let Prisma default to DRAFT if undefined
+          idempotencyKey: replayKey,
+          idempotencyHash,
           specifications: { ...baseSpecifications, orderCode },
         },
         include: {
@@ -699,7 +769,7 @@ export class OrdersService {
           createdBy: { select: { id: true, name: true, email: true } },
           queueTicket: true,
         },
-      });
+        });
 
       if (paidAmount > 0) {
         await tx.payment.create({
@@ -713,11 +783,38 @@ export class OrdersService {
         });
       }
 
-      return ord;
-    });
+        return { order: ord, replayed: false };
+      });
+    } catch (error: any) {
+      if (replayKey && error?.code === 'P2002') {
+        const winner = await this.prisma.order.findFirst({
+          where: { tenantId, idempotencyKey: replayKey },
+          include: {
+            client: true,
+            createdBy: { select: { id: true, name: true, email: true } },
+            queueTicket: true,
+          },
+        });
+        if (winner) {
+          if (photoUrl && winner.imageUrl !== photoUrl) {
+            this.removeOrphanedCreationPhoto(tenantId, photoUrl);
+          }
+          if (winner.idempotencyHash !== idempotencyHash) {
+            throw new ConflictException('Idempotency-Key ya fue utilizada con datos diferentes');
+          }
+          creationResult = { order: winner, replayed: true };
+        } else {
+          throw error;
+        }
+      } else {
+        throw error;
+      }
+    }
+    const created = creationResult.order;
 
     // Trigger automatic WhatsApp notification on order creation (Recibido con QR)
     try {
+      if (creationResult.replayed) return created;
       await this.notifyOrderWorkflowStatus(
         tenantId,
         created.id,
@@ -745,6 +842,160 @@ export class OrdersService {
       const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
       const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return dateB - dateA;
+    });
+  }
+
+  async getCreatedOrdersReport(
+    tenantId: string,
+    filters: {
+      from?: string;
+      to?: string;
+      type?: string;
+      createdBy?: string;
+      status?: 'ACTIVE' | 'DELETED' | 'ALL';
+      search?: string;
+      limit?: string | number;
+    } = {},
+  ) {
+    const recordStatus = String(filters.status || 'ALL').toUpperCase();
+    if (!['ACTIVE', 'DELETED', 'ALL'].includes(recordStatus)) {
+      throw new BadRequestException('status debe ser ACTIVE, DELETED o ALL');
+    }
+    const rawLimit = filters.limit === undefined ? '200' : String(filters.limit);
+    if (!/^\d+$/.test(rawLimit)) throw new BadRequestException('limit debe ser un entero positivo');
+    const limit = Math.min(500, Math.max(1, Number(rawLimit)));
+    const type = String(filters.type || '').trim().toUpperCase();
+    if (type && !Object.values(OrderType).includes(type as OrderType)) {
+      throw new BadRequestException('Tipo de orden invÃ¡lido');
+    }
+    const createdBy = String(filters.createdBy || '').trim();
+    const search = String(filters.search || '').trim();
+    if (createdBy.length > 120 || search.length > 120) {
+      throw new BadRequestException('Los filtros de texto no pueden exceder 120 caracteres');
+    }
+    const createdAt: { gte?: Date; lte?: Date } = {};
+    if (filters.from) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(filters.from)) throw new BadRequestException('Fecha inicial invÃ¡lida');
+      const from = new Date(`${filters.from}T00:00:00.000-07:00`);
+      if (Number.isNaN(from.getTime()) || from.toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' }) !== filters.from) throw new BadRequestException('Fecha inicial invÃ¡lida');
+      createdAt.gte = from;
+    }
+    if (filters.to) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(filters.to)) throw new BadRequestException('Fecha final invÃ¡lida');
+      const to = new Date(`${filters.to}T23:59:59.999-07:00`);
+      if (Number.isNaN(to.getTime()) || to.toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' }) !== filters.to) throw new BadRequestException('Fecha final invÃ¡lida');
+      createdAt.lte = to;
+    }
+    if (createdAt.gte && createdAt.lte && createdAt.gte > createdAt.lte) {
+      throw new BadRequestException('El rango de fechas es invÃ¡lido');
+    }
+    const where: any = {
+      tenantId,
+      type: type || { not: 'QUOTE' },
+      ...(Object.keys(createdAt).length ? { createdAt } : {}),
+      ...(createdBy ? { createdBy: { is: { OR: [{ name: { contains: createdBy } }, { email: { contains: createdBy } }] } } } : {}),
+      ...(recordStatus === 'ACTIVE'
+        ? { deletedAt: null }
+        : recordStatus === 'DELETED'
+          ? { deletedAt: { not: null } }
+          : {}),
+    };
+    const candidates = await this.prisma.order.findMany({
+      where,
+      take: 5001,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        client: { select: { name: true, phone: true } },
+        createdBy: { select: { id: true, name: true, email: true } },
+        deletedBy: { select: { id: true, name: true, email: true } },
+      },
+    });
+    const normalize = (value: unknown) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const needle = normalize(search);
+    const matched = needle ? candidates.filter((order: any) => {
+      const specs = order.specifications && typeof order.specifications === 'object' ? order.specifications : {};
+      const pieces = Array.isArray(specs.items) ? specs.items.map((item: any) => item?.item || item?.pieceType) : [];
+      return normalize([
+        order.id,
+        specs.orderCode,
+        order.pieceType,
+        ...pieces,
+        order.client?.name,
+        order.client?.phone,
+        order.createdBy?.name,
+        order.createdBy?.email,
+      ].join(' ')).includes(needle);
+    }) : candidates;
+    const total = matched.length;
+    const active = matched.filter((order: any) => !order.deletedAt).length;
+    const deleted = total - active;
+    const orders = matched.slice(0, limit);
+
+    return {
+      items: orders.map((order: any) => {
+        const specs = order.specifications && typeof order.specifications === 'object'
+          ? order.specifications
+          : {};
+        const pieces = Array.isArray(specs.items)
+          ? specs.items.map((item: any) => String(item?.item || item?.pieceType || '').trim()).filter(Boolean)
+          : [order.pieceType].filter(Boolean);
+        return {
+          id: order.id,
+          orderCode: specs.orderCode || null,
+          createdAt: order.createdAt,
+          client: order.client,
+          type: order.type,
+          pieces,
+          totalAmount: order.totalAmount,
+          createdBy: order.createdBy,
+          assignedTo: specs.assignedTo || specs.assignedJeweler || specs.assignedDesigner || null,
+          status: order.status,
+          recordStatus: order.deletedAt ? 'DELETED' : 'ACTIVE',
+          deletedAt: order.deletedAt,
+          deletionReason: order.deletionReason,
+          deletedBy: order.deletedBy,
+        };
+      }),
+      summary: { total, active, deleted, truncated: candidates.length > 5000 },
+    };
+  }
+
+  async getOrderSearchIndex(tenantId: string) {
+    const orders = await this.prisma.order.findMany({
+      where: { tenantId, type: { not: 'QUOTE' }, deletedAt: null },
+      select: {
+        id: true,
+        type: true,
+        status: true,
+        stage: true,
+        priority: true,
+        pieceType: true,
+        itemCode: true,
+        notes: true,
+        dueDate: true,
+        createdAt: true,
+        specifications: true,
+        client: { select: { name: true, phone: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return orders.map((order) => {
+      const specifications = (order.specifications || {}) as Record<string, any>;
+      const items = Array.isArray(specifications.items)
+        ? specifications.items.map((item: any) => ({
+            item: item?.item || '',
+            metal: item?.metal || '',
+            notes: item?.notes || '',
+            description: item?.description || '',
+          }))
+        : [];
+
+      return {
+        ...order,
+        orderCode: specifications.orderCode || null,
+        specifications: { orderCode: specifications.orderCode || null, items },
+      };
     });
   }
 

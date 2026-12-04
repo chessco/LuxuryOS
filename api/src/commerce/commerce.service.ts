@@ -9,6 +9,7 @@ import { CreditDrawdownDto } from './dto/commerce-credit.dto';
 import { CreateProductDto, RecordProductMovementDto, UpdateProductDto } from './dto/commerce-product.dto';
 import { CancelSaleDto, CreateSaleDto, SettleSaleDto } from './dto/commerce-sale.dto';
 import { priceResellerLines } from './commerce-pricing.util';
+import { LoyaltyService } from './loyalty.service';
 
 type Actor = { id?: string; sub?: string; tenantId?: string; role?: Role };
 type CartItem = { productId: string; quantity: number };
@@ -22,6 +23,7 @@ export class CommerceService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() creditService?: CreditService,
+    @Optional() private readonly loyaltyService?: LoyaltyService,
   ) {
     this.credit = creditService ?? new CreditService(prisma);
   }
@@ -704,6 +706,13 @@ export class CommerceService {
       } : {}),
       paidAmount,
       creditedAmount,
+      loyalty: Number(sale.loyaltyPointsRedeemed || 0) > 0 ? {
+        pointsRedeemed: Number(sale.loyaltyPointsRedeemed),
+        discountAmount: Number(sale.loyaltyDiscountAmount || 0),
+        programId: sale.loyaltyProgramId,
+        rulesVersion: sale.loyaltyRulesVersion,
+        pointValue: sale.loyaltyPointValueSnapshot == null ? null : Number(sale.loyaltyPointValueSnapshot),
+      } : null,
       balanceDue: Math.max(0, Math.round((totalAmount - paidAmount - creditedAmount) * 100) / 100),
       notes: sale.notes ?? null,
       cancellationReason: sale.cancellationReason ?? null,
@@ -1245,7 +1254,18 @@ export class CommerceService {
           throw new ConflictException('La orden ya no está vigente para cobro; genera una nueva orden');
         }
 
-        const totalAmount = Math.round(Number(sale.totalAmount) * 100) / 100;
+        const originalTotalAmount = Math.round(Number(sale.totalAmount) * 100) / 100;
+        const redemption = input.loyaltyPointsToRedeem && this.loyaltyService
+          ? await this.loyaltyService.redeemSaleInTx(tx, {
+              tenantId: session.tenantId,
+              actorId: session.id,
+              actorRole: session.role,
+              sale,
+              points: input.loyaltyPointsToRedeem,
+              idempotencyKey: key,
+            })
+          : null;
+        const totalAmount = Math.round((originalTotalAmount - Number(redemption?.discount || 0)) * 100) / 100;
         const existingPaid = Math.round(Number(sale.paidAmount) * 100) / 100;
         const existingCredited = Math.round(Number(sale.creditedAmount ?? 0) * 100) / 100;
         const incomingPaid = Math.round(
@@ -1298,6 +1318,15 @@ export class CommerceService {
             ? {
                 status: CommerceSaleStatus.PAID,
                 paymentStatus: CommercePaymentStatus.PAID,
+                totalAmount: new Prisma.Decimal(totalAmount),
+                discountAmount: new Prisma.Decimal(Number(sale.discountAmount || 0) + Number(redemption?.discount || 0)),
+                ...(redemption ? {
+                  loyaltyPointsRedeemed: redemption.points,
+                  loyaltyDiscountAmount: new Prisma.Decimal(redemption.discount),
+                  loyaltyProgramId: redemption.program.id,
+                  loyaltyRulesVersion: redemption.program.rulesVersion,
+                  loyaltyPointValueSnapshot: redemption.program.pointValueMxn,
+                } : {}),
                 paidAmount: new Prisma.Decimal(nextPaid),
                 ...(nextCredited > 0 ? { creditedAmount: new Prisma.Decimal(nextCredited) } : {}),
                 ...(overrideClientId && !sale.clientId ? { clientId: overrideClientId } : {}),
@@ -1444,6 +1473,10 @@ export class CommerceService {
           }
         }
 
+        if (fullyPaid && this.loyaltyService) {
+          await this.loyaltyService.accrueSaleInTx(tx, { ...sale, totalAmount }, session.id);
+        }
+
         await tx.commerceAuditLog.create({
           data: {
             tenantId: session.tenantId,
@@ -1459,6 +1492,9 @@ export class CommerceService {
               nextPaid,
               nextCredited,
               totalAmount,
+              originalTotalAmount,
+              loyaltyPointsRedeemed: redemption?.points || 0,
+              loyaltyDiscountAmount: redemption?.discount || 0,
             },
           },
         });
