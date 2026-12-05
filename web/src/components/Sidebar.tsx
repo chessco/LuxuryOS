@@ -62,6 +62,11 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             { name: 'Caja POS', icon: 'point_of_sale', path: '/pos' },
             { name: 'Mostrador', icon: 'storefront', path: '/mostrador' },
             { name: '40 Aniversario', icon: 'workspace_premium', path: '/pos/loyalty' },
+            { name: 'Códigos Promo', icon: 'sell', path: '/pos/promos' },
+            { name: 'Comisiones', icon: 'payments', path: '/pos/commissions' },
+            { name: 'Mostrador y Permisos', icon: 'manage_accounts', path: '/pos/mostrador-permisos' },
+            { name: 'Inventario en Vivo', icon: 'inventory_2', path: '/pos/inventario-vivo' },
+            { name: 'Banners y Ofertas', icon: 'auto_awesome', path: '/pos/banners-ofertas' },
             { name: 'Admin POS', icon: 'analytics', path: '/pos/admin' },
         ] },
         { title: 'Inventario', items: [
@@ -135,9 +140,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             items = items.filter(item => item.path !== '/pos' && item.path !== '/mostrador');
         }
 
-        // La administración de 40 Aniversario y Admin POS pertenece a los administradores del tenant y sistema.
+        // La administración de 40 Aniversario, Códigos Promo, Comisiones, Mostrador y Permisos, Inventario en Vivo, Banners y Ofertas y Admin POS pertenece a los administradores del tenant y sistema.
         if (user.role !== 'TENANT_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
-            items = items.filter(item => item.path !== '/pos/loyalty' && item.path !== '/pos/admin');
+            items = items.filter(item => item.path !== '/pos/loyalty' && item.path !== '/pos/promos' && item.path !== '/pos/commissions' && item.path !== '/pos/mostrador-permisos' && item.path !== '/pos/inventario-vivo' && item.path !== '/pos/banners-ofertas' && item.path !== '/pos/admin');
         }
 
         return {

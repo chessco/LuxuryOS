@@ -33,6 +33,11 @@ import InventoryOperations from './pages/InventoryOperations';
 import PosSales from './pages/PosSales';
 import Mostrador from './pages/Mostrador';
 import PosAdmin from './pages/PosAdmin';
+import PromoCodes from './pages/PromoCodes';
+import PosCommissions from './pages/PosCommissions';
+import MostradorPermisos from './pages/MostradorPermisos';
+import InventarioVivo from './pages/InventarioVivo';
+import BannersOfertas from './pages/BannersOfertas';
 import WidgetsSettings from './pages/WidgetsSettings';
 import Loyalty40Anniversary from './pages/Loyalty40Anniversary';
 
@@ -129,6 +134,31 @@ function App() {
                         <Route path="/pos/admin" element={
                             <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
                                 <PosAdmin />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/pos/promos" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
+                                <PromoCodes />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/pos/commissions" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
+                                <PosCommissions />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/pos/mostrador-permisos" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
+                                <MostradorPermisos />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/pos/inventario-vivo" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
+                                <InventarioVivo />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/pos/banners-ofertas" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
+                                <BannersOfertas />
                             </RoleRedirect>
                         } />
                         <Route path="/finance" element={

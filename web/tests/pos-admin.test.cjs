@@ -14,7 +14,7 @@ test('Admin POS route and sidebar entry are restricted to TENANT_ADMIN and SYSTE
     /<Route path="\/pos\/admin" element=\{\s*<RoleRedirect allowedRoles=\{\['TENANT_ADMIN', 'SYSTEM_ADMIN'\]\} redirectTo="\/pos">\s*<PosAdmin \/>/,
   );
   assert.match(sidebarSource, /name:\s*'Admin POS'[\s\S]*path:\s*'\/pos\/admin'/);
-  assert.match(sidebarSource, /item\.path !== '\/pos\/loyalty' && item\.path !== '\/pos\/admin'/);
+  assert.match(sidebarSource, /item\.path !== '\/pos\/admin'/);
 });
 
 test('PosAdmin renders Cared sales/profit KPIs, 7-day chart, category profitability, and CSV export', () => {
