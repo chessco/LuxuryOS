@@ -90,8 +90,13 @@ interface StoreBanner {
   description: string;
   discountBadge: string;
   promoCode: string;
+  ctaLabel?: string;
+  category?: string;
+  campaignTheme?: string;
   visible: boolean;
 }
+
+const BACKUPS_KEY = 'pos_category_offer_backups';
 
 interface LoyaltyTierState {
   id?: string;
@@ -247,12 +252,17 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
   });
 
   // Banner form
+  const [offerBackups, setOfferBackups] = useState<Record<string, { category: string; discountPct: number; originalPrices: Record<string, number> }>>({});
+  const [autoPublishOfferBanner, setAutoPublishOfferBanner] = useState(true);
   const [bannerForm, setBannerForm] = useState({
     eyebrow: 'Promoción Flash',
     title: '',
     description: '',
     discountBadge: '15% OFF',
     promoCode: 'CARED15',
+    ctaLabel: 'Ver colección',
+    category: 'Todas',
+    campaignTheme: 'Campaña Principal Cared Joyería',
   });
   const [offerCat, setOfferCat] = useState('');
   const [offerPct, setOfferPct] = useState('15');
@@ -277,6 +287,7 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
       setAccounts(parseJson<MostradorAccount[]>(s[ACCOUNTS_KEY], []));
       setStoreConfig((prev) => ({ ...prev, ...parseJson(s[STORE_CONFIG_KEY], {}) }));
       setBanners(parseJson<StoreBanner[]>(s[BANNERS_KEY], []));
+      setOfferBackups(parseJson<Record<string, any>>(s[BACKUPS_KEY], {}));
       const rawProg = loyRes?.data?.program ?? loyRes?.data;
       if (rawProg) {
         setLoyaltyProgram({
@@ -1036,11 +1047,24 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     setFeedback({ type: 'ok', text: 'Configuración de portada guardada.' });
   };
 
+  const toggleBannerVisibility = async (id: string) => {
+    const next = banners.map((b) => (b.id === id ? { ...b, visible: !b.visible } : b));
+    await api.post('/settings', { [BANNERS_KEY]: JSON.stringify(next) });
+    setBanners(next);
+  };
+
+  const deleteBannerItem = async (id: string) => {
+    const next = banners.filter((b) => b.id !== id);
+    await api.post('/settings', { [BANNERS_KEY]: JSON.stringify(next) });
+    setBanners(next);
+    setFeedback({ type: 'ok', text: 'Banner eliminado.' });
+  };
+
   const publishBanner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bannerForm.title.trim()) return;
     const next: StoreBanner[] = [
-      { id: `bn-${Date.now()}`, ...bannerForm, visible: true },
+      { id: `bn-${Date.now()}`, ...bannerForm, promoCode: bannerForm.promoCode.trim().toUpperCase(), visible: true },
       ...banners,
     ];
     await api.post('/settings', { [BANNERS_KEY]: JSON.stringify(next) });
@@ -1053,12 +1077,59 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     const pct = Number(offerPct);
     if (!offerCat || !Number.isFinite(pct) || pct <= 0 || pct >= 95) return;
     const targets = products.filter((p) => (p.category || '').toLowerCase() === offerCat.toLowerCase());
+    if (targets.length === 0) return;
+
+    const existingBackup = offerBackups[offerCat];
+    const originalPrices: Record<string, number> = existingBackup?.originalPrices ? { ...existingBackup.originalPrices } : {};
+
     for (const p of targets) {
-      const nextPrice = Math.max(1, Math.round(Number(p.unitPrice || 0) * (1 - pct / 100) * 100) / 100);
+      const base = originalPrices[p.id] ?? Number(p.unitPrice || 0);
+      if (originalPrices[p.id] === undefined) originalPrices[p.id] = base;
+      const nextPrice = Math.max(1, Math.round(base * (1 - pct / 100) * 100) / 100);
       await api.patch(`/commerce/products/${p.id}`, { unitPrice: nextPrice });
     }
+
+    const nextBackups = {
+      ...offerBackups,
+      [offerCat]: { category: offerCat, discountPct: pct, originalPrices },
+    };
+    await api.post('/settings', { [BACKUPS_KEY]: JSON.stringify(nextBackups) });
+    setOfferBackups(nextBackups);
+
+    if (autoPublishOfferBanner) {
+      const autoBanner: StoreBanner = {
+        id: `bn-cat-${Date.now()}`,
+        eyebrow: `Especial ${offerCat}`,
+        title: `${pct}% OFF directo en ${offerCat}`,
+        description: 'Precios rebajados automáticamente en mostrador y catálogo Cared Joyería.',
+        discountBadge: `${pct}% OFF`,
+        promoCode: storeConfig.featuredCode || '',
+        ctaLabel: 'Ver piezas',
+        category: offerCat,
+        campaignTheme: 'Campaña Principal Cared Joyería',
+        visible: true,
+      };
+      const nextBanners = [autoBanner, ...banners];
+      await api.post('/settings', { [BANNERS_KEY]: JSON.stringify(nextBanners) });
+      setBanners(nextBanners);
+    }
+
     await loadAll();
     setFeedback({ type: 'ok', text: `Descuento de ${pct}% aplicado a ${targets.length} pieza(s) en ${offerCat}.` });
+  };
+
+  const restoreCategoryOffer = async () => {
+    const backup = offerBackups[offerCat];
+    if (!backup) return;
+    for (const [prodId, origPrice] of Object.entries(backup.originalPrices)) {
+      await api.patch(`/commerce/products/${prodId}`, { unitPrice: origPrice });
+    }
+    const nextBackups = { ...offerBackups };
+    delete nextBackups[offerCat];
+    await api.post('/settings', { [BACKUPS_KEY]: JSON.stringify(nextBackups) });
+    setOfferBackups(nextBackups);
+    await loadAll();
+    setFeedback({ type: 'ok', text: `Precios originales restaurados para ${offerCat}.` });
   };
 
   const filteredProducts = products.filter(
@@ -2292,39 +2363,123 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
 
         {!loading && tab === 'banners' && (
           <div className="cared-admin-panel">
-            <h2>Portada, banners y promociones</h2>
+            <div>
+              <h2>Portada, banners y promociones</h2>
+              <p className="cared-muted">Personaliza la cintilla superior, lanza ofertas masivas por categoría en 1 clic, administra banners y consulta cupones para Cared Joyería.</p>
+            </div>
+
             <div className="cared-card">
-              <h3>Oferta rápida por categoría (1 clic)</h3>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <select value={offerCat} onChange={(e) => setOfferCat(e.target.value)} className="cared-input">
-                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              <div>
+                <h3>Actualización rápida de ofertas por categoría (1 clic)</h3>
+                <small className="cared-muted">Rebaja precios en lote para mostrador y catálogo simultáneamente, y publica automáticamente su banner en portada.</small>
+              </div>
+              <div className="cared-promo-inline">
+                <select value={offerCat} onChange={(e) => setOfferCat(e.target.value)} style={{ maxWidth: 220 }} className="cared-input">
+                  {categories.length === 0 ? <option value="">Sin categorías</option> : categories.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
-                <input type="number" value={offerPct} onChange={(e) => setOfferPct(e.target.value)} style={{ width: 90 }} className="cared-input" />
+                <input type="number" min="1" max="94" value={offerPct} onChange={(e) => setOfferPct(e.target.value)} style={{ width: 90 }} className="cared-input" />
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem' }}>
+                  <input type="checkbox" checked={autoPublishOfferBanner} onChange={(e) => setAutoPublishOfferBanner(e.target.checked)} />
+                  Publicar banner automático
+                </label>
                 <button type="button" className="cared-btn-dark" onClick={launchCategoryOffer}>Lanzar oferta</button>
+                <button type="button" disabled={!offerBackups[offerCat]} className="cared-btn-outline" onClick={restoreCategoryOffer}>Restaurar</button>
               </div>
             </div>
-            <div className="cared-two-col">
-              <div className="cared-card">
-                <h3>Cintilla superior</h3>
-                <input value={storeConfig.topBarText} onChange={(e) => setStoreConfig({ ...storeConfig, topBarText: e.target.value })} className="cared-input" />
-                <input value={storeConfig.featuredCode} onChange={(e) => setStoreConfig({ ...storeConfig, featuredCode: e.target.value })} className="cared-input" />
-                <button type="button" className="cared-btn-dark" onClick={saveStoreConfig}>Guardar configuración</button>
+
+            <div className="cared-card">
+              <h3>Cintilla promocional y títulos de secciones</h3>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem' }}>
+                <input type="checkbox" checked={storeConfig.showTopBar} onChange={(e) => setStoreConfig({ ...storeConfig, showTopBar: e.target.checked })} />
+                Mostrar barra promocional superior en la tienda
+              </label>
+              <div className="cared-two-col">
+                <label className="cared-field"><span>Texto de la cintilla</span><input value={storeConfig.topBarText} onChange={(e) => setStoreConfig({ ...storeConfig, topBarText: e.target.value })} className="cared-input" /></label>
+                <label className="cared-field"><span>Código destacado</span><input value={storeConfig.featuredCode} onChange={(e) => setStoreConfig({ ...storeConfig, featuredCode: e.target.value.toUpperCase() })} className="cared-input" /></label>
+                <label className="cared-field"><span>Título sección Más Vendidos</span><input value={storeConfig.bestSellersTitle} onChange={(e) => setStoreConfig({ ...storeConfig, bestSellersTitle: e.target.value })} className="cared-input" /></label>
+                <label className="cared-field"><span>Título sección Colección Destacada</span><input value={storeConfig.featuredTitle} onChange={(e) => setStoreConfig({ ...storeConfig, featuredTitle: e.target.value })} className="cared-input" /></label>
               </div>
+              <div>
+                <button type="button" className="cared-btn-dark" onClick={saveStoreConfig}>Guardar configuración de portada</button>
+              </div>
+            </div>
+
+            <div className="cared-reports-bottom">
+              <div className="cared-card">
+                <h3>Banners publicitarios ({banners.length})</h3>
+                {banners.length === 0 ? (
+                  <p className="cared-muted">Aún no hay banners publicados. Crea el primero desde el formulario lateral.</p>
+                ) : (
+                  banners.map((b) => (
+                    <div key={b.id} className="cared-list-row">
+                      <div>
+                        <small className="cared-muted">{b.eyebrow} · {b.discountBadge} {b.promoCode ? `· Código ${b.promoCode}` : ''}</small>
+                        <div><strong>{b.title}</strong></div>
+                        {b.description && <small className="cared-muted">{b.description}</small>}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, shrink: 0 } as any}>
+                        <button type="button" className="cared-link-btn" onClick={() => toggleBannerVisibility(b.id)}>
+                          {b.visible ? 'Visible' : 'Oculto'}
+                        </button>
+                        <button type="button" className="cared-btn-outline" onClick={() => deleteBannerItem(b.id)}>
+                          Eliminar
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
               <form onSubmit={publishBanner} className="cared-card">
-                <h3>Publicar banner</h3>
-                <input value={bannerForm.title} onChange={(e) => setBannerForm({ ...bannerForm, title: e.target.value })} placeholder="Titular principal" className="cared-input" required />
-                <input value={bannerForm.description} onChange={(e) => setBannerForm({ ...bannerForm, description: e.target.value })} placeholder="Descripción" className="cared-input" />
+                <h3>Agregar nuevo banner de oferta</h3>
+                <label className="cared-field"><span>Antetítulo</span><input value={bannerForm.eyebrow} onChange={(e) => setBannerForm({ ...bannerForm, eyebrow: e.target.value })} className="cared-input" /></label>
+                <label className="cared-field"><span>Titular principal *</span><input value={bannerForm.title} onChange={(e) => setBannerForm({ ...bannerForm, title: e.target.value })} placeholder="Ej. Colección Cared Oro 14K" className="cared-input" required /></label>
+                <label className="cared-field"><span>Descripción de la oferta</span><textarea rows={2} value={bannerForm.description} onChange={(e) => setBannerForm({ ...bannerForm, description: e.target.value })} placeholder="Detalles de vigencia y entrega en ciudad..." className="cared-input" /></label>
+                <div className="cared-two-col">
+                  <label className="cared-field"><span>Etiqueta descuento</span><input value={bannerForm.discountBadge} onChange={(e) => setBannerForm({ ...bannerForm, discountBadge: e.target.value })} className="cared-input" /></label>
+                  <label className="cared-field"><span>Código promocional</span><input value={bannerForm.promoCode} onChange={(e) => setBannerForm({ ...bannerForm, promoCode: e.target.value.toUpperCase() })} className="cared-input" /></label>
+                  <label className="cared-field"><span>Botón CTA</span><input value={bannerForm.ctaLabel} onChange={(e) => setBannerForm({ ...bannerForm, ctaLabel: e.target.value })} className="cared-input" /></label>
+                  <label className="cared-field">
+                    <span>Categoría destino</span>
+                    <select value={bannerForm.category} onChange={(e) => setBannerForm({ ...bannerForm, category: e.target.value })} className="cared-input">
+                      <option value="Todas">Todas</option>
+                      {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <label className="cared-field">
+                  <span>Imagen / estilo de campaña</span>
+                  <select value={bannerForm.campaignTheme} onChange={(e) => setBannerForm({ ...bannerForm, campaignTheme: e.target.value })} className="cared-input">
+                    <option>Campaña Principal Cared Joyería</option>
+                    <option>Colección Oro 14K y 18K</option>
+                    <option>40 Aniversario Cared</option>
+                    <option>Oferta Flash de Temporada</option>
+                  </select>
+                </label>
                 <button type="submit" className="cared-btn-dark">+ Publicar banner</button>
               </form>
             </div>
+
             <div className="cared-card">
-              <h3>Banners ({banners.length})</h3>
-              {banners.map((b) => (
-                <div key={b.id} className="cared-list-row">
-                  <span><strong>{b.title}</strong> — <small>{b.description}</small></span>
-                  <span>{b.visible ? 'Visible' : 'Oculto'}</span>
+              <div className="cared-row-between">
+                <div>
+                  <h3>Códigos promocionales registrados ({promos.length})</h3>
+                  <small className="cared-muted">Crea códigos con filtros por categoría, piezas específicas, días en inventario, vigencia y comisiones.</small>
                 </div>
-              ))}
+                <button type="button" className="cared-btn-dark" onClick={() => setTab('promos')}>
+                  Abrir Creador de Códigos Promo
+                </button>
+              </div>
+              {promos.length > 0 && (
+                <div className="cared-two-col">
+                  {promos.map((p) => (
+                    <div key={p.id} className="cared-cut-pill">
+                      <div><strong>{p.code}</strong><br /><small className="cared-muted">{p.description}</small></div>
+                      <strong>{(p.discountType ?? p.type) === 'FIXED' ? formatMxn(p.discountValue ?? p.value ?? 0) : `${p.discountValue ?? p.value ?? 0}%`}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
