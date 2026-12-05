@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 
-type AdminTab = 'reports' | 'promos' | 'commissions' | 'mostrador' | 'inventory' | 'banners';
+type AdminTab = 'reports' | 'loyalty' | 'promos' | 'commissions' | 'mostrador' | 'inventory' | 'banners';
 type CommissionSubTab = 'resellers' | 'employees' | 'byCode' | 'byOrder';
 
 interface ProductRecord {
@@ -129,6 +129,11 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     featuredTitle: 'Selección Cared Joyería',
   });
   const [banners, setBanners] = useState<StoreBanner[]>([]);
+  const [loyaltyProgram, setLoyaltyProgram] = useState<any>(null);
+  const [loyaltyMembers, setLoyaltyMembers] = useState<any[]>([]);
+  const [adjTargetId, setAdjTargetId] = useState('');
+  const [adjDelta, setAdjDelta] = useState('');
+  const [adjReason, setAdjReason] = useState('');
 
   // Sub-states
   const [commTab, setCommTab] = useState<CommissionSubTab>('resellers');
@@ -183,10 +188,12 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [prodRes, salesRes, setRes] = await Promise.all([
+      const [prodRes, salesRes, setRes, loyRes, memRes] = await Promise.all([
         api.get('/commerce/products'),
         api.get('/commerce/sales'),
         api.get('/settings'),
+        api.get('/commerce/loyalty').catch(() => ({ data: null })),
+        api.get('/commerce/loyalty/members').catch(() => ({ data: [] })),
       ]);
       const prodList: ProductRecord[] = Array.isArray(prodRes.data) ? prodRes.data : [];
       setProducts(prodList.filter((p) => p.status !== 'ARCHIVED'));
@@ -198,6 +205,9 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
       setAccounts(parseJson<MostradorAccount[]>(s[ACCOUNTS_KEY], []));
       setStoreConfig((prev) => ({ ...prev, ...parseJson(s[STORE_CONFIG_KEY], {}) }));
       setBanners(parseJson<StoreBanner[]>(s[BANNERS_KEY], []));
+      setLoyaltyProgram(loyRes?.data || null);
+      const memList = Array.isArray(memRes?.data) ? memRes.data : Array.isArray(memRes?.data?.members) ? memRes.data.members : [];
+      setLoyaltyMembers(memList);
     } catch (err: any) {
       setFeedback({ type: 'err', text: err?.response?.data?.message || 'Error al cargar datos de Admin POS.' });
     } finally {
@@ -563,6 +573,7 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
         <nav className="cared-admin-nav">
           {([
             { id: 'reports', label: 'Reportes de Ventas', icon: 'analytics' },
+            { id: 'loyalty', label: '40 Aniversario', icon: 'workspace_premium' },
             { id: 'promos', label: 'Códigos Promo', icon: 'sell' },
             { id: 'commissions', label: 'Comisiones', icon: 'payments' },
             { id: 'mostrador', label: 'Mostrador y Permisos', icon: 'manage_accounts' },
@@ -711,6 +722,94 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {!loading && tab === 'loyalty' && (
+          <div className="cared-admin-panel">
+            <h2>Programa de Lealtad · 40 Aniversario</h2>
+            <p className="cared-muted">Configuración de puntos, niveles y ajustes para revendedores y clientes de Cared Joyería.</p>
+            <div className="cared-kpi-grid-4">
+              <div className="cared-kpi-card">
+                <small>Estado del programa</small>
+                <strong>{loyaltyProgram?.isEnabled ?? loyaltyProgram?.enabled ? 'Activo' : 'Inactivo'}</strong>
+                <span>{loyaltyProgram?.name || '40 Aniversario Cared'}</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Puntos por cada MXN</small>
+                <strong>{loyaltyProgram?.pointsPerCurrencyUnit ?? loyaltyProgram?.pointsPerMxn ?? 1}</strong>
+                <span>Acumulación en ventas</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Valor por punto</small>
+                <strong>{formatMxn(Number(loyaltyProgram?.redemptionValuePerPoint ?? loyaltyProgram?.pointValueMxn ?? 1))}</strong>
+                <span>Canje mínimo: {loyaltyProgram?.minRedeemPoints ?? 0} pts</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Miembros inscritos</small>
+                <strong>{loyaltyMembers.length}</strong>
+                <span>Revendedores en programa</span>
+              </div>
+            </div>
+
+            <div className="cared-two-col">
+              <div className="cared-card">
+                <h3>Miembros y saldo de puntos ({loyaltyMembers.length})</h3>
+                {loyaltyMembers.length === 0 ? (
+                  <p className="cared-muted">Aún no hay miembros con puntos registrados.</p>
+                ) : (
+                  <table className="cared-table">
+                    <thead><tr><th>Miembro</th><th>Nivel</th><th>Puntos</th></tr></thead>
+                    <tbody>
+                      {loyaltyMembers.map((m: any) => (
+                        <tr key={m.resellerId || m.id}>
+                          <td>{m.resellerName || m.name || m.email || m.resellerId}</td>
+                          <td>{m.tierName || m.tier || 'Base'}</td>
+                          <td><strong>{m.pointsBalance ?? m.points ?? 0} pts</strong></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!adjTargetId || !adjDelta) return;
+                  setSaving(true);
+                  try {
+                    await api.post(
+                      `/commerce/loyalty/members/${adjTargetId}/adjustments`,
+                      { pointsDelta: Number(adjDelta), reason: adjReason.trim() || 'Ajuste manual Admin POS' },
+                      { headers: { 'Idempotency-Key': `loy-adj-${Date.now()}` } }
+                    );
+                    setAdjDelta('');
+                    setAdjReason('');
+                    await loadAll();
+                    setFeedback({ type: 'ok', text: 'Ajuste de puntos aplicado.' });
+                  } catch (err: any) {
+                    setFeedback({ type: 'err', text: err?.response?.data?.message || 'No se pudo aplicar el ajuste.' });
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="cared-card"
+              >
+                <h3>Ajuste manual de puntos</h3>
+                <select value={adjTargetId} onChange={(e) => setAdjTargetId(e.target.value)} className="cared-input" required>
+                  <option value="">Selecciona un miembro…</option>
+                  {loyaltyMembers.map((m: any) => (
+                    <option key={m.resellerId || m.id} value={m.resellerId || m.id}>
+                      {m.resellerName || m.name || m.email} ({m.pointsBalance ?? m.points ?? 0} pts)
+                    </option>
+                  ))}
+                </select>
+                <input type="number" value={adjDelta} onChange={(e) => setAdjDelta(e.target.value)} placeholder="Puntos (+ o -)" className="cared-input" required />
+                <input value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Motivo del ajuste" className="cared-input" />
+                <button type="submit" disabled={saving} className="cared-btn-dark">Aplicar ajuste</button>
+              </form>
             </div>
           </div>
         )}

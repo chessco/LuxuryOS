@@ -20,6 +20,7 @@ test('ResellerMostradorView y ResellerAdminView conservan marca Cared sin refere
   assert.match(mostradorSrc, /Mostrador Touch Cared Joyería/);
   assert.match(mostradorSrc, /Corte Diario/);
   assert.match(adminSrc, /ADMIN CARED/);
+  assert.match(adminSrc, /id: 'reports', label: 'Reportes de Ventas'[\s\S]*?id: 'loyalty', label: '40 Aniversario'/);
   assert.match(adminSrc, /Para revendedores/);
   assert.match(adminSrc, /Inventario y Costos/);
   assert.match(adminSrc, /Portada, banners y promociones/);
