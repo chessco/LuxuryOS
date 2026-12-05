@@ -485,29 +485,141 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     URL.revokeObjectURL(url);
   };
 
-  // Reseller commissions summary (Para revendedores)
-  const resellerCommissions = useMemo(() => {
+  // Commissions full summary (Para revendedores, Por empleado/beneficiario, Por código, Detalle por pedido)
+  const commissionData = useMemo(() => {
     const prodById = new Map(products.map((p) => [p.id, p]));
-    const byReseller = new Map<string, { name: string; sales: number; netBase: number; commission: number }>();
+    const promoByCode = new Map(promos.map((p) => [p.code.toUpperCase(), p]));
+
+    const resMap = new Map<string, { id: string; name: string; orders: number; netBase: number; total: number }>();
+    const empMap = new Map<string, { id: string; name: string; role: string; codes: Set<string>; sales: number; netBase: number; total: number }>();
+    const codeMap = new Map<string, { code: string; recipient: string; rate: number; sales: number; netBase: number; total: number }>();
+    const orderRows: Array<{ id: string; date: string; folio: string; channel: string; actor: string; code: string; netBase: number; commission: number }> = [];
+
     for (const s of paidSales) {
-      if (s.channel !== 'RESELLER_POS') continue;
-      const name = s.resellerName || s.sellerName || 'Revendedor Cared';
       const amt = Number(s.totalAmount ?? s.total ?? 0);
-      let estMargin = 0;
-      for (const it of s.items || []) {
-        const p = it.productId ? prodById.get(it.productId) : undefined;
-        const pub = Number(p?.unitPrice || it.unitPrice || 0);
-        const resP = Number(p?.resellerPrice ?? it.unitPrice ?? 0);
-        estMargin += Math.max(0, pub - resP) * Number(it.quantity || 0);
+      const notes = String(s.notes || '');
+      const promoMatch = notes.match(/Promo:\s*([A-Z0-9_-]+)/i);
+      const promoCode = promoMatch ? promoMatch[1].toUpperCase() : '';
+      const matchedPromo = promoCode ? promoByCode.get(promoCode) : undefined;
+
+      if (s.channel === 'RESELLER_POS') {
+        const name = s.resellerName || s.sellerName || 'Revendedor Cared';
+        let estMargin = 0;
+        for (const it of s.items || []) {
+          const p = it.productId ? prodById.get(it.productId) : undefined;
+          const pub = Number(p?.unitPrice || it.unitPrice || 0);
+          const resP = Number(p?.resellerPrice ?? it.unitPrice ?? 0);
+          estMargin += Math.max(0, pub - resP) * Number(it.quantity || 0);
+        }
+        const comm = estMargin > 0 ? estMargin : Math.round(amt * 0.1);
+        const cur = resMap.get(name) || { id: `res:${name}`, name, orders: 0, netBase: 0, total: 0 };
+        cur.orders += 1;
+        cur.netBase += amt;
+        cur.total += comm;
+        resMap.set(name, cur);
+
+        orderRows.push({
+          id: s.id,
+          date: String(s.createdAt || '').slice(0, 10),
+          folio: s.folio || s.id.slice(0, 8),
+          channel: 'Revendedores',
+          actor: name,
+          code: promoCode || '—',
+          netBase: amt,
+          commission: comm,
+        });
       }
-      const cur = byReseller.get(name) || { name, sales: 0, netBase: 0, commission: 0 };
-      cur.sales += 1;
-      cur.netBase += amt;
-      cur.commission += estMargin > 0 ? estMargin : Math.round(amt * 0.1);
-      byReseller.set(name, cur);
+
+      if (matchedPromo) {
+        const rate = Number(matchedPromo.commissionPercent ?? matchedPromo.commissionRate ?? 0);
+        const recipient = matchedPromo.commissionExternalName || matchedPromo.commissionUserName || matchedPromo.commissionRecipient || '';
+        if (rate > 0 && recipient) {
+          const comm = Math.round(amt * (rate / 100) * 100) / 100;
+          const empCur = empMap.get(recipient) || {
+            id: `emp:${recipient}`,
+            name: recipient,
+            role: matchedPromo.commissionMode === 'EXTERNAL' ? 'Beneficiario / Embajador' : 'Empleado / Vendedor',
+            codes: new Set<string>(),
+            sales: 0,
+            netBase: 0,
+            total: 0,
+          };
+          empCur.codes.add(matchedPromo.code);
+          empCur.sales += 1;
+          empCur.netBase += amt;
+          empCur.total += comm;
+          empMap.set(recipient, empCur);
+
+          const cCur = codeMap.get(matchedPromo.code) || {
+            code: matchedPromo.code,
+            recipient,
+            rate,
+            sales: 0,
+            netBase: 0,
+            total: 0,
+          };
+          cCur.sales += 1;
+          cCur.netBase += amt;
+          cCur.total += comm;
+          codeMap.set(matchedPromo.code, cCur);
+
+          orderRows.push({
+            id: `${s.id}-code`,
+            date: String(s.createdAt || '').slice(0, 10),
+            folio: s.folio || s.id.slice(0, 8),
+            channel: 'Código Promo',
+            actor: recipient,
+            code: matchedPromo.code,
+            netBase: amt,
+            commission: comm,
+          });
+        }
+      }
     }
-    return Array.from(byReseller.values());
-  }, [paidSales, products]);
+
+    const resellers = Array.from(resMap.values());
+    const employees = Array.from(empMap.values()).map((e) => ({ ...e, codesText: Array.from(e.codes).join(', ') }));
+    const byCode = Array.from(codeMap.values());
+
+    let totalGenerated = 0;
+    let totalPaid = 0;
+    let totalNetBase = 0;
+    for (const r of resellers) {
+      totalGenerated += r.total;
+      totalNetBase += r.netBase;
+      if (paidCommissions[r.id]) totalPaid += r.total;
+    }
+    for (const e of employees) {
+      totalGenerated += e.total;
+      totalNetBase += e.netBase;
+      if (paidCommissions[e.id]) totalPaid += e.total;
+    }
+
+    return {
+      resellers,
+      employees,
+      byCode,
+      orderRows,
+      totalGenerated,
+      totalPaid,
+      pending: Math.max(0, totalGenerated - totalPaid),
+      totalNetBase,
+      commissionableCount: orderRows.length,
+    };
+  }, [paidSales, products, promos, paidCommissions]);
+
+  const exportCommissionsCsv = () => {
+    const headers = ['Fecha', 'Folio', 'Canal', 'Beneficiario / Revendedor', 'Código', 'Base Neta', 'Comisión'];
+    const rows = commissionData.orderRows.map((r) => [r.date, r.folio, r.channel, r.actor, r.code, r.netBase, r.commission]);
+    const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nomina-comisiones-cared-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   // Handlers
   const qualifyingProducts = useMemo(() => {
@@ -1425,47 +1537,167 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
 
         {!loading && tab === 'commissions' && (
           <div className="cared-admin-panel">
-            <h2>Comisiones por revendedor, empleado y código</h2>
+            <div className="cared-row-between">
+              <div>
+                <h2>Comisiones por revendedor, empleado y código</h2>
+                <p className="cared-muted">Calculadas automáticamente sobre la venta neta de productos elegibles y descontando pedidos cancelados.</p>
+              </div>
+              <button type="button" className="cared-btn-outline" onClick={exportCommissionsCsv}>
+                Exportar nómina CSV
+              </button>
+            </div>
+
+            <div className="cared-kpi-grid-4">
+              <div className="cared-kpi-card">
+                <small>Pendiente por pagar</small>
+                <strong style={{ color: '#b45309' }}>{formatMxn(commissionData.pending)}</strong>
+                <span>Saldo listo para liquidación</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Comisiones pagadas</small>
+                <strong>{formatMxn(commissionData.totalPaid)}</strong>
+                <span>Liquidaciones confirmadas</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Total generado</small>
+                <strong>{formatMxn(commissionData.totalGenerated)}</strong>
+                <span>{commissionData.commissionableCount} venta(s) comisionable(s)</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Venta neta atribuida</small>
+                <strong>{formatMxn(commissionData.totalNetBase)}</strong>
+                <span>Base comisionable</span>
+              </div>
+            </div>
+
             <div className="cared-tab-pills">
               {([
-                { id: 'resellers', label: `Para revendedores (${resellerCommissions.length})` },
-                { id: 'employees', label: 'Por empleado / beneficiario' },
-                { id: 'byCode', label: `Por código (${promos.filter((p) => (p.commissionPercent ?? p.commissionRate ?? 0) > 0).length})` },
-                { id: 'byOrder', label: `Detalle por pedido (${paidSales.length})` },
+                { id: 'resellers', label: `Para revendedores (${commissionData.resellers.length})` },
+                { id: 'employees', label: `Por empleado / beneficiario (${commissionData.employees.length})` },
+                { id: 'byCode', label: `Por código (${commissionData.byCode.length})` },
+                { id: 'byOrder', label: `Detalle por pedido (${commissionData.orderRows.length})` },
               ] as const).map((t) => (
                 <button key={t.id} type="button" className={commTab === t.id ? 'active' : ''} onClick={() => setCommTab(t.id)}>
                   {t.label}
                 </button>
               ))}
             </div>
+
             <div className="cared-card">
               {commTab === 'resellers' && (
-                resellerCommissions.length === 0 ? (
-                  <p className="cared-muted">Sin ventas liquidadas de revendedores aún.</p>
-                ) : (
-                  <table className="cared-table">
-                    <thead><tr><th>Revendedor</th><th>Ventas</th><th>Base neta</th><th>Margen / Comisión</th><th>Estado</th></tr></thead>
-                    <tbody>
-                      {resellerCommissions.map((r) => {
-                        const key = `res:${r.name}`;
-                        const isPaid = !!paidCommissions[key];
-                        return (
-                          <tr key={r.name}>
-                            <td>{r.name}</td><td>{r.sales}</td><td>{formatMxn(r.netBase)}</td><td>{formatMxn(r.commission)}</td>
-                            <td>
-                              <button type="button" className="cared-btn-outline" onClick={() => toggleCommissionPaid(key)}>
-                                {isPaid ? 'Pagada ✓' : 'Marcar pagada'}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )
+                <>
+                  <h3>Pago acumulado para revendedores</h3>
+                  {commissionData.resellers.length === 0 ? (
+                    <p className="cared-muted">Sin ventas liquidadas de revendedores aún.</p>
+                  ) : (
+                    <table className="cared-table">
+                      <thead><tr><th>Revendedor</th><th>Ventas</th><th>Base neta</th><th>Pagado</th><th>Por pagar</th><th>Liquidación</th></tr></thead>
+                      <tbody>
+                        {commissionData.resellers.map((r) => {
+                          const isPaid = !!paidCommissions[r.id];
+                          return (
+                            <tr key={r.id}>
+                              <td><strong>{r.name}</strong><br /><small>Canal Revendedores</small></td>
+                              <td>{r.orders}</td>
+                              <td>{formatMxn(r.netBase)}</td>
+                              <td>{isPaid ? formatMxn(r.total) : '$0'}</td>
+                              <td style={{ color: '#b45309', fontWeight: 700 }}>{isPaid ? '$0' : formatMxn(r.total)}</td>
+                              <td>
+                                <button type="button" className={isPaid ? 'cared-btn-outline' : 'cared-btn-dark'} onClick={() => toggleCommissionPaid(r.id)}>
+                                  {isPaid ? 'Pagada ✓' : 'Marcar pagada'}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </>
               )}
-              {commTab !== 'resellers' && (
-                <p className="cared-muted">Consulta aquí las comisiones por código y detalle de {paidSales.length} ventas liquidadas.</p>
+
+              {commTab === 'employees' && (
+                <>
+                  <h3>Pago acumulado por empleado o beneficiario</h3>
+                  {commissionData.employees.length === 0 ? (
+                    <p className="cared-muted">Sin ventas con código de empleado o embajador aún.</p>
+                  ) : (
+                    <table className="cared-table">
+                      <thead><tr><th>Empleado / Beneficiario</th><th>Códigos</th><th>Ventas</th><th>Base neta</th><th>Pagado</th><th>Por pagar</th><th>Liquidación</th></tr></thead>
+                      <tbody>
+                        {commissionData.employees.map((e) => {
+                          const isPaid = !!paidCommissions[e.id];
+                          return (
+                            <tr key={e.id}>
+                              <td><strong>{e.name}</strong><br /><small>{e.role}</small></td>
+                              <td>{e.codesText}</td>
+                              <td>{e.sales}</td>
+                              <td>{formatMxn(e.netBase)}</td>
+                              <td>{isPaid ? formatMxn(e.total) : '$0'}</td>
+                              <td style={{ color: '#b45309', fontWeight: 700 }}>{isPaid ? '$0' : formatMxn(e.total)}</td>
+                              <td>
+                                <button type="button" className={isPaid ? 'cared-btn-outline' : 'cared-btn-dark'} onClick={() => toggleCommissionPaid(e.id)}>
+                                  {isPaid ? 'Pagada ✓' : 'Marcar pagada'}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </>
+              )}
+
+              {commTab === 'byCode' && (
+                <>
+                  <h3>Desglose por código promocional</h3>
+                  {commissionData.byCode.length === 0 ? (
+                    <p className="cared-muted">Sin códigos con comisión aplicada aún.</p>
+                  ) : (
+                    <table className="cared-table">
+                      <thead><tr><th>Código</th><th>Beneficiario</th><th>% Comisión</th><th>Ventas</th><th>Base neta</th><th>Generado</th></tr></thead>
+                      <tbody>
+                        {commissionData.byCode.map((c) => (
+                          <tr key={c.code}>
+                            <td><strong>{c.code}</strong></td>
+                            <td>{c.recipient}</td>
+                            <td>{c.rate}%</td>
+                            <td>{c.sales}</td>
+                            <td>{formatMxn(c.netBase)}</td>
+                            <td><strong>{formatMxn(c.total)}</strong></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </>
+              )}
+
+              {commTab === 'byOrder' && (
+                <>
+                  <h3>Detalle de comisiones por pedido</h3>
+                  {commissionData.orderRows.length === 0 ? (
+                    <p className="cared-muted">Sin pedidos comisionables registrados aún.</p>
+                  ) : (
+                    <table className="cared-table">
+                      <thead><tr><th>Fecha</th><th>Folio</th><th>Canal</th><th>Beneficiario / Revendedor</th><th>Código</th><th>Base neta</th><th>Comisión</th></tr></thead>
+                      <tbody>
+                        {commissionData.orderRows.map((o) => (
+                          <tr key={o.id}>
+                            <td>{o.date}</td>
+                            <td>{o.folio}</td>
+                            <td>{o.channel}</td>
+                            <td>{o.actor}</td>
+                            <td>{o.code}</td>
+                            <td>{formatMxn(o.netBase)}</td>
+                            <td><strong>{formatMxn(o.commission)}</strong></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </>
               )}
             </div>
           </div>
