@@ -15,12 +15,14 @@ test('reseller catalog resolves /uploads/ media URLs against API_URL', () => {
   assert.match(appSource, /<img src=\{resolveMediaUrl\(item\.imageUrl\)\}/);
 });
 
-test('reseller header uses Pedido button that opens local add-products drawer without shipping', () => {
-  assert.match(appSource, /className="store-bag-button" onClick=\{\(\) => setIsOrderDrawerOpen\(true\)\}/);
+test('reseller header uses Pedido button that opens local add-products and Finalizar pedido drawer without shipping', () => {
+  assert.match(appSource, /className="store-bag-button" onClick=\{\(\) => \{ setDrawerStep\('bag'\); setIsOrderDrawerOpen\(true\); \}\}/);
   assert.match(appSource, />\s*Pedido\s*<strong>\{cartItemCount\}<\/strong>/);
-  assert.match(appSource, /id="order-drawer-title">Tu pedido<\/h2>/);
+  assert.match(appSource, /Finalizar pedido/);
+  assert.match(appSource, /Pedido registrado/);
   assert.match(appSource, /Agregar producto al pedido/);
   assert.ok(!/Envío nacional/i.test(appSource), 'drawer must not include shipping charges');
+  assert.ok(!/Vieska/i.test(appSource), 'drawer must not reference Vieska');
 });
 
 test('reseller catalog exposes a functional ecommerce storefront', () => {
