@@ -18,4 +18,7 @@ test('workflow next-step action renders in the order header action area', () => 
     assert.match(panel, /actionPortalTarget/);
     assert.match(panel, /Avanzar a:/);
   }
+
+  assert.match(orderDetail, /\{!isSystemAdmin && \(\(\) => \{/);
+  assert.match(orderDetail, /Avanzar a: \{nextStep\.label\}/);
 });

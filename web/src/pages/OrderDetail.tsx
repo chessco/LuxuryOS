@@ -773,6 +773,50 @@ const OrderDetail: React.FC = () => {
                             </button>
                         )}
                         <div ref={setWorkflowActionTarget} className="contents" />
+                        {!isSystemAdmin && (() => {
+                            const rawStatus = String(order.status || order.orderStatus || order.stage || 'RECEIVED').toUpperCase();
+                            const isManufacture = order.type === OrderType.MANUFACTURE;
+                            const isWorkshopOrder = isManufacture || order.type === OrderType.REPAIR || order.type === OrderType.DESIGN || order.type === OrderType.LASER || order.type === 'DESIGN' || order.type === 'LASER';
+                            if (!isWorkshopOrder) return null;
+
+                            let nextStep: { status: string; label: string } | null = null;
+                            if (isManufacture) {
+                                if (rawStatus === 'RECEIVED') nextStep = { status: 'IN_PRODUCTION', label: 'En Taller' };
+                                else if (['IN_PRODUCTION', 'IN_REPAIR', 'QUALITY_CHECK', 'IN_PRODUCTION_ENGASTE'].includes(rawStatus)) nextStep = { status: 'READY_FOR_PICKUP', label: 'Terminado' };
+                                else if (['READY_FOR_PICKUP', 'REPAIR_COMPLETED', 'READY', 'LISTO', 'TERMINADO'].includes(rawStatus)) nextStep = { status: 'DELIVERED', label: 'Entregado' };
+                            } else {
+                                if (rawStatus === 'RECEIVED') nextStep = { status: 'IN_REPAIR', label: 'En Taller' };
+                                else if (rawStatus === 'IN_REPAIR' || rawStatus === 'IN_PRODUCTION') nextStep = { status: 'REPAIR_COMPLETED', label: 'Terminado' };
+                                else if (['REPAIR_COMPLETED', 'READY_FOR_PICKUP', 'READY', 'LISTO', 'TERMINADO'].includes(rawStatus)) nextStep = { status: 'DELIVERED', label: 'Entregado' };
+                            }
+                            if (!nextStep) return null;
+                            if (isDesigner && ['REPAIR_COMPLETED', 'READY_FOR_PICKUP', 'DELIVERED'].includes(nextStep.status)) return null;
+                            if (nextStep.status === 'DELIVERED' && !isAuthorized) return null;
+
+                            return (
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            await handleSaveDetails({
+                                                status: nextStep!.status,
+                                                ...(nextStep!.status === 'DELIVERED' ? { deliveredAt: new Date().toISOString() } : {}),
+                                            });
+                                        } catch (error) {
+                                            console.error('Failed to advance workflow step', error);
+                                        }
+                                    }}
+                                    className={`flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-[10px] font-black uppercase tracking-widest shadow-md transition-all active:scale-95 cursor-pointer ${
+                                        isManufacture
+                                            ? 'bg-indigo-600 text-white shadow-indigo-600/20 hover:bg-indigo-500'
+                                            : 'bg-amber-500 text-black shadow-amber-500/20 hover:bg-amber-400'
+                                    }`}
+                                >
+                                    <span>Avanzar a: {nextStep.label}</span>
+                                    <span className="material-symbols-outlined text-[18px]">trending_flat</span>
+                                </button>
+                            );
+                        })()}
                         {isAuthorized && (
                             <>
                                 <span className="hidden sm:block h-8 w-px bg-border" aria-hidden="true"></span>
