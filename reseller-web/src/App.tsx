@@ -188,6 +188,11 @@ function ResellerNavigation({
   const isAdminOperator = profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN';
   const visibleSections = NAV_SECTIONS.filter((section) => !section.adminOnly || isAdminOperator);
   const [isOpen, setIsOpen] = useState(false);
+  const [isOperationsOpen, setIsOperationsOpen] = useState(false);
+  const operationIds = new Set<ResellerSection>(['inventory', 'sales', 'credit']);
+  const primaryBeforeSubmenu = visibleSections.filter((s) => s.id === 'dashboard' || s.id === 'catalog');
+  const operationSubmenu = visibleSections.filter((s) => operationIds.has(s.id));
+  const remainingSections = visibleSections.filter((s) => s.id !== 'dashboard' && s.id !== 'catalog' && !operationIds.has(s.id));
   const initials = (profile.name || profile.role || 'R')
     .split(/\s+/)
     .filter(Boolean)
@@ -256,7 +261,48 @@ function ResellerNavigation({
             </header>
             <nav className="nav-drawer-content">
               <p className="nav-section-label">Principal</p>
-              {visibleSections.map((section) => (
+              {primaryBeforeSubmenu.map((section) => (
+                <button
+                  key={section.id}
+                  type="button"
+                  className={activeSection === section.id ? 'nav-menu-item active' : 'nav-menu-item'}
+                  onClick={() => navigateTo(section.id)}
+                  aria-current={activeSection === section.id ? 'page' : undefined}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">{section.icon}</span>
+                  {section.label}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                className="nav-submenu-toggle"
+                aria-expanded={isOperationsOpen}
+                onClick={() => setIsOperationsOpen((open) => !open)}
+              >
+                <span className="nav-section-label" style={{ margin: 0 }}>Operación y Crédito</span>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  {isOperationsOpen ? 'expand_less' : 'expand_more'}
+                </span>
+              </button>
+              {isOperationsOpen && (
+                <div className="nav-submenu-group">
+                  {operationSubmenu.map((section) => (
+                    <button
+                      key={section.id}
+                      type="button"
+                      className={activeSection === section.id ? 'nav-menu-item active' : 'nav-menu-item'}
+                      onClick={() => navigateTo(section.id)}
+                      aria-current={activeSection === section.id ? 'page' : undefined}
+                    >
+                      <span className="material-symbols-outlined" aria-hidden="true">{section.icon}</span>
+                      {section.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {remainingSections.map((section) => (
                 <button
                   key={section.id}
                   type="button"

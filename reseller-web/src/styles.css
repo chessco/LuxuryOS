@@ -602,3 +602,8 @@ h1, h2, h3, p { margin-top: 0; }
 .cared-account-pill .material-symbols-outlined { font-size: 16px; opacity: 0.8; }
 
 .cared-tenant-select { height: 34px; padding: 0 0.7rem; border-radius: 8px; border: 1px solid rgba(17, 17, 17, 0.16); background: #fff; font-family: inherit; font-size: .76rem; font-weight: 700; color: #111; cursor: pointer; max-width: 220px; }
+
+.nav-submenu-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; background: transparent; border: none; padding: 0.75rem 0.65rem 0.35rem; cursor: pointer; color: var(--muted-foreground); }
+.nav-submenu-toggle:hover { color: var(--foreground); }
+.nav-submenu-toggle .material-symbols-outlined { font-size: 18px; }
+.nav-submenu-group { display: flex; flex-direction: column; gap: 0.2rem; padding-left: 0.5rem; margin-bottom: 0.25rem; border-left: 1px solid var(--border); }
