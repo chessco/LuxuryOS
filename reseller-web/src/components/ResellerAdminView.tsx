@@ -717,6 +717,84 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     setPaidCommissions(next);
   };
 
+  const dailyCutSummary = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayPaid = paidSales.filter((s) => String(s.createdAt || '').slice(0, 10) === todayStr);
+    let mostradorTotal = 0;
+    let mostradorCount = 0;
+    let resellerTotal = 0;
+    let resellerCount = 0;
+    const methods = {
+      TARJETA: { amount: 0, count: 0 },
+      EFECTIVO: { amount: 0, count: 0 },
+      TRANSFERENCIA: { amount: 0, count: 0 },
+      OTRO: { amount: 0, count: 0 },
+    };
+    for (const s of todayPaid) {
+      const amt = Number(s.totalAmount ?? s.total ?? 0);
+      if (s.channel === 'RESELLER_POS') {
+        resellerTotal += amt;
+        resellerCount += 1;
+      } else {
+        mostradorTotal += amt;
+        mostradorCount += 1;
+      }
+      const payList = Array.isArray(s.payments) && s.payments.length > 0 ? s.payments : null;
+      if (payList) {
+        for (const p of payList) {
+          const m = String(p.method || '').toUpperCase();
+          const key = m.includes('TARJETA') || m.includes('CLIP')
+            ? 'TARJETA'
+            : m.includes('EFECTIVO')
+            ? 'EFECTIVO'
+            : m.includes('TRANS') || m.includes('SPEI')
+            ? 'TRANSFERENCIA'
+            : 'OTRO';
+          methods[key].amount += Number(p.amount || 0);
+          methods[key].count += 1;
+        }
+      } else {
+        methods.EFECTIVO.amount += amt;
+        methods.EFECTIVO.count += 1;
+      }
+    }
+    const totalDay = mostradorTotal + resellerTotal;
+    const text = [
+      `Resumen Diario de Ventas Cared (${todayStr})`,
+      `Total del día: ${formatMxn(totalDay)} (${todayPaid.length} ventas)`,
+      `Mostrador POS: ${formatMxn(mostradorTotal)} (${mostradorCount}) · Revendedores: ${formatMxn(resellerTotal)} (${resellerCount})`,
+      '',
+      'Desglose por método de pago:',
+      `- Tarjeta: ${formatMxn(methods.TARJETA.amount)} (${methods.TARJETA.count} ops.)`,
+      `- Efectivo: ${formatMxn(methods.EFECTIVO.amount)} (${methods.EFECTIVO.count} ops.)`,
+      `- Transferencia: ${formatMxn(methods.TRANSFERENCIA.amount)} (${methods.TRANSFERENCIA.count} ops.)`,
+      ...(methods.OTRO.count > 0 ? [`- Otros: ${formatMxn(methods.OTRO.amount)} (${methods.OTRO.count} ops.)`] : []),
+    ].join('\n');
+    return { todayStr, totalDay, methods, text };
+  }, [paidSales]);
+
+  const sendDailyCutWaNow = () => {
+    const digits = waConfig.phone.replace(/\D/g, '');
+    if (digits.length < 10) {
+      setFeedback({ type: 'err', text: 'Captura un número de WhatsApp válido antes de enviar el corte.' });
+      return;
+    }
+    const normalized = digits.length === 10 ? `521${digits}` : digits;
+    window.open(`https://wa.me/${normalized}?text=${encodeURIComponent(dailyCutSummary.text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const toggleAccountActive = async (id: string) => {
+    const next = accounts.map((a) => (a.id === id ? { ...a, active: !a.active } : a));
+    await api.post('/settings', { [ACCOUNTS_KEY]: JSON.stringify(next) });
+    setAccounts(next);
+  };
+
+  const deleteAccount = async (id: string) => {
+    const next = accounts.filter((a) => a.id !== id);
+    await api.post('/settings', { [ACCOUNTS_KEY]: JSON.stringify(next) });
+    setAccounts(next);
+  };
+
   const saveWaConfig = async () => {
     setSaving(true);
     try {
@@ -1705,37 +1783,152 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
 
         {!loading && tab === 'mostrador' && (
           <div className="cared-admin-panel">
-            <div className="cared-row-between">
-              <div>
-                <h2>Mostrador POS, permisos y corte diario WhatsApp</h2>
-                <p className="cared-muted">Abre el kiosko touch o administra cuentas de operadores y WhatsApp de dirección.</p>
+            <div>
+              <h2>Mostrador POS, permisos y corte diario WhatsApp</h2>
+              <p className="cared-muted">Administra cuentas especiales de empleados para la pantalla touch. Cada empleado inicia sesión con su usuario y PIN para ver exclusivamente la interfaz de Mostrador.</p>
+              <div style={{ marginTop: 10 }}>
+                <button type="button" className="cared-btn-dark" onClick={onOpenMostrador}>
+                  Abrir Kiosko Mostrador
+                </button>
               </div>
-              <button type="button" className="cared-btn-dark" onClick={onOpenMostrador}>Abrir Kiosko Mostrador</button>
             </div>
 
             <div className="cared-two-col">
               <div className="cared-card">
-                <h3>WhatsApp para resumen diario</h3>
-                <input value={waConfig.phone} onChange={(e) => setWaConfig({ ...waConfig, phone: e.target.value })} placeholder="WhatsApp destino" className="cared-input" />
-                <input value={waConfig.recipientName} onChange={(e) => setWaConfig({ ...waConfig, recipientName: e.target.value })} placeholder="Destinatario" className="cared-input" />
-                <button type="button" className="cared-btn-dark" onClick={saveWaConfig}>Guardar número WhatsApp</button>
-              </div>
-              <form onSubmit={createMostradorAccount} className="cared-card">
-                <h3>Crear cuenta de mostrador</h3>
-                <input value={opForm.name} onChange={(e) => setOpForm({ ...opForm, name: e.target.value })} placeholder="Nombre operador / caja" className="cared-input" />
-                <input value={opForm.username} onChange={(e) => setOpForm({ ...opForm, username: e.target.value })} placeholder="Usuario" className="cared-input" />
-                <input value={opForm.pin} onChange={(e) => setOpForm({ ...opForm, pin: e.target.value })} placeholder="PIN (mín. 4 dígitos)" className="cared-input" />
-                <button type="submit" className="cared-btn-dark">+ Crear cuenta de mostrador</button>
-              </form>
-            </div>
-            <div className="cared-card">
-              <h3>Cuentas configuradas ({accounts.length})</h3>
-              {accounts.map((a) => (
-                <div key={a.id} className="cared-list-row">
-                  <span><strong>{a.name}</strong> ({a.username})</span>
-                  <span>{a.active ? 'Activa' : 'Pausada'}</span>
+                <div>
+                  <h3>WhatsApp asignado para resumen diario por método de pago</h3>
+                  <small className="cared-muted">Envía el desglose diario (Tarjeta, Efectivo y Transferencia) directamente al WhatsApp de dirección.</small>
                 </div>
-              ))}
+                <div className="cared-two-col">
+                  <label className="cared-field">
+                    <span>Número WhatsApp destino</span>
+                    <input value={waConfig.phone} onChange={(e) => setWaConfig({ ...waConfig, phone: e.target.value })} placeholder="+526444602572" className="cared-input" />
+                  </label>
+                  <label className="cared-field">
+                    <span>Nombre destinatario</span>
+                    <input value={waConfig.recipientName} onChange={(e) => setWaConfig({ ...waConfig, recipientName: e.target.value })} placeholder="Dirección Cared" className="cared-input" />
+                  </label>
+                </div>
+                <div className="cared-row-between">
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem' }}>
+                    <input type="checkbox" checked={waConfig.autoSendOnClose} onChange={(e) => setWaConfig({ ...waConfig, autoSendOnClose: e.target.checked })} />
+                    Envío automático al cierre
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem' }}>
+                    <span>Hora corte:</span>
+                    <input type="time" value={waConfig.cutTime} onChange={(e) => setWaConfig({ ...waConfig, cutTime: e.target.value })} style={{ width: 110 }} className="cared-input" />
+                  </label>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button type="button" disabled={saving} className="cared-btn-dark" onClick={saveWaConfig}>Guardar número WhatsApp</button>
+                  <button type="button" className="cared-btn-outline" onClick={sendDailyCutWaNow}>Enviar corte de hoy ahora</button>
+                </div>
+              </div>
+
+              <div className="cared-card">
+                <div className="cared-row-between">
+                  <h3>Vista previa del corte de hoy ({dailyCutSummary.todayStr})</h3>
+                  <strong>{formatMxn(dailyCutSummary.totalDay)}</strong>
+                </div>
+                <div className="cared-two-col">
+                  <div className="cared-cut-pill"><span>Tarjeta / Pinpad</span><strong>{formatMxn(dailyCutSummary.methods.TARJETA.amount)} ({dailyCutSummary.methods.TARJETA.count})</strong></div>
+                  <div className="cared-cut-pill"><span>Efectivo</span><strong>{formatMxn(dailyCutSummary.methods.EFECTIVO.amount)} ({dailyCutSummary.methods.EFECTIVO.count})</strong></div>
+                  <div className="cared-cut-pill"><span>Transferencia SPEI</span><strong>{formatMxn(dailyCutSummary.methods.TRANSFERENCIA.amount)} ({dailyCutSummary.methods.TRANSFERENCIA.count})</strong></div>
+                  <div className="cared-cut-pill"><span>Otros</span><strong>{formatMxn(dailyCutSummary.methods.OTRO.amount)} ({dailyCutSummary.methods.OTRO.count})</strong></div>
+                </div>
+                <pre className="cared-wa-preview">{dailyCutSummary.text}</pre>
+              </div>
+            </div>
+
+            <div className="cared-two-col">
+              <div className="cared-card">
+                <h3>Cuentas de mostrador configuradas ({accounts.length})</h3>
+                {accounts.length === 0 ? (
+                  <p className="cared-muted">Aún no has creado cuentas de mostrador. Crea tu primera cuenta a la derecha y elige exactamente qué permisos tendrá en el kiosko touch.</p>
+                ) : (
+                  <div className="cared-list">
+                    {accounts.map((a) => {
+                      const permLabels: Record<keyof MostradorAccount['permissions'], string> = {
+                        applyDiscounts: 'Descuentos',
+                        editPrices: 'Editar precios',
+                        cancelSales: 'Cancelar',
+                        viewDailyCut: 'Corte diario',
+                        sendDailyCutWa: 'Enviar WA',
+                        adjustStock: 'Stock',
+                        publishFlashOffers: 'Ofertas',
+                      };
+                      const enabledPerms = (Object.keys(permLabels) as Array<keyof MostradorAccount['permissions']>).filter((k) => a.permissions?.[k]);
+                      return (
+                        <div key={a.id} className="cared-account-box">
+                          <div className="cared-row-between">
+                            <div>
+                              <strong>{a.name}</strong> <small className="cared-muted">@{a.username}</small>
+                            </div>
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <button type="button" className="cared-btn-outline" onClick={() => toggleAccountActive(a.id)}>
+                                {a.active ? 'Activa' : 'Pausada'}
+                              </button>
+                              <button type="button" className="cared-btn-outline" onClick={() => deleteAccount(a.id)}>
+                                Eliminar
+                              </button>
+                            </div>
+                          </div>
+                          <div className="cared-perm-tags">
+                            {enabledPerms.map((k) => (
+                              <span key={k}>{permLabels[k]}</span>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={createMostradorAccount} className="cared-card">
+                <h3>Crear nueva cuenta de mostrador</h3>
+                <label className="cared-field">
+                  <span>Nombre del operador o caja</span>
+                  <input value={opForm.name} onChange={(e) => setOpForm({ ...opForm, name: e.target.value })} placeholder="Ej. Caja Principal · Sofía" className="cared-input" required />
+                </label>
+                <div className="cared-two-col">
+                  <label className="cared-field">
+                    <span>Usuario</span>
+                    <input value={opForm.username} onChange={(e) => setOpForm({ ...opForm, username: e.target.value })} placeholder="caja1" className="cared-input" required />
+                  </label>
+                  <label className="cared-field">
+                    <span>PIN / Contraseña</span>
+                    <input value={opForm.pin} onChange={(e) => setOpForm({ ...opForm, pin: e.target.value })} placeholder="Mín. 4 dígitos" className="cared-input" required />
+                  </label>
+                </div>
+                <div className="cared-perm-checklist">
+                  <strong>Permisos habilitados para esta cuenta</strong>
+                  {([
+                    { key: 'applyDiscounts', label: 'Aplicar descuentos en caja' },
+                    { key: 'editPrices', label: 'Modificar precios en mostrador' },
+                    { key: 'cancelSales', label: 'Cancelar ventas / reembolsos' },
+                    { key: 'viewDailyCut', label: 'Ver corte diario de ventas' },
+                    { key: 'sendDailyCutWa', label: 'Enviar corte diario por WhatsApp' },
+                    { key: 'adjustStock', label: 'Ajustar stock desde kiosko' },
+                    { key: 'publishFlashOffers', label: 'Publicar ofertas relámpago' },
+                  ] as const).map((perm) => (
+                    <label key={perm.key} className="cared-perm-check-item">
+                      <input
+                        type="checkbox"
+                        checked={opForm.permissions[perm.key]}
+                        onChange={(e) =>
+                          setOpForm({
+                            ...opForm,
+                            permissions: { ...opForm.permissions, [perm.key]: e.target.checked },
+                          })
+                        }
+                      />
+                      {perm.label}
+                    </label>
+                  ))}
+                </div>
+                <button type="submit" disabled={saving} className="cared-btn-dark">+ Crear cuenta de mostrador</button>
+              </form>
             </div>
           </div>
         )}
