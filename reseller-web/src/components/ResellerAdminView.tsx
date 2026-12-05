@@ -227,66 +227,155 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     [sales]
   );
 
-  // Report KPIs
+  // Report KPIs (8 tarjetas en 2 filas de 4 + últimos 7 días + rentabilidad por categoría)
   const reportStats = useMemo(() => {
     const productById = new Map(products.map((p) => [p.id, p]));
-    let totalRevenue = 0;
-    let totalCogs = 0;
     const now = new Date();
+    const monthPrefix = now.toISOString().slice(0, 7);
     const todayKey = now.toISOString().slice(0, 10);
+
+    let historicalRevenue = 0;
+    let monthRevenue = 0;
+    let monthOrders = 0;
+    let totalCogs = 0;
+    let todayCost = 0;
     let todaySales = 0;
+    let todayProfit = 0;
     let todayCount = 0;
+    let totalUnitsSold = 0;
+    const clientSet = new Set<string>();
     const catMap = new Map<string, { units: number; revenue: number; cost: number }>();
+
+    // Mapa de últimos 7 días
+    const dayBuckets: Array<{ key: string; label: string; revenue: number; profit: number }> = [];
+    const dayMap = new Map<string, { key: string; label: string; revenue: number; profit: number }>();
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }).replace('.', '');
+      const bucket = { key, label, revenue: 0, profit: 0 };
+      dayBuckets.push(bucket);
+      dayMap.set(key, bucket);
+    }
 
     for (const s of paidSales) {
       const amt = Number(s.totalAmount ?? s.total ?? 0);
-      totalRevenue += amt;
-      const isToday = String(s.createdAt || '').slice(0, 10) === todayKey;
+      historicalRevenue += amt;
+      const dateKey = String(s.createdAt || '').slice(0, 10);
+      const isThisMonth = dateKey.startsWith(monthPrefix);
+      const isToday = dateKey === todayKey;
+
+      if (isThisMonth) {
+        monthRevenue += amt;
+        monthOrders += 1;
+      }
       if (isToday) {
         todaySales += amt;
         todayCount += 1;
       }
+      if (s.resellerName || s.sellerName) {
+        clientSet.add(String(s.resellerName || s.sellerName));
+      }
+
+      let saleCost = 0;
       for (const item of s.items || []) {
         const prod = item.productId ? productById.get(item.productId) : undefined;
+        const qty = Number(item.quantity || 0);
+        totalUnitsSold += qty;
         const unitCost = Number(prod?.unitCost || 0);
-        const lineCost = unitCost * Number(item.quantity || 0);
-        const lineRev = Number(item.lineTotal ?? Number(item.unitPrice || 0) * Number(item.quantity || 0));
+        const lineCost = unitCost * qty;
+        const lineRev = Number(item.lineTotal ?? Number(item.unitPrice || 0) * qty);
+        saleCost += lineCost;
         totalCogs += lineCost;
+        if (isToday) todayCost += lineCost;
+
         const cat = (prod?.category || 'Joyería').trim() || 'Joyería';
         const cur = catMap.get(cat) || { units: 0, revenue: 0, cost: 0 };
-        cur.units += Number(item.quantity || 0);
+        cur.units += qty;
         cur.revenue += lineRev;
         cur.cost += lineCost;
         catMap.set(cat, cur);
       }
+
+      const saleProfit = amt - saleCost;
+      if (isToday) todayProfit += saleProfit;
+      const dayBucket = dayMap.get(dateKey);
+      if (dayBucket) {
+        dayBucket.revenue += amt;
+        dayBucket.profit += saleProfit;
+      }
     }
 
-    const grossProfit = totalRevenue - totalCogs;
-    const marginPct = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+    const totalCommissions = paidSales.reduce((acc, s) => {
+      if (s.channel !== 'RESELLER_POS') return acc;
+      const amt = Number(s.totalAmount ?? s.total ?? 0);
+      return acc + Math.round(amt * 0.1);
+    }, 0);
+
+    const grossProfit = historicalRevenue - totalCogs;
+    const netProfit = grossProfit - totalCommissions;
+    const marginPct = historicalRevenue > 0 ? (grossProfit / historicalRevenue) * 100 : 0;
     const invCost = products.reduce((a, p) => a + Number(p.stockOnHand || 0) * Number(p.unitCost || 0), 0);
     const invSale = products.reduce((a, p) => a + Number(p.stockOnHand || 0) * Number(p.unitPrice || 0), 0);
     const lowStock = products.filter((p) => Number(p.stockOnHand || 0) <= 2).length;
-    const catList = Array.from(catMap.entries()).map(([name, v]) => ({
-      name,
-      ...v,
-      profit: v.revenue - v.cost,
-      margin: v.revenue > 0 ? ((v.revenue - v.cost) / v.revenue) * 100 : 0,
-    }));
+
+    const catList = Array.from(catMap.entries())
+      .map(([name, v]) => ({
+        name,
+        ...v,
+        profit: v.revenue - v.cost,
+        margin: v.revenue > 0 ? ((v.revenue - v.cost) / v.revenue) * 100 : 0,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
+
+    const maxDaily = Math.max(1, ...dayBuckets.map((d) => Math.max(d.revenue, d.profit)));
+    const maxCatRev = Math.max(1, ...catList.map((c) => c.revenue));
 
     return {
-      totalRevenue,
+      monthRevenue,
+      monthOrders,
+      historicalRevenue,
       totalCogs,
+      todayCost,
       grossProfit,
+      netProfit,
+      totalCommissions,
       marginPct,
       todaySales,
+      todayProfit,
       todayCount,
-      avgTicket: paidSales.length > 0 ? totalRevenue / paidSales.length : 0,
+      avgTicket: paidSales.length > 0 ? historicalRevenue / paidSales.length : 0,
+      totalUnitsSold,
+      clientCount: clientSet.size,
       invCost,
       invPotential: invSale - invCost,
       lowStock,
       catList,
+      dayBuckets,
+      maxDaily,
+      maxCatRev,
     };
   }, [paidSales, products]);
+
+  const exportReportsCsv = () => {
+    const headers = ['Fecha', 'Folio', 'Canal', 'Estado', 'Total'];
+    const rows = paidSales.map((s) => [
+      String(s.createdAt || '').slice(0, 10),
+      s.folio || s.id,
+      s.channel,
+      s.status,
+      Number(s.totalAmount ?? s.total ?? 0),
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reporte-ventas-cared-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   // Reseller commissions summary (Para revendedores)
   const resellerCommissions = useMemo(() => {
@@ -505,36 +594,123 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
 
         {!loading && tab === 'reports' && (
           <div className="cared-admin-panel">
-            <h2>Reportes de ventas y ganancias</h2>
-            <p className="cared-muted">Ingresos, costo de mercancía (COGS), margen bruto y utilidad en vivo para Cared Joyería.</p>
-            <div className="cared-kpi-grid">
-              <div className="cared-kpi-card"><small>Ingresos totales</small><strong>{formatMxn(reportStats.totalRevenue)}</strong><span>{paidSales.length} venta(s)</span></div>
-              <div className="cared-kpi-card"><small>Ganancia bruta</small><strong>{formatMxn(reportStats.grossProfit)}</strong><span>Margen {reportStats.marginPct.toFixed(1)}%</span></div>
-              <div className="cared-kpi-card"><small>Costo de mercancía (COGS)</small><strong>{formatMxn(reportStats.totalCogs)}</strong><span>Sobre ventas cobradas</span></div>
-              <div className="cared-kpi-card"><small>Ventas de hoy</small><strong>{formatMxn(reportStats.todaySales)}</strong><span>{reportStats.todayCount} pedido(s)</span></div>
-              <div className="cared-kpi-card"><small>Ticket promedio</small><strong>{formatMxn(reportStats.avgTicket)}</strong><span>Promedio histórico</span></div>
-              <div className="cared-kpi-card"><small>Inventario al costo</small><strong>{formatMxn(reportStats.invCost)}</strong><span>Ganancia potencial: {formatMxn(reportStats.invPotential)}</span></div>
-              <div className="cared-kpi-card"><small>Inventario en alerta</small><strong>{reportStats.lowStock}</strong><span>Piezas con ≤ 2 uds.</span></div>
+            <div className="cared-row-between">
+              <div>
+                <h2>Reportes de ventas y ganancias</h2>
+                <p className="cared-muted">Ingresos, costo de mercancía (COGS), margen bruto y utilidad neta sincronizados en vivo para Cared Joyería.</p>
+              </div>
+              <button type="button" className="cared-btn-outline" onClick={exportReportsCsv}>
+                Descargar CSV
+              </button>
             </div>
 
-            <div className="cared-card">
-              <h3>Rentabilidad por categoría</h3>
-              {reportStats.catList.length === 0 ? (
-                <p className="cared-muted">Aún no hay ventas cobradas para calcular categorías.</p>
-              ) : (
-                <div className="cared-cat-list">
-                  {reportStats.catList.map((c) => (
-                    <div key={c.name} className="cared-cat-row">
-                      <div>
-                        <strong>{c.name}</strong> · <small>{c.units} uds.</small>
-                      </div>
-                      <div>
-                        <span>{formatMxn(c.revenue)}</span> · <small>Ganancia {formatMxn(c.profit)} ({c.margin.toFixed(1)}%)</small>
-                      </div>
-                    </div>
-                  ))}
+            <div className="cared-kpi-grid-4">
+              <div className="cared-kpi-card">
+                <small>Ingresos del mes</small>
+                <strong>{formatMxn(reportStats.monthRevenue)}</strong>
+                <span>{reportStats.monthOrders} pedidos · Total histórico {formatMxn(reportStats.historicalRevenue)}</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Ganancia bruta</small>
+                <strong>{formatMxn(reportStats.grossProfit)}</strong>
+                <span>Margen bruto {reportStats.marginPct.toFixed(1)}%</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Costo de mercancía (COGS)</small>
+                <strong>{formatMxn(reportStats.totalCogs)}</strong>
+                <span>Costo de hoy: {formatMxn(reportStats.todayCost)}</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Ganancia neta (post-comisiones)</small>
+                <strong>{formatMxn(reportStats.netProfit)}</strong>
+                <span>Comisiones: {formatMxn(reportStats.totalCommissions)}</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Ventas de hoy</small>
+                <strong>{formatMxn(reportStats.todaySales)}</strong>
+                <span>Ganancia hoy: {formatMxn(reportStats.todayProfit)} ({reportStats.todayCount} ped.)</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Ticket promedio</small>
+                <strong>{formatMxn(reportStats.avgTicket)}</strong>
+                <span>{reportStats.totalUnitsSold} uds. · {reportStats.clientCount} clientes</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Inventario valuado al costo</small>
+                <strong>{formatMxn(reportStats.invCost)}</strong>
+                <span>Ganancia potencial: {formatMxn(reportStats.invPotential)}</span>
+              </div>
+              <div className="cared-kpi-card">
+                <small>Inventario en alerta</small>
+                <strong style={{ color: reportStats.lowStock > 0 ? '#b45309' : undefined }}>{reportStats.lowStock}</strong>
+                <span>Piezas en o debajo del mínimo</span>
+              </div>
+            </div>
+
+            <div className="cared-reports-bottom">
+              <div className="cared-card">
+                <div className="cared-row-between">
+                  <div>
+                    <h3>Ingresos vs. Ganancia diaria (últimos 7 días)</h3>
+                    <small className="cared-muted">Comparativa en MXN de ventas cobradas y margen bruto diario</small>
+                  </div>
+                  <div className="cared-chart-legend">
+                    <span><i className="dot-black" /> Ingresos</span>
+                    <span><i className="dot-gray" /> Ganancia bruta</span>
+                  </div>
                 </div>
-              )}
+                <div className="cared-bar-chart">
+                  {reportStats.dayBuckets.map((d) => {
+                    const revH = d.revenue > 0 ? Math.max(8, Math.round((d.revenue / reportStats.maxDaily) * 140)) : 2;
+                    const profH = d.profit > 0 ? Math.max(6, Math.round((d.profit / reportStats.maxDaily) * 140)) : 2;
+                    return (
+                      <div key={d.key} className="cared-bar-col">
+                        <div className="cared-bar-pair">
+                          <div className="cared-bar-wrap">
+                            {d.revenue > 0 && <span className="cared-bar-val">{formatMxn(d.revenue)}</span>}
+                            <div className="cared-bar-rev" style={{ height: `${revH}px` }} />
+                          </div>
+                          <div className="cared-bar-wrap">
+                            <div className="cared-bar-prof" style={{ height: `${profH}px` }} />
+                          </div>
+                        </div>
+                        <small className="cared-bar-label">{d.label}</small>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="cared-card">
+                <div>
+                  <h3>Rentabilidad por categoría</h3>
+                  <small className="cared-muted">Ingresos, ganancia bruta y margen porcentual</small>
+                </div>
+                {reportStats.catList.length === 0 ? (
+                  <p className="cared-muted">Aún no hay ventas cobradas para calcular categorías.</p>
+                ) : (
+                  <div className="cared-cat-progress-list">
+                    {reportStats.catList.map((c) => {
+                      const pctWidth = Math.max(6, Math.round((c.revenue / reportStats.maxCatRev) * 100));
+                      return (
+                        <div key={c.name} className="cared-cat-progress-item">
+                          <div className="cared-row-between">
+                            <span><strong>{c.name}</strong> · <small>{c.units} uds.</small></span>
+                            <strong>{formatMxn(c.revenue)}</strong>
+                          </div>
+                          <div className="cared-progress-track">
+                            <div className="cared-progress-fill" style={{ width: `${pctWidth}%` }} />
+                          </div>
+                          <div className="cared-row-between cared-cat-sub">
+                            <span>Costo: {formatMxn(c.cost)}</span>
+                            <span><strong>Ganancia: {formatMxn(c.profit)} ({c.margin.toFixed(1)}%)</strong></span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
