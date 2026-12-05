@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Req, UnauthorizedException, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Param, Body, Req, UnauthorizedException, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { Role } from '@prisma/client';
 import { AuthService } from './auth.service';
@@ -13,6 +13,13 @@ class SwitchTenantDto {
     @IsNotEmpty()
     @MaxLength(100)
     tenantId!: string;
+}
+
+class RenameTenantDto {
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(120)
+    name!: string;
 }
 
 class LoginDto {
@@ -82,5 +89,12 @@ export class AuthController {
     @Roles(Role.SYSTEM_ADMIN)
     switchTenant(@Req() req: any, @Body() body: SwitchTenantDto) {
         return this.authService.switchTenant(req.user, body.tenantId);
+    }
+
+    @Patch('tenants/:id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.SYSTEM_ADMIN)
+    renameTenant(@Req() req: any, @Param('id') id: string, @Body() body: RenameTenantDto) {
+        return this.authService.renameTenant(req.user, id, body.name);
     }
 }

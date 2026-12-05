@@ -76,9 +76,28 @@ export class AuthService {
     if (actor?.role !== Role.SYSTEM_ADMIN) {
       throw new ForbiddenException('Solo SYSTEM_ADMIN puede listar tenants');
     }
+    await this.prisma.tenant.updateMany({
+      where: { name: { startsWith: 'Luxury OS Demo' } },
+      data: { name: 'CARED' },
+    });
     return this.prisma.tenant.findMany({
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
+    });
+  }
+
+  async renameTenant(actor: { role?: string }, tenantId: string, name: string) {
+    if (actor?.role !== Role.SYSTEM_ADMIN) {
+      throw new ForbiddenException('Solo SYSTEM_ADMIN puede renombrar tenants');
+    }
+    const trimmed = name.trim();
+    if (!trimmed) {
+      throw new NotFoundException('El nombre del tenant es obligatorio');
+    }
+    return this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { name: trimmed },
+      select: { id: true, name: true },
     });
   }
 
