@@ -196,9 +196,17 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
 
   // Sub-states
   const [commTab, setCommTab] = useState<CommissionSubTab>('resellers');
+  // Inventory full sub-states
+  const [invTab, setInvTab] = useState<'catalog' | 'scanner' | 'csv'>('catalog');
   const [invSearch, setInvSearch] = useState('');
+  const [editingCell, setEditingCell] = useState<{ id: string; field: 'unitPrice' | 'unitCost' | 'resellerPrice' | 'category'; value: string } | null>(null);
   const [scanSku, setScanSku] = useState('');
   const [scanQty, setScanQty] = useState('1');
+  const [scanCost, setScanCost] = useState('');
+  const [scanNotes, setScanNotes] = useState('');
+  const [scanLog, setScanLog] = useState<Array<{ sku: string; name: string; qty: number; stockAfter: number; at: string }>>([]);
+  const [csvRows, setCsvRows] = useState<Array<Record<string, string>>>([]);
+  const [importingCsv, setImportingCsv] = useState(false);
   const [showNewProd, setShowNewProd] = useState(false);
   const [newProd, setNewProd] = useState({ sku: '', name: '', category: 'Joyería', unitPrice: '', unitCost: '', resellerPrice: '', stockOnHand: '1' });
 
@@ -828,14 +836,159 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     setFeedback({ type: 'ok', text: 'Cuenta de mostrador creada.' });
   };
 
-  const adjustProductStock = async (p: ProductRecord, delta: number) => {
+  const invKpis = useMemo(() => {
+    let costValue = 0;
+    let saleValue = 0;
+    let totalUnits = 0;
+    for (const p of products) {
+      const qty = Math.max(0, Number(p.stockOnHand || 0));
+      totalUnits += qty;
+      costValue += qty * Number(p.unitCost || 0);
+      saleValue += qty * Number(p.unitPrice || 0);
+    }
+    const potentialProfit = saleValue - costValue;
+    const avgMargin = saleValue > 0 ? (potentialProfit / saleValue) * 100 : 0;
+    return { costValue, saleValue, potentialProfit, avgMargin, totalUnits, skuCount: products.length };
+  }, [products]);
+
+  const saveInlineInvEdit = async () => {
+    if (!editingCell) return;
+    const { id, field, value } = editingCell;
+    setEditingCell(null);
+    const payload: Record<string, unknown> = {};
+    if (field === 'category') {
+      payload.category = value.trim() || null;
+    } else {
+      const parsed = value.trim() === '' ? null : Number(value);
+      if (field === 'unitPrice' && (parsed === null || !Number.isFinite(parsed) || parsed < 0)) return;
+      payload[field] = parsed;
+    }
+    const res = await api.patch(`/commerce/products/${id}`, payload);
+    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.data } : p)));
+    setFeedback({ type: 'ok', text: 'Producto actualizado en vivo.' });
+  };
+
+  const toggleProductReseller = async (p: ProductRecord) => {
+    const res = await api.patch(`/commerce/products/${p.id}`, { availableToResellers: !p.availableToResellers });
+    setProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, ...res.data } : x)));
+  };
+
+  const toggleProductStatus = async (p: ProductRecord) => {
+    const nextStatus = p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const res = await api.patch(`/commerce/products/${p.id}`, { status: nextStatus });
+    setProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, ...res.data } : x)));
+  };
+
+  const duplicateProductItem = async (p: ProductRecord) => {
+    const res = await api.post('/commerce/products', {
+      sku: `${p.sku}-${Math.floor(100 + Math.random() * 900)}`,
+      name: `${p.name} (Copia)`,
+      category: p.category || 'Joyería',
+      unitPrice: Number(p.unitPrice || 0),
+      ...(p.unitCost != null ? { unitCost: Number(p.unitCost) } : {}),
+      ...(p.resellerPrice != null ? { resellerPrice: Number(p.resellerPrice) } : {}),
+      stockOnHand: 0,
+      availableToResellers: p.availableToResellers,
+      status: 'ACTIVE',
+    });
+    setProducts((prev) => [res.data, ...prev]);
+    setFeedback({ type: 'ok', text: `Producto duplicado como ${res.data.sku}.` });
+  };
+
+  const deleteProductItem = async (p: ProductRecord) => {
+    await api.delete(`/commerce/products/${p.id}`);
+    setProducts((prev) => prev.filter((x) => x.id !== p.id));
+    setFeedback({ type: 'ok', text: `Producto ${p.sku} eliminado.` });
+  };
+
+  const exportInventoryCsv = (templateOnly = false) => {
+    const headers = ['sku', 'name', 'category', 'unitPrice', 'unitCost', 'resellerPrice', 'stockOnHand', 'availableToResellers', 'status'];
+    const rows = templateOnly
+      ? [['CARED-ANI-01', 'Anillo Oro 14K Solitario', 'Anillos', '8500', '4200', '7200', '5', 'true', 'ACTIVE']]
+      : products.map((p) => [
+          p.sku,
+          p.name,
+          p.category || 'Joyería',
+          Number(p.unitPrice || 0),
+          p.unitCost ?? '',
+          p.resellerPrice ?? '',
+          p.stockOnHand,
+          p.availableToResellers ? 'true' : 'false',
+          p.status,
+        ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = templateOnly ? 'plantilla-inventario-cared.csv' : `inventario-cared-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleInvCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) return;
+    const headers = lines[0].split(',').map((h) => h.replace(/^"|"$/g, '').replace(/^\uFEFF/, '').trim());
+    const parsed: Array<Record<string, string>> = [];
+    for (let i = 1; i < lines.length; i += 1) {
+      const cols = lines[i].split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+      const row: Record<string, string> = {};
+      headers.forEach((h, idx) => { row[h] = cols[idx] ?? ''; });
+      if (row.sku) parsed.push(row);
+    }
+    setCsvRows(parsed);
+    setFeedback({ type: 'ok', text: `${parsed.length} fila(s) listas para importar.` });
+  };
+
+  const applyInvCsvImport = async () => {
+    setImportingCsv(true);
+    let created = 0;
+    let updated = 0;
+    for (const row of csvRows) {
+      const sku = (row.sku || '').trim();
+      if (!sku) continue;
+      const existing = products.find((p) => p.sku.toLowerCase() === sku.toLowerCase());
+      const payload = {
+        name: row.name || existing?.name || sku,
+        category: row.category || existing?.category || 'Joyería',
+        unitPrice: row.unitPrice !== '' ? Number(row.unitPrice) : Number(existing?.unitPrice || 0),
+        ...(row.unitCost !== '' ? { unitCost: Number(row.unitCost) } : {}),
+        ...(row.resellerPrice !== '' ? { resellerPrice: Number(row.resellerPrice) } : {}),
+        availableToResellers: row.availableToResellers ? row.availableToResellers.toLowerCase() === 'true' : true,
+        status: row.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      };
+      if (existing) {
+        await api.patch(`/commerce/products/${existing.id}`, payload);
+        updated += 1;
+      } else {
+        await api.post('/commerce/products', { sku, ...payload, stockOnHand: Number(row.stockOnHand || 0) });
+        created += 1;
+      }
+    }
+    await loadAll();
+    setCsvRows([]);
+    setImportingCsv(false);
+    setFeedback({ type: 'ok', text: `Importación completada: ${created} creado(s), ${updated} actualizado(s).` });
+  };
+
+  const adjustProductStock = async (p: ProductRecord, delta: number, comments?: string, unitCost?: number) => {
     const res = await api.post(`/commerce/products/${p.id}/movements`, {
       type: delta > 0 ? 'ENTRY' : 'EXIT',
       quantityDelta: delta,
-      comments: 'Ajuste desde Admin POS',
+      ...(unitCost !== undefined ? { unitCost } : {}),
+      comments: comments || 'Ajuste desde Inventario en Vivo',
     });
     const stockAfter = res.data?.product?.stockOnHand ?? p.stockOnHand + delta;
-    setProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, stockOnHand: stockAfter } : x)));
+    setProducts((prev) =>
+      prev.map((x) =>
+        x.id === p.id ? { ...x, stockOnHand: stockAfter, ...(unitCost !== undefined ? { unitCost } : {}) } : x
+      )
+    );
+    return stockAfter;
   };
 
   const handleScanEntry = async (e: React.FormEvent) => {
@@ -846,8 +999,16 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
       return;
     }
     const qty = Math.max(1, parseInt(scanQty || '1', 10) || 1);
-    await adjustProductStock(found, qty);
+    const costVal = scanCost.trim() !== '' ? Number(scanCost) : undefined;
+    const stockAfter = await adjustProductStock(found, qty, scanNotes.trim() || 'Entrada por escáner SKU', costVal);
+    setScanLog((prev) => [
+      { sku: found.sku, name: found.name, qty, stockAfter, at: new Date().toLocaleTimeString('es-MX') },
+      ...prev.slice(0, 14),
+    ]);
     setScanSku('');
+    setScanQty('1');
+    setScanCost('');
+    setScanNotes('');
     setFeedback({ type: 'ok', text: `+${qty} unidades agregadas a ${found.sku}.` });
   };
 
@@ -1938,43 +2099,178 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
             <div className="cared-row-between">
               <div>
                 <h2>Inventario y Costos</h2>
-                <p className="cared-muted">Control en vivo de precios, costos unitarios, existencias y entradas por SKU.</p>
+                <p className="cared-muted">Gestiona precios, costos unitarios, entradas por escáner SKU y carga o descarga en CSV para Excel — Cared Joyería.</p>
               </div>
-              <button type="button" className="cared-btn-dark" onClick={() => setShowNewProd(true)}>+ Nuevo producto</button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="cared-btn-outline" onClick={() => exportInventoryCsv(false)}>Descargar Excel / CSV</button>
+                <button type="button" className="cared-btn-dark" onClick={() => setShowNewProd(true)}>+ Nuevo producto</button>
+              </div>
             </div>
 
-            <div className="cared-two-col">
-              <input value={invSearch} onChange={(e) => setInvSearch(e.target.value)} placeholder="Buscar por nombre, SKU o categoría..." className="cared-input" />
-              <form onSubmit={handleScanEntry} style={{ display: 'flex', gap: 8 }}>
-                <input value={scanSku} onChange={(e) => setScanSku(e.target.value)} placeholder="Escanear SKU entrada..." className="cared-input" />
-                <input type="number" min="1" value={scanQty} onChange={(e) => setScanQty(e.target.value)} style={{ width: 70 }} className="cared-input" />
-                <button type="submit" className="cared-btn-dark">+ Sumar</button>
-              </form>
+            <div className="cared-inv-tabs-3">
+              <button type="button" className={invTab === 'catalog' ? 'active' : ''} onClick={() => setInvTab('catalog')}>
+                <strong>Catálogo y Costos</strong>
+                <small>Precios, costos, márgenes y existencias</small>
+              </button>
+              <button type="button" className={invTab === 'scanner' ? 'active' : ''} onClick={() => setInvTab('scanner')}>
+                <strong>Recibir por SKU (Escáner)</strong>
+                <small>Escanear entradas y sumar unidades</small>
+              </button>
+              <button type="button" className={invTab === 'csv' ? 'active' : ''} onClick={() => setInvTab('csv')}>
+                <strong>Excel / CSV: Exportar / Importar</strong>
+                <small>Descargar plantilla y carga masiva</small>
+              </button>
             </div>
 
-            <div className="cared-card">
-              <table className="cared-table">
-                <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Costo</th><th>Revendedor</th><th>Existencias</th></tr></thead>
-                <tbody>
-                  {filteredProducts.map((p) => (
-                    <tr key={p.id}>
-                      <td><strong>{p.name}</strong><br /><small>{p.sku}</small></td>
-                      <td>{p.category || 'Joyería'}</td>
-                      <td>{formatMxn(Number(p.unitPrice || 0))}</td>
-                      <td>{p.unitCost != null ? formatMxn(Number(p.unitCost)) : '—'}</td>
-                      <td>{p.resellerPrice != null ? formatMxn(Number(p.resellerPrice)) : '—'}</td>
-                      <td>
-                        <div className="cared-qty-controls">
-                          <button type="button" onClick={() => adjustProductStock(p, -1)}>−</button>
-                          <span>{p.stockOnHand}</span>
-                          <button type="button" onClick={() => adjustProductStock(p, 1)}>+</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="cared-kpi-grid-4">
+              <div className="cared-kpi-card"><small>Valor del inventario al costo</small><strong>{formatMxn(invKpis.costValue)}</strong><span>{invKpis.totalUnits} unidades en stock</span></div>
+              <div className="cared-kpi-card"><small>Valor a precio de venta</small><strong>{formatMxn(invKpis.saleValue)}</strong><span>{invKpis.skuCount} SKUs en catálogo</span></div>
+              <div className="cared-kpi-card"><small>Ganancia potencial en stock</small><strong style={{ color: '#059669' }}>{formatMxn(invKpis.potentialProfit)}</strong><span>Margen bruto proyectado al liquidar stock</span></div>
+              <div className="cared-kpi-card"><small>Margen bruto promedio</small><strong>{invKpis.avgMargin.toFixed(1)}%</strong><span>Ponderado sobre existencias actuales</span></div>
             </div>
+
+            {invTab === 'catalog' && (
+              <>
+                <div className="cared-row-between">
+                  <input value={invSearch} onChange={(e) => setInvSearch(e.target.value)} placeholder="Buscar por nombre, SKU o categoría..." style={{ maxWidth: 360 }} className="cared-input" />
+                  <small className="cared-muted">Haz clic en cualquier categoría, precio, costo o precio revendedor para editarlo al instante.</small>
+                </div>
+
+                <div className="cared-card">
+                  <table className="cared-table">
+                    <thead>
+                      <tr>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th>Precio</th>
+                        <th>Costo</th>
+                        <th>Revendedor</th>
+                        <th>Margen</th>
+                        <th>Existencias</th>
+                        <th>Canal Rev.</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredProducts.map((p) => {
+                        const price = Number(p.unitPrice || 0);
+                        const cost = Number(p.unitCost || 0);
+                        const profit = price - cost;
+                        const margin = price > 0 ? (profit / price) * 100 : 0;
+                        return (
+                          <tr key={p.id}>
+                            <td><strong>{p.name}</strong><br /><small>{p.sku}</small></td>
+                            <td>
+                              {editingCell?.id === p.id && editingCell.field === 'category' ? (
+                                <input autoFocus value={editingCell.value} onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })} onBlur={saveInlineInvEdit} onKeyDown={(e) => e.key === 'Enter' && saveInlineInvEdit()} className="cared-input" style={{ width: 100 }} />
+                              ) : (
+                                <button type="button" className="cared-link-btn" onClick={() => setEditingCell({ id: p.id, field: 'category', value: p.category || '' })}>{p.category || 'Joyería'}</button>
+                              )}
+                            </td>
+                            <td>
+                              {editingCell?.id === p.id && editingCell.field === 'unitPrice' ? (
+                                <input autoFocus type="number" value={editingCell.value} onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })} onBlur={saveInlineInvEdit} onKeyDown={(e) => e.key === 'Enter' && saveInlineInvEdit()} className="cared-input" style={{ width: 85 }} />
+                              ) : (
+                                <button type="button" className="cared-link-btn" onClick={() => setEditingCell({ id: p.id, field: 'unitPrice', value: String(price) })}><strong>{formatMxn(price)}</strong></button>
+                              )}
+                            </td>
+                            <td>
+                              {editingCell?.id === p.id && editingCell.field === 'unitCost' ? (
+                                <input autoFocus type="number" value={editingCell.value} onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })} onBlur={saveInlineInvEdit} onKeyDown={(e) => e.key === 'Enter' && saveInlineInvEdit()} className="cared-input" style={{ width: 85 }} />
+                              ) : (
+                                <button type="button" className="cared-link-btn" onClick={() => setEditingCell({ id: p.id, field: 'unitCost', value: p.unitCost != null ? String(cost) : '' })}>{p.unitCost != null ? formatMxn(cost) : '—'}</button>
+                              )}
+                            </td>
+                            <td>
+                              {editingCell?.id === p.id && editingCell.field === 'resellerPrice' ? (
+                                <input autoFocus type="number" value={editingCell.value} onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })} onBlur={saveInlineInvEdit} onKeyDown={(e) => e.key === 'Enter' && saveInlineInvEdit()} className="cared-input" style={{ width: 85 }} />
+                              ) : (
+                                <button type="button" className="cared-link-btn" onClick={() => setEditingCell({ id: p.id, field: 'resellerPrice', value: p.resellerPrice != null ? String(p.resellerPrice) : '' })}>{p.resellerPrice != null ? formatMxn(Number(p.resellerPrice)) : '—'}</button>
+                              )}
+                            </td>
+                            <td><strong>{margin.toFixed(1)}%</strong><br /><small style={{ color: '#059669' }}>+{formatMxn(profit)}</small></td>
+                            <td>
+                              <div className="cared-qty-controls">
+                                <button type="button" onClick={() => adjustProductStock(p, -1)}>−</button>
+                                <span>{p.stockOnHand}</span>
+                                <button type="button" onClick={() => adjustProductStock(p, 1)}>+</button>
+                              </div>
+                            </td>
+                            <td>
+                              <button type="button" className="cared-btn-outline" onClick={() => toggleProductReseller(p)}>
+                                {p.availableToResellers ? 'Sí' : 'No'}
+                              </button>
+                            </td>
+                            <td>
+                              <button type="button" className="cared-link-btn" onClick={() => toggleProductStatus(p)}>
+                                {p.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}
+                              </button>
+                            </td>
+                            <td>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <button type="button" className="cared-btn-outline" onClick={() => duplicateProductItem(p)}>Copiar</button>
+                                <button type="button" className="cared-btn-outline" onClick={() => deleteProductItem(p)}>Eliminar</button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+
+            {invTab === 'scanner' && (
+              <div className="cared-two-col">
+                <form onSubmit={handleScanEntry} className="cared-card">
+                  <h3>Recibir mercancía por escáner SKU</h3>
+                  <input value={scanSku} onChange={(e) => setScanSku(e.target.value)} placeholder="SKU / Código de barras" className="cared-input" required />
+                  <div className="cared-two-col">
+                    <input type="number" min="1" value={scanQty} onChange={(e) => setScanQty(e.target.value)} placeholder="Unidades" className="cared-input" />
+                    <input type="number" min="0" step="0.01" value={scanCost} onChange={(e) => setScanCost(e.target.value)} placeholder="Costo unitario (opcional)" className="cared-input" />
+                  </div>
+                  <input value={scanNotes} onChange={(e) => setScanNotes(e.target.value)} placeholder="Nota de entrada (opcional)" className="cared-input" />
+                  <button type="submit" className="cared-btn-dark">Registrar entrada al inventario</button>
+                </form>
+                <div className="cared-card">
+                  <h3>Entradas escaneadas en esta sesión</h3>
+                  {scanLog.length === 0 ? (
+                    <p className="cared-muted">Aún no has registrado entradas en esta sesión.</p>
+                  ) : (
+                    scanLog.map((item, i) => (
+                      <div key={i} className="cared-list-row">
+                        <span><strong>{item.name}</strong> ({item.sku}) · {item.at}</span>
+                        <strong>+{item.qty} uds. (Stock: {item.stockAfter})</strong>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {invTab === 'csv' && (
+              <div className="cared-two-col">
+                <div className="cared-card">
+                  <h3>Exportar catálogo para Excel</h3>
+                  <p className="cared-muted">Descarga el inventario completo en formato CSV UTF-8 compatible con Excel o una plantilla vacía.</p>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" className="cared-btn-dark" onClick={() => exportInventoryCsv(false)}>Descargar catálogo actual</button>
+                    <button type="button" className="cared-btn-outline" onClick={() => exportInventoryCsv(true)}>Descargar plantilla vacía</button>
+                  </div>
+                </div>
+                <div className="cared-card">
+                  <h3>Importar cambios masivos (CSV)</h3>
+                  <input type="file" accept=".csv,text/csv" onChange={handleInvCsvFile} />
+                  {csvRows.length > 0 && (
+                    <button type="button" disabled={importingCsv} className="cared-btn-dark" onClick={applyInvCsvImport}>
+                      {importingCsv ? 'Importando...' : `Aplicar ${csvRows.length} fila(s)`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {showNewProd && (
               <div className="cared-modal-backdrop" onClick={() => setShowNewProd(false)}>
