@@ -44,16 +44,26 @@ interface PromoItem {
   id: string;
   code: string;
   description: string;
-  type: 'PERCENT' | 'FIXED';
-  value: number;
-  minPurchase: number;
+  discountType?: 'PERCENT' | 'FIXED';
+  discountValue?: number;
+  type?: 'PERCENT' | 'FIXED';
+  value?: number;
+  minPurchaseMxn?: number;
   pointsMultiplier: number;
-  extraPoints: number;
-  category: string;
-  minDaysInInventory: number;
-  commissionRate: number;
-  commissionRecipient: string;
+  bonusPoints?: number;
+  categoryFilter?: string;
+  productIdFilter?: string;
+  minInventoryDays?: number;
+  startsAt?: string;
+  endsAt?: string;
+  commissionMode?: 'NONE' | 'USER' | 'EXTERNAL';
+  commissionExternalName?: string;
+  commissionUserName?: string;
+  commissionPercent?: number;
+  commissionRate?: number;
+  commissionRecipient?: string;
   active: boolean;
+  createdAt?: string;
 }
 
 interface MostradorAccount {
@@ -193,18 +203,23 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
   const [newProd, setNewProd] = useState({ sku: '', name: '', category: 'Joyería', unitPrice: '', unitCost: '', resellerPrice: '', stockOnHand: '1' });
 
   // Promo form
+  const [editingPromoId, setEditingPromoId] = useState<string | null>(null);
   const [promoForm, setPromoForm] = useState({
     code: '',
     description: '',
-    type: 'PERCENT' as 'PERCENT' | 'FIXED',
-    value: '15',
-    minPurchase: '0',
+    discountType: 'PERCENT' as 'PERCENT' | 'FIXED',
+    discountValue: '15',
+    minPurchaseMxn: '0',
     pointsMultiplier: 1,
-    extraPoints: '0',
-    category: 'Todas',
-    minDaysInInventory: 0,
-    commissionRate: '0',
+    bonusPoints: '0',
+    categoryFilter: 'ALL',
+    productIdFilter: 'ALL',
+    minInventoryDays: 0,
+    startsAt: '',
+    endsAt: '',
+    commissionMode: 'NONE' as 'NONE' | 'USER' | 'EXTERNAL',
     commissionRecipient: '',
+    commissionPercent: '0',
   });
 
   // Mostrador account form
@@ -495,33 +510,90 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
   }, [paidSales, products]);
 
   // Handlers
+  const qualifyingProducts = useMemo(() => {
+    const nowMs = Date.now();
+    return products.filter((p) => {
+      if (promoForm.categoryFilter !== 'ALL' && (p.category || '').trim() !== promoForm.categoryFilter) return false;
+      if (promoForm.productIdFilter !== 'ALL' && p.id !== promoForm.productIdFilter) return false;
+      if (promoForm.minInventoryDays > 0) {
+        const days = p.createdAt ? Math.max(0, Math.floor((nowMs - new Date(p.createdAt).getTime()) / 86_400_000)) : 0;
+        if (days < promoForm.minInventoryDays) return false;
+      }
+      return true;
+    });
+  }, [products, promoForm.categoryFilter, promoForm.productIdFilter, promoForm.minInventoryDays]);
+
+  const applyPromoPresetDays = (hours: number | null) => {
+    if (hours === null) {
+      setPromoForm((f) => ({ ...f, startsAt: '', endsAt: '' }));
+      return;
+    }
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const start = new Date();
+    const end = new Date(start.getTime() + hours * 3600_000);
+    setPromoForm((f) => ({ ...f, startsAt: fmt(start), endsAt: fmt(end) }));
+  };
+
+  const resetPromoForm = () => {
+    setEditingPromoId(null);
+    setPromoForm({
+      code: '',
+      description: '',
+      discountType: 'PERCENT',
+      discountValue: '15',
+      minPurchaseMxn: '0',
+      pointsMultiplier: 1,
+      bonusPoints: '0',
+      categoryFilter: 'ALL',
+      productIdFilter: 'ALL',
+      minInventoryDays: 0,
+      startsAt: '',
+      endsAt: '',
+      commissionMode: 'NONE',
+      commissionRecipient: '',
+      commissionPercent: '0',
+    });
+  };
+
   const savePromo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!promoForm.code.trim()) return;
-    const next: PromoItem[] = [
-      {
-        id: `pr-${Date.now()}`,
-        code: promoForm.code.trim().toUpperCase(),
-        description: promoForm.description.trim() || 'Promoción Cared Joyería',
-        type: promoForm.type,
-        value: Number(promoForm.value || 0),
-        minPurchase: Number(promoForm.minPurchase || 0),
-        pointsMultiplier: promoForm.pointsMultiplier,
-        extraPoints: Number(promoForm.extraPoints || 0),
-        category: promoForm.category,
-        minDaysInInventory: promoForm.minDaysInInventory,
-        commissionRate: Number(promoForm.commissionRate || 0),
-        commissionRecipient: promoForm.commissionRecipient.trim(),
-        active: true,
-      },
-      ...promos,
-    ];
+    const record: PromoItem = {
+      id: editingPromoId || `pr-${Date.now()}`,
+      code: promoForm.code.trim().toUpperCase(),
+      description: promoForm.description.trim() || 'Promoción Cared Joyería',
+      discountType: promoForm.discountType,
+      discountValue: Number(promoForm.discountValue || 0),
+      type: promoForm.discountType,
+      value: Number(promoForm.discountValue || 0),
+      minPurchaseMxn: Number(promoForm.minPurchaseMxn || 0),
+      pointsMultiplier: promoForm.pointsMultiplier,
+      bonusPoints: Number(promoForm.bonusPoints || 0),
+      categoryFilter: promoForm.categoryFilter,
+      productIdFilter: promoForm.productIdFilter,
+      minInventoryDays: promoForm.minInventoryDays,
+      startsAt: promoForm.startsAt,
+      endsAt: promoForm.endsAt,
+      commissionMode: promoForm.commissionMode,
+      commissionExternalName: promoForm.commissionMode === 'EXTERNAL' ? promoForm.commissionRecipient.trim() : '',
+      commissionUserName: promoForm.commissionMode === 'USER' ? promoForm.commissionRecipient.trim() : '',
+      commissionRecipient: promoForm.commissionMode !== 'NONE' ? promoForm.commissionRecipient.trim() : '',
+      commissionPercent: promoForm.commissionMode !== 'NONE' ? Number(promoForm.commissionPercent || 0) : 0,
+      commissionRate: promoForm.commissionMode !== 'NONE' ? Number(promoForm.commissionPercent || 0) : 0,
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    const next = editingPromoId
+      ? promos.map((p) => (p.id === editingPromoId ? record : p))
+      : [record, ...promos];
     setSaving(true);
     try {
       await api.post('/settings', { [PROMO_KEY]: JSON.stringify(next) });
       setPromos(next);
-      setPromoForm({ ...promoForm, code: '', description: '', commissionRecipient: '' });
-      setFeedback({ type: 'ok', text: 'Código promocional guardado.' });
+      resetPromoForm();
+      setFeedback({ type: 'ok', text: editingPromoId ? 'Código promocional actualizado.' : 'Código promocional guardado.' });
     } finally {
       setSaving(false);
     }
@@ -1099,30 +1171,254 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
 
         {!loading && tab === 'promos' && (
           <div className="cared-admin-panel">
-            <h2>Creador de códigos promocionales</h2>
-            <p className="cared-muted">Descuentos por categoría, rotación en inventario, puntos 40 Aniversario y comisiones (solo venta en ciudad).</p>
-            <form onSubmit={savePromo} className="cared-card cared-form-grid">
-              <input value={promoForm.code} onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })} placeholder="Código (Ej. CARED15)" className="cared-input" required />
-              <input value={promoForm.description} onChange={(e) => setPromoForm({ ...promoForm, description: e.target.value })} placeholder="Descripción visible" className="cared-input" />
-              <select value={promoForm.type} onChange={(e) => setPromoForm({ ...promoForm, type: e.target.value as 'PERCENT' | 'FIXED' })} className="cared-input">
-                <option value="PERCENT">Porcentaje (%)</option>
-                <option value="FIXED">Monto fijo (MXN)</option>
-              </select>
-              <input type="number" value={promoForm.value} onChange={(e) => setPromoForm({ ...promoForm, value: e.target.value })} placeholder="Valor" className="cared-input" />
-              <input value={promoForm.commissionRecipient} onChange={(e) => setPromoForm({ ...promoForm, commissionRecipient: e.target.value })} placeholder="Beneficiario comisión (opcional)" className="cared-input" />
-              <input type="number" value={promoForm.commissionRate} onChange={(e) => setPromoForm({ ...promoForm, commissionRate: e.target.value })} placeholder="% Comisión" className="cared-input" />
-              <button type="submit" disabled={saving} className="cared-btn-dark">+ Guardar código promo</button>
-            </form>
-            <div className="cared-card">
-              <h3>Códigos activos ({promos.length})</h3>
-              <div className="cared-list">
-                {promos.map((p) => (
-                  <div key={p.id} className="cared-list-row">
-                    <div><strong>{p.code}</strong> <small>{p.description}</small></div>
-                    <span>{p.type === 'FIXED' ? formatMxn(p.value) : `${p.value}%`}</span>
-                  </div>
-                ))}
+            <div>
+              <h2>Creador de códigos promocionales</h2>
+              <p className="cared-muted">Configura descuentos por categorías, productos específicos, días en inventario para acelerar rotación, vigencia exacta y comisiones por empleado o beneficiario (venta en ciudad).</p>
+            </div>
+
+            <form onSubmit={savePromo} className="cared-card">
+              <div className="cared-row-between">
+                <h3>{editingPromoId ? 'Editar código promocional' : 'Configurar nuevo código o editar existente'}</h3>
+                {editingPromoId && (
+                  <button type="button" className="cared-link-btn" onClick={resetPromoForm}>Cancelar edición</button>
+                )}
               </div>
+
+              <div className="cared-loyalty-grid-5">
+                <label className="cared-field">
+                  <span>Código promocional *</span>
+                  <input value={promoForm.code} onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value.toUpperCase() })} placeholder="EJ. ROTACION25" className="cared-input" required />
+                </label>
+                <label className="cared-field">
+                  <span>Descripción visible</span>
+                  <input value={promoForm.description} onChange={(e) => setPromoForm({ ...promoForm, description: e.target.value })} placeholder="Ej. 25% OFF en piezas seleccionadas" className="cared-input" />
+                </label>
+                <label className="cared-field">
+                  <span>Tipo</span>
+                  <select value={promoForm.discountType} onChange={(e) => setPromoForm({ ...promoForm, discountType: e.target.value as 'PERCENT' | 'FIXED' })} className="cared-input">
+                    <option value="PERCENT">Porcentaje (%)</option>
+                    <option value="FIXED">Monto fijo (MXN)</option>
+                  </select>
+                </label>
+                <label className="cared-field">
+                  <span>{promoForm.discountType === 'PERCENT' ? '%' : 'MXN'}</span>
+                  <input type="number" min="0" value={promoForm.discountValue} onChange={(e) => setPromoForm({ ...promoForm, discountValue: e.target.value })} className="cared-input" />
+                </label>
+                <label className="cared-field">
+                  <span>Compra min. MXN</span>
+                  <input type="number" min="0" value={promoForm.minPurchaseMxn} onChange={(e) => setPromoForm({ ...promoForm, minPurchaseMxn: e.target.value })} className="cared-input" />
+                </label>
+              </div>
+
+              <div className="cared-promo-subcard">
+                <div className="cared-two-col">
+                  <div>
+                    <span className="cared-section-label">Beneficios de puntos 40 Aniversario (combinables)</span>
+                    <div className="cared-promo-inline">
+                      {[1, 2, 3, 4, 5].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setPromoForm({ ...promoForm, pointsMultiplier: m })}
+                          className={`cared-toggle-btn ${promoForm.pointsMultiplier === m ? 'active' : ''}`}
+                        >
+                          {m}x
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        min="0"
+                        value={promoForm.bonusPoints}
+                        onChange={(e) => setPromoForm({ ...promoForm, bonusPoints: e.target.value })}
+                        placeholder="Puntos extra (+)"
+                        style={{ maxWidth: 140 }}
+                        className="cared-input"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <span className="cared-section-label">Comisión por venta</span>
+                    <div className="cared-promo-inline">
+                      <select
+                        value={promoForm.commissionMode}
+                        onChange={(e) => setPromoForm({ ...promoForm, commissionMode: e.target.value as 'NONE' | 'USER' | 'EXTERNAL' })}
+                        className="cared-input"
+                      >
+                        <option value="NONE">Sin comisión</option>
+                        <option value="USER">Empleado / Vendedor</option>
+                        <option value="EXTERNAL">Beneficiario / Embajador</option>
+                      </select>
+                      {promoForm.commissionMode !== 'NONE' && (
+                        <>
+                          <input
+                            value={promoForm.commissionRecipient}
+                            onChange={(e) => setPromoForm({ ...promoForm, commissionRecipient: e.target.value })}
+                            placeholder="Nombre completo"
+                            className="cared-input"
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            value={promoForm.commissionPercent}
+                            onChange={(e) => setPromoForm({ ...promoForm, commissionPercent: e.target.value })}
+                            placeholder="%"
+                            style={{ width: 80 }}
+                            className="cared-input"
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="cared-promo-subcard">
+                <div className="cared-row-between">
+                  <div>
+                    <strong>Alcance basado en el inventario y filtro de rotación</strong>
+                    <p className="cared-muted">Si el pedido mezcla artículos elegibles y no elegibles, el descuento se aplicará únicamente a los elegibles.</p>
+                  </div>
+                  <strong>{qualifyingProducts.length} de {products.length} piezas califican hoy</strong>
+                </div>
+
+                <div className="cared-tier-grid" style={{ gridTemplateColumns: '1fr 1fr 1.4fr' }}>
+                  <label className="cared-field">
+                    <span>Categorías del inventario</span>
+                    <select value={promoForm.categoryFilter} onChange={(e) => setPromoForm({ ...promoForm, categoryFilter: e.target.value })} className="cared-input">
+                      <option value="ALL">Todas las categorías del inventario</option>
+                      {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </label>
+                  <label className="cared-field">
+                    <span>Productos específicos del inventario</span>
+                    <select value={promoForm.productIdFilter} onChange={(e) => setPromoForm({ ...promoForm, productIdFilter: e.target.value })} className="cared-input">
+                      <option value="ALL">Sin restricción de producto específico</option>
+                      {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}
+                    </select>
+                  </label>
+                  <div className="cared-field">
+                    <span>Tiempo mínimo en inventario (rotación)</span>
+                    <div className="cared-promo-inline">
+                      {[0, 30, 45, 60, 90].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setPromoForm({ ...promoForm, minInventoryDays: d })}
+                          className={`cared-toggle-btn ${promoForm.minInventoryDays === d ? 'active' : ''}`}
+                        >
+                          {d === 0 ? 'Sin filtro' : `${d}+ d`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="cared-promo-preview">
+                  <small>Vista previa de productos que recibirán el descuento:</small>
+                  <p>
+                    {qualifyingProducts.length === 0
+                      ? 'Ninguna pieza cumple los filtros actuales.'
+                      : qualifyingProducts.slice(0, 14).map((p) => `${p.name} (${p.sku})`).join(' · ')}
+                    {qualifyingProducts.length > 14 ? ` · +${qualifyingProducts.length - 14} más` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="cared-promo-subcard">
+                <div className="cared-row-between">
+                  <strong>Vigencia (fecha y hora de inicio y fin)</strong>
+                  <div className="cared-promo-inline">
+                    <button type="button" className="cared-toggle-btn" onClick={() => applyPromoPresetDays(24)}>Flash 24 h</button>
+                    <button type="button" className="cared-toggle-btn" onClick={() => applyPromoPresetDays(24 * 7)}>7 días</button>
+                    <button type="button" className="cared-toggle-btn" onClick={() => applyPromoPresetDays(24 * 30)}>30 días</button>
+                    <button type="button" className="cared-toggle-btn" onClick={() => applyPromoPresetDays(null)}>Sin límite</button>
+                  </div>
+                </div>
+                <div className="cared-two-col">
+                  <label className="cared-field">
+                    <span>Fecha y hora de inicio (opcional)</span>
+                    <input type="datetime-local" value={promoForm.startsAt} onChange={(e) => setPromoForm({ ...promoForm, startsAt: e.target.value })} className="cared-input" />
+                  </label>
+                  <label className="cared-field">
+                    <span>Fecha y hora de fin (opcional)</span>
+                    <input type="datetime-local" value={promoForm.endsAt} onChange={(e) => setPromoForm({ ...promoForm, endsAt: e.target.value })} className="cared-input" />
+                  </label>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="submit" disabled={saving} className="cared-btn-dark">
+                  {saving ? 'Guardando…' : editingPromoId ? 'Actualizar código promocional' : '+ Guardar código promocional'}
+                </button>
+              </div>
+            </form>
+
+            <div className="cared-card">
+              <h3>Códigos registrados ({promos.length})</h3>
+              {promos.length === 0 ? (
+                <p className="cared-muted">Aún no hay códigos promocionales registrados.</p>
+              ) : (
+                <div className="cared-list">
+                  {promos.map((p) => {
+                    const dType = p.discountType ?? p.type ?? 'PERCENT';
+                    const dVal = p.discountValue ?? p.value ?? 0;
+                    const commName = p.commissionExternalName || p.commissionUserName || p.commissionRecipient || '';
+                    const commPct = p.commissionPercent ?? p.commissionRate ?? 0;
+                    return (
+                      <div key={p.id} className="cared-list-row">
+                        <div>
+                          <strong>{p.code}</strong> · <small>{p.description}</small>
+                          <div className="cared-muted">
+                            {dType === 'FIXED' ? formatMxn(dVal) : `${dVal}%`}
+                            {p.pointsMultiplier > 1 ? ` · ${p.pointsMultiplier}x puntos` : ''}
+                            {commName ? ` · Comisión ${commPct}% (${commName})` : ''}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="cared-btn-outline"
+                            onClick={() => {
+                              setEditingPromoId(p.id);
+                              setPromoForm({
+                                code: p.code,
+                                description: p.description || '',
+                                discountType: dType,
+                                discountValue: String(dVal),
+                                minPurchaseMxn: String(p.minPurchaseMxn ?? 0),
+                                pointsMultiplier: p.pointsMultiplier || 1,
+                                bonusPoints: String(p.bonusPoints ?? 0),
+                                categoryFilter: p.categoryFilter || 'ALL',
+                                productIdFilter: p.productIdFilter || 'ALL',
+                                minInventoryDays: p.minInventoryDays || 0,
+                                startsAt: p.startsAt || '',
+                                endsAt: p.endsAt || '',
+                                commissionMode: p.commissionMode || 'NONE',
+                                commissionRecipient: commName,
+                                commissionPercent: String(commPct),
+                              });
+                            }}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="cared-btn-outline"
+                            onClick={async () => {
+                              const next = promos.filter((x) => x.id !== p.id);
+                              await api.post('/settings', { [PROMO_KEY]: JSON.stringify(next) });
+                              setPromos(next);
+                            }}
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1134,7 +1430,7 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
               {([
                 { id: 'resellers', label: `Para revendedores (${resellerCommissions.length})` },
                 { id: 'employees', label: 'Por empleado / beneficiario' },
-                { id: 'byCode', label: `Por código (${promos.filter((p) => p.commissionRate > 0).length})` },
+                { id: 'byCode', label: `Por código (${promos.filter((p) => (p.commissionPercent ?? p.commissionRate ?? 0) > 0).length})` },
                 { id: 'byOrder', label: `Detalle por pedido (${paidSales.length})` },
               ] as const).map((t) => (
                 <button key={t.id} type="button" className={commTab === t.id ? 'active' : ''} onClick={() => setCommTab(t.id)}>
