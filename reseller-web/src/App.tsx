@@ -496,6 +496,11 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     };
   }, [profile.role]);
 
+  const activeTenantName = useMemo(
+    () => tenants.find((t) => t.id === profile.tenantId)?.name || 'CARED',
+    [tenants, profile.tenantId]
+  );
+
   const handleSwitchTenant = async (targetTenantId: string) => {
     if (!targetTenantId || targetTenantId === profile.tenantId || switchingTenant) return;
     setSwitchingTenant(true);
@@ -813,7 +818,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       <main className="app-shell">
         <header className="topbar">
           <div className="topbar-brand">
-            <p className="eyebrow">CARED</p>
+            <p className="eyebrow">{activeTenantName.toUpperCase()}</p>
             <h1>Revendedores</h1>
           </div>
           <nav className="store-quick-nav" aria-label="Accesos rápidos de Revendedores">
