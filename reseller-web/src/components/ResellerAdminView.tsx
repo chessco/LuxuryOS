@@ -83,6 +83,53 @@ interface StoreBanner {
   visible: boolean;
 }
 
+interface LoyaltyTierState {
+  id?: string;
+  name: string;
+  minimumSpend: number;
+  pointsPerBlock: number;
+  color: string;
+  freeShipping: boolean;
+  benefits: string;
+}
+
+interface LoyaltyProgramState {
+  name: string;
+  active: boolean;
+  spendBlockAmount: number;
+  pointValue: number;
+  minimumRedemptionPoints: number;
+  maximumRedemptionPercent: number;
+  welcomeBonusPoints: number;
+  anniversaryBonusPoints: number;
+  referralBonusPoints: number;
+  inactivityExpirationMonths: number;
+  campaignMultiplier: number;
+  campaignName: string;
+}
+
+const DEFAULT_LOYALTY_PROGRAM: LoyaltyProgramState = {
+  name: '40 Aniversario',
+  active: false,
+  spendBlockAmount: 20,
+  pointValue: 1,
+  minimumRedemptionPoints: 25,
+  maximumRedemptionPercent: 50,
+  welcomeBonusPoints: 0,
+  anniversaryBonusPoints: 0,
+  referralBonusPoints: 0,
+  inactivityExpirationMonths: 12,
+  campaignMultiplier: 1,
+  campaignName: '',
+};
+
+const DEFAULT_LOYALTY_TIERS: LoyaltyTierState[] = [
+  { name: 'Bronce', minimumSpend: 0, pointsPerBlock: 1, color: 'Bronce', freeShipping: false, benefits: 'Acumulación base en cada compra liquidada.' },
+  { name: 'Plata', minimumSpend: 501, pointsPerBlock: 2, color: 'Plata', freeShipping: false, benefits: 'Doble acumulación para revendedores frecuentes.' },
+  { name: 'Oro', minimumSpend: 2501, pointsPerBlock: 3, color: 'Oro', freeShipping: true, benefits: 'Triple acumulación y beneficios preferentes.' },
+  { name: 'Diamante', minimumSpend: 6001, pointsPerBlock: 5, color: 'Diamante', freeShipping: true, benefits: 'Máxima acumulación y atención prioritaria.' },
+];
+
 const PROMO_KEY = 'pos_promo_codes';
 const WA_KEY = 'pos_mostrador_wa_config';
 const ACCOUNTS_KEY = 'pos_mostrador_accounts';
@@ -129,9 +176,11 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     featuredTitle: 'Selección Cared Joyería',
   });
   const [banners, setBanners] = useState<StoreBanner[]>([]);
-  const [loyaltyProgram, setLoyaltyProgram] = useState<any>(null);
+  const [loyaltyProgram, setLoyaltyProgram] = useState<LoyaltyProgramState>(DEFAULT_LOYALTY_PROGRAM);
+  const [loyaltyTiers, setLoyaltyTiers] = useState<LoyaltyTierState[]>(DEFAULT_LOYALTY_TIERS);
   const [loyaltyMembers, setLoyaltyMembers] = useState<any[]>([]);
-  const [adjTargetId, setAdjTargetId] = useState('');
+  const [loyaltySearch, setLoyaltySearch] = useState('');
+  const [adjustingMember, setAdjustingMember] = useState<any | null>(null);
   const [adjDelta, setAdjDelta] = useState('');
   const [adjReason, setAdjReason] = useState('');
 
@@ -205,8 +254,42 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
       setAccounts(parseJson<MostradorAccount[]>(s[ACCOUNTS_KEY], []));
       setStoreConfig((prev) => ({ ...prev, ...parseJson(s[STORE_CONFIG_KEY], {}) }));
       setBanners(parseJson<StoreBanner[]>(s[BANNERS_KEY], []));
-      setLoyaltyProgram(loyRes?.data || null);
-      const memList = Array.isArray(memRes?.data) ? memRes.data : Array.isArray(memRes?.data?.members) ? memRes.data.members : [];
+      const rawProg = loyRes?.data?.program ?? loyRes?.data;
+      if (rawProg) {
+        setLoyaltyProgram({
+          name: rawProg?.name || '40 Aniversario',
+          active: Boolean(rawProg?.isActive ?? rawProg?.active ?? false),
+          spendBlockAmount: Number(rawProg?.spendBlock ?? rawProg?.spendBlockMxn ?? rawProg?.spendBlockAmount ?? 20),
+          pointValue: Number(rawProg?.pointValue ?? rawProg?.pointValueMxn ?? 1),
+          minimumRedemptionPoints: Number(rawProg?.minRedemptionPoints ?? rawProg?.minimumRedemptionPoints ?? 25),
+          maximumRedemptionPercent: Number(rawProg?.maxRedemptionPercent ?? rawProg?.maximumRedemptionPercent ?? 50),
+          welcomeBonusPoints: Number(rawProg?.welcomeBonusPoints ?? 0),
+          anniversaryBonusPoints: Number(rawProg?.anniversaryBonusPoints ?? 0),
+          referralBonusPoints: Number(rawProg?.referralBonusPoints ?? 0),
+          inactivityExpirationMonths: Number(rawProg?.inactivityMonths ?? rawProg?.inactivityExpirationMonths ?? 12),
+          campaignMultiplier: Number(rawProg?.campaignMultiplier ?? 1),
+          campaignName: String(rawProg?.campaignName || ''),
+        });
+      }
+      const rawTiers = Array.isArray(loyRes?.data?.tiers) && loyRes.data.tiers.length > 0 ? loyRes.data.tiers : null;
+      if (rawTiers) {
+        setLoyaltyTiers(
+          rawTiers.map((t: any) => ({
+            id: t?.id,
+            name: String(t?.name || ''),
+            minimumSpend: Number(t?.minLifetimeSpend ?? t?.minimumSpend ?? 0),
+            pointsPerBlock: Number(t?.pointsPerBlock ?? 1),
+            color: String(t?.color || 'Bronce'),
+            freeShipping: Boolean(t?.freeShipping),
+            benefits: String(t?.benefits || ''),
+          }))
+        );
+      }
+      const memList = Array.isArray(memRes?.data?.items)
+        ? memRes.data.items
+        : Array.isArray(memRes?.data)
+        ? memRes.data
+        : [];
       setLoyaltyMembers(memList);
     } catch (err: any) {
       setFeedback({ type: 'err', text: err?.response?.data?.message || 'Error al cargar datos de Admin POS.' });
@@ -728,89 +811,289 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
 
         {!loading && tab === 'loyalty' && (
           <div className="cared-admin-panel">
-            <h2>Programa de Lealtad · 40 Aniversario</h2>
-            <p className="cared-muted">Configuración de puntos, niveles y ajustes para revendedores y clientes de Cared Joyería.</p>
-            <div className="cared-kpi-grid-4">
-              <div className="cared-kpi-card">
-                <small>Estado del programa</small>
-                <strong>{loyaltyProgram?.isEnabled ?? loyaltyProgram?.enabled ? 'Activo' : 'Inactivo'}</strong>
-                <span>{loyaltyProgram?.name || '40 Aniversario Cared'}</span>
+            <div className="cared-row-between cared-loyalty-head">
+              <div>
+                <p className="cared-eyebrow-red">PROGRAMA DE LEALTAD CARED · JOYERÍA</p>
+                <h2>40 Aniversario</h2>
+                <p className="cared-muted">Configura niveles por gasto acumulado en joyería, valor del punto en MXN y reglas de acumulación y canje para revendedores en Cared.</p>
               </div>
-              <div className="cared-kpi-card">
-                <small>Puntos por cada MXN</small>
-                <strong>{loyaltyProgram?.pointsPerCurrencyUnit ?? loyaltyProgram?.pointsPerMxn ?? 1}</strong>
-                <span>Acumulación en ventas</span>
-              </div>
-              <div className="cared-kpi-card">
-                <small>Valor por punto</small>
-                <strong>{formatMxn(Number(loyaltyProgram?.redemptionValuePerPoint ?? loyaltyProgram?.pointValueMxn ?? 1))}</strong>
-                <span>Canje mínimo: {loyaltyProgram?.minRedeemPoints ?? 0} pts</span>
-              </div>
-              <div className="cared-kpi-card">
-                <small>Miembros inscritos</small>
-                <strong>{loyaltyMembers.length}</strong>
-                <span>Revendedores en programa</span>
-              </div>
+              <label className="cared-active-pill">
+                <input
+                  type="checkbox"
+                  checked={loyaltyProgram.active}
+                  onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, active: e.target.checked })}
+                />
+                Programa activo
+              </label>
             </div>
 
-            <div className="cared-two-col">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSaving(true);
+                setFeedback(null);
+                try {
+                  await api.put(
+                    '/commerce/loyalty',
+                    {
+                      isActive: Boolean(loyaltyProgram.active),
+                      spendBlockMxn: Number(loyaltyProgram.spendBlockAmount),
+                      pointValueMxn: Number(loyaltyProgram.pointValue),
+                      minRedemptionPoints: Math.round(Number(loyaltyProgram.minimumRedemptionPoints)),
+                      maxRedemptionPercent: Number(loyaltyProgram.maximumRedemptionPercent),
+                      inactivityMonths: Math.round(Number(loyaltyProgram.inactivityExpirationMonths)),
+                      tiers: loyaltyTiers.map((t) => ({
+                        name: String(t.name || '').trim(),
+                        minLifetimeSpend: Number(t.minimumSpend || 0),
+                        pointsPerBlock: Math.round(Number(t.pointsPerBlock || 1)),
+                        color: t.color ? String(t.color).trim() : undefined,
+                        benefits: t.benefits ? String(t.benefits).trim() : undefined,
+                        freeShipping: Boolean(t.freeShipping),
+                      })),
+                    },
+                    { headers: { 'Idempotency-Key': `loy-save-${Date.now()}` } }
+                  );
+                  setFeedback({ type: 'ok', text: 'Programa 40 Aniversario guardado correctamente.' });
+                  await loadAll();
+                } catch (err: any) {
+                  setFeedback({ type: 'err', text: err?.response?.data?.message || 'No fue posible guardar el programa.' });
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="cared-admin-panel"
+            >
               <div className="cared-card">
-                <h3>Miembros y saldo de puntos ({loyaltyMembers.length})</h3>
-                {loyaltyMembers.length === 0 ? (
-                  <p className="cared-muted">Aún no hay miembros con puntos registrados.</p>
-                ) : (
-                  <table className="cared-table">
-                    <thead><tr><th>Miembro</th><th>Nivel</th><th>Puntos</th></tr></thead>
-                    <tbody>
-                      {loyaltyMembers.map((m: any) => (
+                <div className="cared-row-between">
+                  <div>
+                    <h3>Economía de puntos</h3>
+                    <small className="cared-muted">Reglas base de acumulación y canje para ventas RESELLER_POS.</small>
+                  </div>
+                  <span className="cared-mono-badge">1 pt = {formatMxn(loyaltyProgram.pointValue)}</span>
+                </div>
+                <div className="cared-loyalty-grid-5">
+                  <label className="cared-field">
+                    <span>Nombre del programa</span>
+                    <input value={loyaltyProgram.name} disabled className="cared-input" />
+                  </label>
+                  <label className="cared-field">
+                    <span>Bloque de gasto (MXN)</span>
+                    <input type="number" min="1" value={loyaltyProgram.spendBlockAmount} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, spendBlockAmount: Number(e.target.value) })} className="cared-input" />
+                  </label>
+                  <label className="cared-field">
+                    <span>Valor de 1 punto (MXN)</span>
+                    <input type="number" min="0" step="0.01" value={loyaltyProgram.pointValue} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, pointValue: Number(e.target.value) })} className="cared-input" />
+                  </label>
+                  <label className="cared-field">
+                    <span>Mínimo para canjear</span>
+                    <input type="number" min="0" value={loyaltyProgram.minimumRedemptionPoints} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, minimumRedemptionPoints: Number(e.target.value) })} className="cared-input" />
+                  </label>
+                  <label className="cared-field">
+                    <span>Tope por compra (%)</span>
+                    <input type="number" min="0" max="100" value={loyaltyProgram.maximumRedemptionPercent} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, maximumRedemptionPercent: Number(e.target.value) })} className="cared-input" />
+                  </label>
+                </div>
+              </div>
+
+              <div className="cared-card">
+                <div className="cared-row-between">
+                  <div>
+                    <h3>Niveles de lealtad ({loyaltyTiers.length})</h3>
+                    <small className="cared-muted">Personaliza nombres, umbrales de gasto acumulado en joyería y puntos por cada ${loyaltyProgram.spendBlockAmount || 20} MXN.</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="cared-btn-outline"
+                    onClick={() => {
+                      const maxMin = loyaltyTiers.reduce((acc, t) => Math.max(acc, Number(t.minimumSpend || 0)), 0);
+                      setLoyaltyTiers((prev) => [
+                        ...prev,
+                        {
+                          name: `Nivel ${prev.length + 1}`,
+                          minimumSpend: maxMin + 1000,
+                          pointsPerBlock: Math.max(1, (prev[prev.length - 1]?.pointsPerBlock || 1) + 1),
+                          color: 'Rojo Cared',
+                          freeShipping: true,
+                          benefits: 'Beneficios preferentes en pedidos de joyería Cared.',
+                        },
+                      ]);
+                    }}
+                  >
+                    + Agregar nivel
+                  </button>
+                </div>
+
+                <div className="cared-tier-list">
+                  {loyaltyTiers.map((tier, idx) => {
+                    const sorted = [...loyaltyTiers].sort((a, b) => Number(a.minimumSpend) - Number(b.minimumSpend));
+                    const pos = sorted.indexOf(tier);
+                    const nextTier = pos >= 0 ? sorted[pos + 1] : undefined;
+                    const rangeLabel = nextTier
+                      ? `${formatMxn(tier.minimumSpend)} a ${formatMxn(Math.max(tier.minimumSpend, nextTier.minimumSpend - 1))}`
+                      : `${formatMxn(tier.minimumSpend)} en adelante`;
+                    const block = Math.max(0.01, Number(loyaltyProgram.spendBlockAmount || 20));
+                    const returnPct = ((Number(tier.pointsPerBlock || 0) * Number(loyaltyProgram.pointValue || 1)) / block) * 100;
+
+                    return (
+                      <div key={tier.id || `${tier.name}-${idx}`} className="cared-tier-box">
+                        <div className="cared-tier-grid">
+                          <label className="cared-field">
+                            <span>Nombre del nivel</span>
+                            <input value={tier.name} onChange={(e) => setLoyaltyTiers((cur) => cur.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t)))} className="cared-input" />
+                          </label>
+                          <label className="cared-field">
+                            <span>Gasto mínimo (MXN)</span>
+                            <input type="number" min="0" value={tier.minimumSpend} onChange={(e) => setLoyaltyTiers((cur) => cur.map((t, i) => (i === idx ? { ...t, minimumSpend: Number(e.target.value) } : t)))} className="cared-input" />
+                          </label>
+                          <label className="cared-field">
+                            <span>Pts c/ ${loyaltyProgram.spendBlockAmount || 20} MXN</span>
+                            <input type="number" min="1" value={tier.pointsPerBlock} onChange={(e) => setLoyaltyTiers((cur) => cur.map((t, i) => (i === idx ? { ...t, pointsPerBlock: Number(e.target.value) } : t)))} className="cared-input" />
+                          </label>
+                          <label className="cared-field">
+                            <span>Color distintivo</span>
+                            <select value={tier.color} onChange={(e) => setLoyaltyTiers((cur) => cur.map((t, i) => (i === idx ? { ...t, color: e.target.value } : t)))} className="cared-input">
+                              <option>Bronce</option>
+                              <option>Plata</option>
+                              <option>Oro</option>
+                              <option>Diamante</option>
+                              <option>Rojo Cared</option>
+                            </select>
+                          </label>
+                          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end' }}>
+                            <button
+                              type="button"
+                              disabled={loyaltyTiers.length <= 1}
+                              onClick={() => setLoyaltyTiers((cur) => cur.filter((_, i) => i !== idx))}
+                              className="cared-btn-outline"
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                        </div>
+                        <div className="cared-tier-sub">
+                          <small className="cared-muted">Rango: <strong>{rangeLabel}</strong> · {tier.pointsPerBlock} pt(s) / ${block} ({returnPct.toFixed(1).replace(/\.0$/, '')}% retorno)</small>
+                          <input value={tier.benefits} onChange={(e) => setLoyaltyTiers((cur) => cur.map((t, i) => (i === idx ? { ...t, benefits: e.target.value } : t)))} placeholder="Beneficios del nivel" className="cared-input" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="cared-card">
+                <div>
+                  <h3>Reglas avanzadas</h3>
+                  <small className="cared-muted">Bonos manuales configurables, caducidad y campañas multiplicadoras auditables.</small>
+                </div>
+                <div className="cared-loyalty-grid-4">
+                  <label className="cared-field"><span>Bono de bienvenida</span><input type="number" min="0" value={loyaltyProgram.welcomeBonusPoints} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, welcomeBonusPoints: Number(e.target.value) })} className="cared-input" /></label>
+                  <label className="cared-field"><span>Bono aniversario</span><input type="number" min="0" value={loyaltyProgram.anniversaryBonusPoints} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, anniversaryBonusPoints: Number(e.target.value) })} className="cared-input" /></label>
+                  <label className="cared-field"><span>Bono por referido</span><input type="number" min="0" value={loyaltyProgram.referralBonusPoints} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, referralBonusPoints: Number(e.target.value) })} className="cared-input" /></label>
+                  <label className="cared-field"><span>Caducidad (meses)</span><input type="number" min="1" value={loyaltyProgram.inactivityExpirationMonths} onChange={(e) => setLoyaltyProgram({ ...loyaltyProgram, inactivityExpirationMonths: Number(e.target.value) })} className="cared-input" /></label>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button type="submit" disabled={saving} className="cared-btn-dark">
+                    {saving ? 'Guardando…' : 'Guardar 40 Aniversario'}
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div className="cared-card">
+              <div className="cared-row-between">
+                <div>
+                  <h3>Miembros revendedores</h3>
+                  <small className="cared-muted">Saldos, niveles y ajustes administrativos registrados en el ledger.</small>
+                </div>
+                <input
+                  value={loyaltySearch}
+                  onChange={(e) => setLoyaltySearch(e.target.value)}
+                  placeholder="Buscar revendedor..."
+                  style={{ maxWidth: 260 }}
+                  className="cared-input"
+                />
+              </div>
+              {loyaltyMembers.length === 0 ? (
+                <p className="cared-muted">Aún no hay revendedores con movimientos de puntos.</p>
+              ) : (
+                <table className="cared-table">
+                  <thead>
+                    <tr>
+                      <th>Revendedor</th>
+                      <th>Nivel</th>
+                      <th>Gasto acumulado</th>
+                      <th>Saldo</th>
+                      <th>Puntos históricos</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loyaltyMembers
+                      .filter((m: any) => !loyaltySearch.trim() || String(m.resellerName || m.name || '').toLowerCase().includes(loyaltySearch.toLowerCase()))
+                      .map((m: any) => (
                         <tr key={m.resellerId || m.id}>
-                          <td>{m.resellerName || m.name || m.email || m.resellerId}</td>
-                          <td>{m.tierName || m.tier || 'Base'}</td>
-                          <td><strong>{m.pointsBalance ?? m.points ?? 0} pts</strong></td>
+                          <td>
+                            <strong>{m.resellerName || m.name || 'Revendedor'}</strong>
+                            <br />
+                            <small>{m.resellerEmail || m.email || ''}</small>
+                          </td>
+                          <td>{m.tierName || 'Bronce'}</td>
+                          <td>{formatMxn(Number(m.lifetimeSpend || 0))}</td>
+                          <td><strong>{m.pointsBalance ?? 0} pts</strong></td>
+                          <td>{m.lifetimePoints ?? 0} pts</td>
+                          <td style={{ textAlign: 'right' }}>
+                            <button type="button" className="cared-btn-outline" onClick={() => setAdjustingMember(m)}>
+                              Ajustar puntos
+                            </button>
+                          </td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!adjTargetId || !adjDelta) return;
-                  setSaving(true);
-                  try {
-                    await api.post(
-                      `/commerce/loyalty/members/${adjTargetId}/adjustments`,
-                      { pointsDelta: Number(adjDelta), reason: adjReason.trim() || 'Ajuste manual Admin POS' },
-                      { headers: { 'Idempotency-Key': `loy-adj-${Date.now()}` } }
-                    );
-                    setAdjDelta('');
-                    setAdjReason('');
-                    await loadAll();
-                    setFeedback({ type: 'ok', text: 'Ajuste de puntos aplicado.' });
-                  } catch (err: any) {
-                    setFeedback({ type: 'err', text: err?.response?.data?.message || 'No se pudo aplicar el ajuste.' });
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
-                className="cared-card"
-              >
-                <h3>Ajuste manual de puntos</h3>
-                <select value={adjTargetId} onChange={(e) => setAdjTargetId(e.target.value)} className="cared-input" required>
-                  <option value="">Selecciona un miembro…</option>
-                  {loyaltyMembers.map((m: any) => (
-                    <option key={m.resellerId || m.id} value={m.resellerId || m.id}>
-                      {m.resellerName || m.name || m.email} ({m.pointsBalance ?? m.points ?? 0} pts)
-                    </option>
-                  ))}
-                </select>
-                <input type="number" value={adjDelta} onChange={(e) => setAdjDelta(e.target.value)} placeholder="Puntos (+ o -)" className="cared-input" required />
-                <input value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Motivo del ajuste" className="cared-input" />
-                <button type="submit" disabled={saving} className="cared-btn-dark">Aplicar ajuste</button>
-              </form>
+                  </tbody>
+                </table>
+              )}
             </div>
+
+            {adjustingMember && (
+              <div className="cared-modal-backdrop" onClick={() => setAdjustingMember(null)}>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!adjDelta || !adjReason.trim()) return;
+                    setSaving(true);
+                    try {
+                      await api.post(
+                        `/commerce/loyalty/members/${adjustingMember.resellerId || adjustingMember.id}/adjustments`,
+                        { pointsDelta: Number(adjDelta), reason: adjReason.trim() },
+                        { headers: { 'Idempotency-Key': `loy-adj-${Date.now()}` } }
+                      );
+                      setAdjustingMember(null);
+                      setAdjDelta('');
+                      setAdjReason('');
+                      await loadAll();
+                      setFeedback({ type: 'ok', text: 'Ajuste registrado en el historial del revendedor.' });
+                    } catch (err: any) {
+                      setFeedback({ type: 'err', text: err?.response?.data?.message || 'No se pudo aplicar el ajuste.' });
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                  className="cared-modal"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="cared-modal-head">
+                    <h3>Ajustar puntos</h3>
+                    <button type="button" onClick={() => setAdjustingMember(null)}>✕</button>
+                  </div>
+                  <p className="cared-muted">{adjustingMember.resellerName} · saldo {adjustingMember.pointsBalance} pts</p>
+                  <input type="number" step="1" value={adjDelta} onChange={(e) => setAdjDelta(e.target.value)} placeholder="Puntos (+ otorgar / − retirar)" className="cared-input" required />
+                  <textarea value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Motivo del ajuste (mín. 5 caracteres)" minLength={5} className="cared-input" required />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <button type="button" className="cared-btn-outline" onClick={() => setAdjustingMember(null)}>Cancelar</button>
+                    <button type="submit" disabled={saving} className="cared-btn-dark">Registrar ajuste</button>
+                  </div>
+                </form>
+              </div>
+            )}
           </div>
         )}
 
