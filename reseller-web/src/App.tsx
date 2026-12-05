@@ -440,6 +440,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [inventoryStatus, setInventoryStatus] = useState<'ALL' | ResellerInventoryAvailabilityStatus>('ALL');
   const [inventoryCategory, setInventoryCategory] = useState('ALL');
   const [cart, setCart] = useState<CartLine[]>(initialDraft.cart);
+  const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
+  const [drawerQuickProductId, setDrawerQuickProductId] = useState('');
   const [customerName, setCustomerName] = useState(initialDraft.customerName);
   const [customerPhone, setCustomerPhone] = useState(initialDraft.customerPhone);
   const [orderNotes, setOrderNotes] = useState(initialDraft.orderNotes);
@@ -781,9 +783,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </nav>
           <div className="account">
             <span className="account-name">{profile.name || profile.role}</span>
-            <button type="button" className="store-bag-button" onClick={() => selectSection('cart')} aria-label={`Abrir Orden para caja con ${cartItemCount} piezas`}>
+            <button type="button" className="store-bag-button" onClick={() => setIsOrderDrawerOpen(true)} aria-label={`Abrir Pedido con ${cartItemCount} piezas`}>
               <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-              Orden para caja
+              Pedido
               <strong>{cartItemCount}</strong>
             </button>
           </div>
@@ -935,9 +937,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                     Explorar catálogo
                     <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
                   </button>
-                  <button type="button" className="storefront-secondary" onClick={() => selectSection('cart')}>
+                  <button type="button" className="storefront-secondary" onClick={() => setIsOrderDrawerOpen(true)}>
                     <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-                    Ver orden ({cartItemCount})
+                    Ver pedido ({cartItemCount})
                   </button>
                 </div>
               </div>
@@ -1572,6 +1574,170 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </section>
         )}
       </main>
+
+      {isOrderDrawerOpen && (
+        <div className="order-drawer-backdrop" onClick={() => setIsOrderDrawerOpen(false)} role="presentation">
+          <aside
+            className="order-drawer-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-drawer-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="order-drawer-head">
+              <div>
+                <h2 id="order-drawer-title">Tu pedido</h2>
+                <p>{cartItemCount} {cartItemCount === 1 ? 'artículo seleccionado' : 'artículos seleccionados'}</p>
+              </div>
+              <button
+                type="button"
+                className="order-drawer-close"
+                onClick={() => setIsOrderDrawerOpen(false)}
+                aria-label="Cerrar pedido"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            </header>
+
+            <div className="order-drawer-body">
+              <div className="order-drawer-local-note">
+                <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
+                <span>Entrega local en ciudad · Todas las ventas son presenciales en Cared (sin envío).</span>
+              </div>
+
+              <div className="order-drawer-add-box">
+                <label htmlFor="drawer-quick-product">Agregar producto al pedido</label>
+                <div className="order-drawer-add-row">
+                  <select
+                    id="drawer-quick-product"
+                    value={drawerQuickProductId}
+                    onChange={(event) => setDrawerQuickProductId(event.target.value)}
+                  >
+                    <option value="">Selecciona una pieza disponible…</option>
+                    {items
+                      .filter((candidate) => candidate.availableQuantity > 0)
+                      .map((candidate) => (
+                        <option key={candidate.id} value={candidate.id}>
+                          {candidate.sku} · {candidate.name} ({currency(candidate.unitPrice, candidate.currency)})
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="order-drawer-add-btn"
+                    disabled={!drawerQuickProductId}
+                    onClick={() => {
+                      const picked = items.find((candidate) => candidate.id === drawerQuickProductId);
+                      if (!picked) return;
+                      addToCart(picked);
+                      setDrawerQuickProductId('');
+                    }}
+                  >
+                    Agregar
+                  </button>
+                </div>
+              </div>
+
+              {cart.length === 0 ? (
+                <div className="order-drawer-empty">
+                  <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+                  <p>Tu pedido está vacío. Agrega piezas desde el selector de arriba o desde el catálogo.</p>
+                </div>
+              ) : (
+                <div className="order-drawer-items">
+                  {cart.map((line) => {
+                    const unitPrice = Number(line.item.unitPrice ?? 0);
+                    return (
+                      <article key={line.item.id} className="order-drawer-item">
+                        <div className="order-drawer-thumb" aria-hidden="true">
+                          {line.item.imageUrl ? (
+                            <img src={resolveMediaUrl(line.item.imageUrl)} alt="" />
+                          ) : (
+                            <span className="material-symbols-outlined">diamond</span>
+                          )}
+                        </div>
+                        <div className="order-drawer-item-info">
+                          <div className="order-drawer-item-top">
+                            <div>
+                              <strong>{line.item.name}</strong>
+                              <small>{line.item.sku} · {currency(unitPrice, line.item.currency)} c/u</small>
+                            </div>
+                            <button
+                              type="button"
+                              className="order-drawer-remove"
+                              onClick={() => updateQuantity(line.item.id, 0)}
+                              aria-label={`Quitar ${line.item.name}`}
+                            >
+                              <span className="material-symbols-outlined" aria-hidden="true">delete</span>
+                            </button>
+                          </div>
+                          <div className="order-drawer-item-bottom">
+                            <div className="order-drawer-stepper">
+                              <button
+                                type="button"
+                                onClick={() => updateQuantity(line.item.id, line.quantity - 1)}
+                                aria-label="Disminuir cantidad"
+                              >
+                                −
+                              </button>
+                              <span>{line.quantity}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateQuantity(line.item.id, line.quantity + 1)}
+                                disabled={line.quantity >= line.item.availableQuantity}
+                                aria-label="Aumentar cantidad"
+                              >
+                                +
+                              </button>
+                            </div>
+                            <strong className="order-drawer-line-total">
+                              {currency(unitPrice * line.quantity, line.item.currency)}
+                            </strong>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <footer className="order-drawer-foot">
+              <div className="order-drawer-summary-row">
+                <span>Subtotal</span>
+                <span>{currency(cartTotal, cartCurrency)}</span>
+              </div>
+              <div className="order-drawer-total-row">
+                <strong>Total {cartCurrency}</strong>
+                <strong>{currency(cartTotal, cartCurrency)}</strong>
+              </div>
+              {cart.length > 0 ? (
+                <button
+                  type="button"
+                  className="order-drawer-submit"
+                  onClick={() => {
+                    setIsOrderDrawerOpen(false);
+                    selectSection('cart');
+                  }}
+                >
+                  Continuar al pedido
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="order-drawer-submit"
+                  onClick={() => {
+                    setIsOrderDrawerOpen(false);
+                    selectSection('catalog');
+                  }}
+                >
+                  Explorar catálogo
+                </button>
+              )}
+            </footer>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
