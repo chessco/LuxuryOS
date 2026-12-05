@@ -1,8 +1,19 @@
-import { Controller, Post, Body, Req, UnauthorizedException, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, Req, UnauthorizedException, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { Role } from '@prisma/client';
 import { AuthService } from './auth.service';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { RolesGuard } from './roles.guard';
+import { Roles } from './roles.decorator';
 import { RateLimiter } from '../common/rate-limiter';
 import { clientIp } from '../common/roles.util';
+
+class SwitchTenantDto {
+    @IsString()
+    @IsNotEmpty()
+    @MaxLength(100)
+    tenantId!: string;
+}
 
 class LoginDto {
     @IsString()
@@ -57,5 +68,19 @@ export class AuthController {
 
         this.failuresByIpAndAccount.reset(keys.ipAccount);
         return this.authService.login(user);
+    }
+
+    @Get('tenants')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.SYSTEM_ADMIN)
+    listTenants(@Req() req: any) {
+        return this.authService.listTenantsForSystemAdmin(req.user);
+    }
+
+    @Post('switch-tenant')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.SYSTEM_ADMIN)
+    switchTenant(@Req() req: any, @Body() body: SwitchTenantDto) {
+        return this.authService.switchTenant(req.user, body.tenantId);
     }
 }

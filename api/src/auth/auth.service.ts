@@ -1,5 +1,6 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 
@@ -67,6 +68,60 @@ export class AuthService {
         name: user.name,
         tenantId: user.tenantId,
         role: user.role,
+      },
+    };
+  }
+
+  async listTenantsForSystemAdmin(actor: { role?: string }) {
+    if (actor?.role !== Role.SYSTEM_ADMIN) {
+      throw new ForbiddenException('Solo SYSTEM_ADMIN puede listar tenants');
+    }
+    return this.prisma.tenant.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async switchTenant(actor: { id: string; email: string; role?: string; tenantId: string; homeTenantId?: string }, targetTenantId: string) {
+    if (actor?.role !== Role.SYSTEM_ADMIN) {
+      throw new ForbiddenException('Solo SYSTEM_ADMIN puede cambiar de tenant');
+    }
+    const target = await this.prisma.tenant.findUnique({
+      where: { id: targetTenantId },
+      select: { id: true, name: true },
+    });
+    if (!target) {
+      throw new NotFoundException('Tenant no encontrado');
+    }
+    const homeTenantId = actor.homeTenantId || actor.tenantId;
+    const dbUser = await this.prisma.user.findFirst({
+      where: { id: actor.id, tenantId: homeTenantId, isActive: true },
+      select: { id: true, email: true, username: true, name: true, role: true, tenantId: true },
+    });
+    if (!dbUser || dbUser.role !== Role.SYSTEM_ADMIN) {
+      throw new UnauthorizedException('Cuenta SYSTEM_ADMIN no válida');
+    }
+
+    const payload = {
+      email: dbUser.email,
+      sub: dbUser.id,
+      tenantId: target.id,
+      homeTenantId: dbUser.tenantId,
+      role: dbUser.role,
+      username: dbUser.username,
+      name: dbUser.name,
+    };
+
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: {
+        id: dbUser.id,
+        email: dbUser.email,
+        username: dbUser.username,
+        name: dbUser.name,
+        tenantId: target.id,
+        tenantName: target.name,
+        role: dbUser.role,
       },
     };
   }

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
+import api from '../services/api';
 
 interface SidebarProps {
     onLogout: () => void;
@@ -21,6 +22,36 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
     const [isQueueMenuOpen, setIsQueueMenuOpen] = useState(false);
     const [isPosMenuOpen, setIsPosMenuOpen] = useState(false);
     const [isReportsMenuOpen, setIsReportsMenuOpen] = useState(false);
+    const [tenants, setTenants] = useState<Array<{ id: string; name: string }>>([]);
+    const [switchingTenant, setSwitchingTenant] = useState(false);
+
+    useEffect(() => {
+        if (user.role !== 'SYSTEM_ADMIN') return;
+        let active = true;
+        api.get('/auth/tenants')
+            .then((res) => {
+                if (active && Array.isArray(res.data)) setTenants(res.data);
+            })
+            .catch(() => {});
+        return () => { active = false; };
+    }, [user.role]);
+
+    const handleSwitchTenant = async (targetTenantId: string) => {
+        if (!targetTenantId || targetTenantId === user.tenantId || switchingTenant) return;
+        setSwitchingTenant(true);
+        try {
+            const res = await api.post('/auth/switch-tenant', { tenantId: targetTenantId });
+            if (res.data?.access_token) {
+                localStorage.setItem('token', res.data.access_token);
+            }
+            if (res.data?.user) {
+                localStorage.setItem('user', JSON.stringify(res.data.user));
+            }
+            window.location.reload();
+        } catch {
+            setSwitchingTenant(false);
+        }
+    };
     const userRole = user.role === 'TENANT_ADMIN' 
         ? 'Atelier Manager' 
         : (user.role === 'JOYERO'
@@ -301,6 +332,26 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
                 </nav>
 
                 <div className="mt-auto border-t border-border pt-4 flex flex-col gap-2">
+                    {user.role === 'SYSTEM_ADMIN' && tenants.length > 0 && (
+                        <div className="px-2 pb-2">
+                            <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                                Tenant activo
+                            </label>
+                            <select
+                                aria-label="Cambiar tenant de trabajo"
+                                value={user.tenantId || ''}
+                                disabled={switchingTenant}
+                                onChange={(e) => void handleSwitchTenant(e.target.value)}
+                                className="w-full rounded-xl border border-border bg-muted px-3 py-2 text-xs font-semibold text-foreground"
+                            >
+                                {tenants.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                        {t.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                     <div className="flex items-center gap-2 mb-2 px-2">
                         <button
                             onClick={toggleMode}

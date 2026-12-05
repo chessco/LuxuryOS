@@ -600,3 +600,5 @@ h1, h2, h3, p { margin-top: 0; }
 .cared-account-pill { display: inline-flex; align-items: center; gap: 0.35rem; background: transparent; border: none; color: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer; padding: 0.35rem 0.5rem; border-radius: 8px; }
 .cared-account-pill:hover { background: rgba(17, 17, 17, 0.05); }
 .cared-account-pill .material-symbols-outlined { font-size: 18px; opacity: 0.75; }
+
+.cared-tenant-select { padding: 0.35rem 0.65rem; border-radius: 8px; border: 1px solid rgba(17, 17, 17, 0.16); background: #fff; font-size: 0.78rem; font-weight: 600; color: #111; cursor: pointer; max-width: 170px; }

@@ -1,5 +1,6 @@
 import { Component, FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  api,
   cancelResellerSale,
   calculateResellerQuote,
   createResellerSale,
@@ -478,6 +479,36 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [loyalty, setLoyalty] = useState<ResellerLoyaltyResponse | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
+  const [tenants, setTenants] = useState<Array<{ id: string; name: string }>>([]);
+  const [switchingTenant, setSwitchingTenant] = useState(false);
+
+  useEffect(() => {
+    if (profile.role !== 'SYSTEM_ADMIN') return;
+    let active = true;
+    api
+      .get('/auth/tenants')
+      .then((res) => {
+        if (active && Array.isArray(res.data)) setTenants(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [profile.role]);
+
+  const handleSwitchTenant = async (targetTenantId: string) => {
+    if (!targetTenantId || targetTenantId === profile.tenantId || switchingTenant) return;
+    setSwitchingTenant(true);
+    try {
+      const res = await api.post('/auth/switch-tenant', { tenantId: targetTenantId });
+      if (res.data?.access_token) {
+        window.localStorage.setItem('cared_revendedores_token', res.data.access_token);
+      }
+      window.location.reload();
+    } catch {
+      setSwitchingTenant(false);
+    }
+  };
 
   const selectSection = useCallback((section: ResellerSection) => {
     setActiveSection(section);
@@ -797,6 +828,21 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             )}
           </nav>
           <div className="account">
+            {profile.role === 'SYSTEM_ADMIN' && tenants.length > 0 && (
+              <select
+                aria-label="Cambiar tenant de trabajo"
+                value={profile.tenantId}
+                disabled={switchingTenant}
+                onChange={(e) => void handleSwitchTenant(e.target.value)}
+                className="cared-tenant-select"
+              >
+                {tenants.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               className="account-name cared-account-pill"

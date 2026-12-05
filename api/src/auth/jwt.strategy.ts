@@ -4,9 +4,12 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 
+import { Role } from '@prisma/client';
+
 interface JwtPayload {
     sub: string;
     tenantId: string;
+    homeTenantId?: string;
     role?: string;
 }
 
@@ -34,10 +37,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     async validate(payload: JwtPayload) {
+        const homeTenantId = payload.homeTenantId || payload.tenantId;
         const user = await this.prisma.user.findFirst({
             where: {
                 id: payload.sub,
-                tenantId: payload.tenantId,
+                tenantId: homeTenantId,
                 isActive: true,
             },
             select: {
@@ -50,6 +54,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         if (!user) {
             throw new UnauthorizedException('La cuenta está inactiva o ya no existe');
         }
-        return user;
+
+        if (payload.tenantId && payload.tenantId !== user.tenantId) {
+            if (user.role !== Role.SYSTEM_ADMIN) {
+                throw new UnauthorizedException('No autorizado para operar en otro tenant');
+            }
+            const targetTenant = await this.prisma.tenant.findUnique({
+                where: { id: payload.tenantId },
+                select: { id: true },
+            });
+            if (!targetTenant) {
+                throw new UnauthorizedException('El tenant seleccionado ya no existe');
+            }
+            return { ...user, homeTenantId: user.tenantId, tenantId: targetTenant.id };
+        }
+
+        return { ...user, homeTenantId: user.tenantId };
     }
 }
