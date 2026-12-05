@@ -60,6 +60,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
         },
         { title: 'POS', items: [
             { name: 'Caja POS', icon: 'point_of_sale', path: '/pos' },
+            { name: 'Mostrador', icon: 'storefront', path: '/mostrador' },
             { name: '40 Aniversario', icon: 'workspace_premium', path: '/pos/loyalty' },
         ] },
         { title: 'Inventario', items: [
@@ -128,9 +129,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             items = items.filter(item => item.path !== '/inventory' && item.path !== '/inventory/operations');
         }
 
-        // Caja POS solo para Admin, System y Vendedor (no Taller/Joyero)
+        // Caja POS y Mostrador solo para Admin, System y Vendedor (no Taller/Joyero)
         if (!isAdminOrSystem && user.role !== 'VENDEDOR') {
-            items = items.filter(item => item.path !== '/pos');
+            items = items.filter(item => item.path !== '/pos' && item.path !== '/mostrador');
         }
 
         // La administración de 40 Aniversario pertenece a los administradores del tenant y sistema.
