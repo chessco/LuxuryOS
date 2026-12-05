@@ -17,6 +17,8 @@ import {
   resolveMediaUrl,
 } from './services/api';
 import { useTheme } from './context/ThemeContext';
+import { ResellerMostradorView } from './components/ResellerMostradorView';
+import { ResellerAdminView } from './components/ResellerAdminView';
 import type {
   ResellerCatalogItem,
   ResellerCreditObligationStatus,
@@ -143,13 +145,14 @@ function ThemeSelector({ compact = false }: { compact?: boolean }) {
   );
 }
 
-type ResellerSection = 'dashboard' | 'inventory' | 'catalog' | 'cart' | 'sales' | 'credit' | 'commissions' | 'loyalty';
+type ResellerSection = 'dashboard' | 'inventory' | 'catalog' | 'cart' | 'sales' | 'credit' | 'commissions' | 'loyalty' | 'mostrador' | 'admin';
 
 const NAV_SECTIONS: ReadonlyArray<{
   id: ResellerSection;
   label: string;
   icon: string;
   hash: string;
+  adminOnly?: boolean;
 }> = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard', hash: '#panel' },
   { id: 'inventory', label: 'Inventario', icon: 'inventory_2', hash: '#inventario' },
@@ -159,6 +162,8 @@ const NAV_SECTIONS: ReadonlyArray<{
   { id: 'credit', label: 'Mi crédito', icon: 'credit_score', hash: '#credito' },
   { id: 'commissions', label: 'Mis márgenes', icon: 'payments', hash: '#comisiones' },
   { id: 'loyalty', label: '40 Aniversario', icon: 'workspace_premium', hash: '#40-aniversario' },
+  { id: 'mostrador', label: 'Mostrador', icon: 'storefront', hash: '#mostrador', adminOnly: true },
+  { id: 'admin', label: 'Admin', icon: 'admin_panel_settings', hash: '#admin', adminOnly: true },
 ];
 
 function sectionFromHash(hash: string): ResellerSection {
@@ -179,6 +184,8 @@ function ResellerNavigation({
   onSelectSection: (section: ResellerSection) => void;
   onSignOut: () => void;
 }) {
+  const isAdminOperator = profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN';
+  const visibleSections = NAV_SECTIONS.filter((section) => !section.adminOnly || isAdminOperator);
   const [isOpen, setIsOpen] = useState(false);
   const initials = (profile.name || profile.role || 'R')
     .split(/\s+/)
@@ -210,7 +217,7 @@ function ResellerNavigation({
           C
         </button>
         <nav className="nav-rail-links" aria-label="Accesos rápidos">
-          {NAV_SECTIONS.map((section) => (
+          {visibleSections.map((section) => (
             <button
               key={section.id}
               type="button"
@@ -248,7 +255,7 @@ function ResellerNavigation({
             </header>
             <nav className="nav-drawer-content">
               <p className="nav-section-label">Principal</p>
-              {NAV_SECTIONS.map((section) => (
+              {visibleSections.map((section) => (
                 <button
                   key={section.id}
                   type="button"
@@ -782,6 +789,12 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={() => selectSection('catalog')}>Catálogo</button>
             <button type="button" className={activeSection === 'inventory' ? 'active' : ''} onClick={() => selectSection('inventory')}>Disponibilidad</button>
             <button type="button" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>Mis ventas</button>
+            {(profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
+              <>
+                <button type="button" className={activeSection === 'mostrador' ? 'active' : ''} onClick={() => selectSection('mostrador')}>Mostrador</button>
+                <button type="button" className={activeSection === 'admin' ? 'active' : ''} onClick={() => selectSection('admin')}>Admin</button>
+              </>
+            )}
           </nav>
           <div className="account">
             <span className="account-name">{profile.name || profile.role}</span>
@@ -1576,6 +1589,17 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </section>
         )}
       </main>
+
+      {activeSection === 'mostrador' && (profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
+        <ResellerMostradorView operatorName={profile.name || profile.role} />
+      )}
+
+      {activeSection === 'admin' && (profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
+        <ResellerAdminView
+          onOpenMostrador={() => selectSection('mostrador')}
+          onExitAdmin={() => selectSection('catalog')}
+        />
+      )}
 
       {isOrderDrawerOpen && (
         <div className="order-drawer-backdrop" onClick={() => setIsOrderDrawerOpen(false)} role="presentation">
