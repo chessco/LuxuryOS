@@ -14,6 +14,7 @@ import {
   login,
   readQuoteConflict,
   resellerSession,
+  resolveMediaUrl,
 } from './services/api';
 import { useTheme } from './context/ThemeContext';
 import type {
@@ -365,7 +366,7 @@ function CatalogCard({
   return (
     <article className="catalog-card">
       <div className="product-art" aria-hidden="true">
-        {item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className="material-symbols-outlined">diamond</span>}
+        {item.imageUrl ? <img src={resolveMediaUrl(item.imageUrl)} alt="" /> : <span className="material-symbols-outlined">diamond</span>}
       </div>
       <div className="catalog-card-content">
         <p className="sku">{item.sku}</p>

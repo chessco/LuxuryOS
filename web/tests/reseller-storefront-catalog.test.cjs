@@ -7,6 +7,13 @@ const rootDir = path.resolve(__dirname, '..', '..');
 const appSource = fs.readFileSync(path.join(rootDir, 'reseller-web/src/App.tsx'), 'utf8');
 const cssSource = fs.readFileSync(path.join(rootDir, 'reseller-web/src/styles.css'), 'utf8');
 const heroPath = path.join(rootDir, 'reseller-web/public/images/cared-jewelry-catalog-hero.png');
+const apiSource = fs.readFileSync(path.join(rootDir, 'reseller-web/src/services/api.ts'), 'utf8');
+
+test('reseller catalog resolves /uploads/ media URLs against API_URL', () => {
+  assert.match(apiSource, /export function resolveMediaUrl/);
+  assert.match(apiSource, /url\.startsWith\('\/uploads\/'\)\s*\?\s*`\$\{API_URL\}\$\{url\}`\s*:\s*url/);
+  assert.match(appSource, /<img src=\{resolveMediaUrl\(item\.imageUrl\)\}/);
+});
 
 test('reseller catalog exposes a functional ecommerce storefront', () => {
   assert.match(appSource, /className="store-quick-nav"/);

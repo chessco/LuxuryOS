@@ -16,6 +16,13 @@ import type {
 const TOKEN_KEY = 'cared_revendedores_token';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002';
 
+// Las fotos guardadas en disco vienen como "/uploads/..." (ruta de la API). Si se
+// usan tal cual, el navegador las pide al dominio de revendedores y salen rotas.
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  return url.startsWith('/uploads/') ? `${API_URL}${url}` : url;
+}
+
 export const api = axios.create({
   baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
