@@ -797,7 +797,17 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             )}
           </nav>
           <div className="account">
-            <span className="account-name">{profile.name || profile.role}</span>
+            <button
+              type="button"
+              className="account-name cared-account-pill"
+              onClick={() => selectSection(profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN' ? 'admin' : 'dashboard')}
+              title={profile.name || profile.role}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">person</span>
+              {profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN'
+                ? (profile.name ? `${profile.name} (Admin)` : 'Cuenta (Admin)')
+                : (profile.name || 'Mi cuenta')}
+            </button>
             <button type="button" className="store-bag-button" onClick={() => { setDrawerStep('bag'); setIsOrderDrawerOpen(true); }} aria-label={`Abrir Pedido con ${cartItemCount} piezas`}>
               <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
               Pedido
