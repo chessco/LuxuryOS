@@ -488,13 +488,22 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     api
       .get('/auth/tenants')
       .then((res) => {
-        if (active && Array.isArray(res.data)) setTenants(res.data);
+        if (!active || !Array.isArray(res.data)) return;
+        setTenants(res.data);
+        const alreadyInitialized = window.sessionStorage.getItem('cared_revendedores_default_applied');
+        if (!alreadyInitialized) {
+          window.sessionStorage.setItem('cared_revendedores_default_applied', '1');
+          const caredTenant = res.data.find((t: { id: string; name: string }) => t.name.trim().toUpperCase() === 'CARED');
+          if (caredTenant && caredTenant.id !== profile.tenantId) {
+            void handleSwitchTenant(caredTenant.id);
+          }
+        }
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [profile.role]);
+  }, [profile.role, profile.tenantId]);
 
   const activeTenantName = useMemo(
     () => tenants.find((t) => t.id === profile.tenantId)?.name || 'CARED',
