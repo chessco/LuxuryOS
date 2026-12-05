@@ -62,6 +62,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             { name: 'Caja POS', icon: 'point_of_sale', path: '/pos' },
             { name: 'Mostrador', icon: 'storefront', path: '/mostrador' },
             { name: '40 Aniversario', icon: 'workspace_premium', path: '/pos/loyalty' },
+            { name: 'Admin POS', icon: 'analytics', path: '/pos/admin' },
         ] },
         { title: 'Inventario', items: [
             { name: 'Inventario', icon: 'precision_manufacturing', path: '/inventory' },
@@ -134,9 +135,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             items = items.filter(item => item.path !== '/pos' && item.path !== '/mostrador');
         }
 
-        // La administración de 40 Aniversario pertenece a los administradores del tenant y sistema.
+        // La administración de 40 Aniversario y Admin POS pertenece a los administradores del tenant y sistema.
         if (user.role !== 'TENANT_ADMIN' && user.role !== 'SYSTEM_ADMIN') {
-            items = items.filter(item => item.path !== '/pos/loyalty');
+            items = items.filter(item => item.path !== '/pos/loyalty' && item.path !== '/pos/admin');
         }
 
         return {

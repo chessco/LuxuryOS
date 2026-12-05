@@ -32,6 +32,7 @@ import PublicQuote from './pages/PublicQuote';
 import InventoryOperations from './pages/InventoryOperations';
 import PosSales from './pages/PosSales';
 import Mostrador from './pages/Mostrador';
+import PosAdmin from './pages/PosAdmin';
 import WidgetsSettings from './pages/WidgetsSettings';
 import Loyalty40Anniversary from './pages/Loyalty40Anniversary';
 
@@ -123,6 +124,11 @@ function App() {
                         <Route path="/pos/loyalty" element={
                             <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
                                 <Loyalty40Anniversary />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/pos/admin" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/pos">
+                                <PosAdmin />
                             </RoleRedirect>
                         } />
                         <Route path="/finance" element={
