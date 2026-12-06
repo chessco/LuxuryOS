@@ -1727,6 +1727,24 @@ export class OrdersService {
     const phone = order.client?.phone || specs.clientPhone || specs.phone;
     if (!phone) {
       console.warn(`[sendOrderWhatsApp] Order ${id} has no client phone.`);
+      const isReadyStatus =
+        ['REPAIR_COMPLETED', 'READY_FOR_PICKUP', 'READY', 'LISTO', 'TERMINADO', 'COMPLETED'].includes(
+          String(order.status || '').toUpperCase(),
+        ) || String(order.stage || '').toUpperCase() === 'LISTO_ENTREGA';
+      if (isReadyStatus) {
+        await this.prisma.order
+          .update({
+            where: { id: order.id },
+            data: {
+              specifications: {
+                ...specs,
+                readyMessageLastError: 'El cliente no tiene teléfono configurado',
+                readyMessageLastAttemptAt: new Date().toISOString(),
+              },
+            },
+          })
+          .catch(() => {});
+      }
       return {
         success: false,
         reason: 'El cliente no tiene teléfono configurado',
@@ -2029,6 +2047,31 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
       message,
     );
     console.log(`[sendOrderWhatsApp] Result for ${orderCode}:`, result);
+    if (isReady) {
+      const sentOk = result && (result as any).success !== false;
+      await this.prisma.order
+        .update({
+          where: { id: order.id },
+          data: {
+            specifications: {
+              ...specs,
+              readyMessageLastAttemptAt: new Date().toISOString(),
+              ...(sentOk
+                ? {
+                    readyMessageSentAt: new Date().toISOString(),
+                    readyMessageLastError: null,
+                  }
+                : {
+                    readyMessageLastError:
+                      (result as any)?.error ||
+                      (result as any)?.reason ||
+                      'Error al enviar WhatsApp',
+                  }),
+            },
+          },
+        })
+        .catch(() => {});
+    }
     return result;
   }
 
@@ -2439,5 +2482,145 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
     });
 
     return updated;
+  }
+
+  async getReadyOrdersWithoutMessageReport(
+    tenantId: string,
+    query: {
+      from?: string;
+      to?: string;
+      type?: string;
+      q?: string;
+      includeDelivered?: string;
+    } = {},
+  ) {
+    const includeDelivered =
+      String(query.includeDelivered || '').toLowerCase() === 'true';
+    const readyStatuses = [
+      'REPAIR_COMPLETED',
+      'READY_FOR_PICKUP',
+      'READY',
+      'LISTO',
+      'TERMINADO',
+      'COMPLETED',
+      ...(includeDelivered ? ['DELIVERED'] : []),
+    ];
+    const readyStages = [
+      'LISTO_ENTREGA',
+      ...(includeDelivered ? ['ENTREGADO_POSTVENTA'] : []),
+    ];
+
+    const dateFilter: any = {};
+    if (query.from) {
+      const fromDate = new Date(`${query.from}T00:00:00.000Z`);
+      if (!Number.isNaN(fromDate.getTime())) dateFilter.gte = fromDate;
+    }
+    if (query.to) {
+      const toDate = new Date(`${query.to}T23:59:59.999Z`);
+      if (!Number.isNaN(toDate.getTime())) dateFilter.lte = toDate;
+    }
+
+    const where: any = {
+      tenantId,
+      deletedAt: null,
+      OR: [
+        { status: { in: readyStatuses } },
+        { stage: { in: readyStages } },
+      ],
+      ...(Object.keys(dateFilter).length > 0 ? { updatedAt: dateFilter } : {}),
+      ...(query.type && query.type !== 'ALL' ? { type: query.type } : {}),
+    };
+
+    const [orders, sentLogs] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        include: { client: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 500,
+      }),
+      this.prisma.notificationLog.findMany({
+        where: {
+          tenantId,
+          channel: 'WHATSAPP',
+          status: 'SENT',
+        },
+        select: {
+          messageContent: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 1500,
+      }),
+    ]);
+
+    const search = String(query.q || '').trim().toLowerCase();
+    const withoutMessageItems: any[] = [];
+    let noPhoneCount = 0;
+
+    for (const order of orders) {
+      const specs = (order.specifications as any) || {};
+      const orderCode =
+        specs.orderCode ||
+        `${order.type.slice(0, 3)}-${order.id.slice(0, 6).toUpperCase()}`;
+      const clientName = order.client?.name || specs.clientName || 'Sin cliente';
+      const clientPhone = order.client?.phone || specs.clientPhone || specs.phone || '';
+
+      if (search) {
+        const hay = `${orderCode} ${clientName} ${clientPhone}`.toLowerCase();
+        if (!hay.includes(search)) continue;
+      }
+
+      const hasReadySentFlag = Boolean(specs.readyMessageSentAt);
+      const hasLogMatch = sentLogs.some((log) => {
+        const msg = String(log.messageContent || '');
+        if (!msg) return false;
+        const mentionsReady = /lista para entrega/i.test(msg);
+        if (!mentionsReady) return false;
+        const codeMatch = orderCode && msg.toUpperCase().includes(String(orderCode).toUpperCase());
+        const tokenMatch = specs.trackingToken && msg.includes(String(specs.trackingToken));
+        return Boolean(codeMatch || tokenMatch);
+      });
+
+      if (hasReadySentFlag || hasLogMatch) {
+        continue;
+      }
+
+      const hasPhone = String(clientPhone).replace(/\D/g, '').length >= 10;
+      if (!hasPhone) noPhoneCount += 1;
+
+      const totalAmount = Number(order.totalAmount || order.laborCost || order.value || 0);
+      const paidAmount = Number(order.paidAmount || 0);
+      const balance = Math.max(0, totalAmount - paidAmount);
+
+      withoutMessageItems.push({
+        id: order.id,
+        orderCode,
+        type: order.type,
+        status: order.type === 'STANDARD' ? order.stage : order.status,
+        clientName,
+        clientPhone: clientPhone || null,
+        totalAmount,
+        paidAmount,
+        balance,
+        updatedAt: order.updatedAt,
+        createdAt: order.createdAt,
+        reason: hasPhone ? 'MENSAJE_NO_ENVIADO' : 'SIN_TELEFONO',
+        lastError: specs.readyMessageLastError || null,
+        lastAttemptAt: specs.readyMessageLastAttemptAt || null,
+      });
+    }
+
+    return {
+      summary: {
+        totalReady: orders.length,
+        withoutMessage: withoutMessageItems.length,
+        noPhone: noPhoneCount,
+      },
+      items: withoutMessageItems,
+    };
+  }
+
+  async resendReadyWhatsApp(tenantId: string, id: string) {
+    return this.sendOrderWhatsApp(tenantId, id, 'WORKFLOW');
   }
 }

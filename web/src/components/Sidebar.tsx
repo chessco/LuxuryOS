@@ -107,6 +107,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
         { title: 'Reportes', items: [
             { name: 'Reporte de Entregas', icon: 'local_shipping', path: '/reports' },
             { name: 'Órdenes Creadas', icon: 'fact_check', path: '/reports/created-orders' },
+            { name: 'Terminadas sin Mensaje', icon: 'mark_chat_unread', path: '/reports/ready-without-message' },
             { name: 'Órdenes Borradas', icon: 'delete_sweep', path: '/reports/deleted-orders' },
         ] },
         {
@@ -152,7 +153,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
         }
 
         if (!isAdminOrSystem) {
-            items = items.filter(item => item.path !== '/reports/deleted-orders' && item.path !== '/reports/created-orders');
+            items = items.filter(item => item.path !== '/reports/deleted-orders' && item.path !== '/reports/created-orders' && item.path !== '/reports/ready-without-message');
         }
 
         // Ocultar Clientes para el Joyero

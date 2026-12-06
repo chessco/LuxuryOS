@@ -22,6 +22,7 @@ import Integrations from './pages/Integrations';
 import Reports from './pages/Reports';
 import DeletedOrdersReport from './pages/DeletedOrdersReport';
 import CreatedOrdersReport from './pages/CreatedOrdersReport';
+import ReadyWithoutMessageReport from './pages/ReadyWithoutMessageReport';
 import Sidebar from './components/Sidebar';
 import PublicOrderTrack from './pages/PublicOrderTrack';
 import PublicQueueTrack from './pages/PublicQueueTrack';
@@ -108,6 +109,11 @@ function App() {
                         <Route path="/reports/created-orders" element={
                             <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/orders">
                                 <CreatedOrdersReport />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/reports/ready-without-message" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/orders">
+                                <ReadyWithoutMessageReport />
                             </RoleRedirect>
                         } />
                         <Route path="/inventory" element={

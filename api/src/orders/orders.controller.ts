@@ -78,6 +78,24 @@ export class OrdersController {
         return this.ordersService.getCreatedOrdersReport(req.user.tenantId, query);
     }
 
+    @Get('reports/ready-without-message')
+    async getReadyOrdersWithoutMessageReport(@Request() req, @Query() query: any) {
+        const role = String(req.user?.role || '').toUpperCase();
+        if (role !== 'TENANT_ADMIN' && role !== 'SYSTEM_ADMIN') {
+            throw new ForbiddenException('Solo administradores pueden consultar este reporte');
+        }
+        return this.ordersService.getReadyOrdersWithoutMessageReport(req.user.tenantId, query);
+    }
+
+    @Post('orders/:id/resend-ready-whatsapp')
+    async resendReadyWhatsApp(@Param('id') id: string, @Request() req) {
+        const role = String(req.user?.role || '').toUpperCase();
+        if (role !== 'TENANT_ADMIN' && role !== 'SYSTEM_ADMIN') {
+            throw new ForbiddenException('Solo administradores pueden reenviar este aviso');
+        }
+        return this.ordersService.resendReadyWhatsApp(req.user.tenantId, id);
+    }
+
     @Get('orders/search-index')
     async getOrderSearchIndex(@Request() req) {
         return this.ordersService.getOrderSearchIndex(req.user.tenantId);
