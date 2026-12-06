@@ -2803,6 +2803,7 @@ const KanbanColumn: React.FC<{ id: string, name: string, color: string, count: n
 
 const SortableKanbanCard: React.FC<{ order: OrderMock, isBig?: boolean, onDelete?: (id: string) => void }> = ({ order, isBig, onDelete }) => {
     const navigate = useNavigate();
+    const kanbanLocation = useLocation();
     const {
         attributes,
         listeners,
@@ -2830,7 +2831,11 @@ const SortableKanbanCard: React.FC<{ order: OrderMock, isBig?: boolean, onDelete
             <div
                 {...attributes}
                 {...listeners}
-                onClick={() => navigate(`/orders/${order.id}`)}
+                onClick={() =>
+                    navigate(`/orders/${order.id}`, {
+                        state: { backTo: `${kanbanLocation.pathname}${kanbanLocation.search}` },
+                    })
+                }
             >
                 <KanbanCard {...order} isBig={isBig} />
             </div>
