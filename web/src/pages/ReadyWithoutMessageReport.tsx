@@ -1,4 +1,4 @@
-import React, { FormEvent, useCallback, useEffect, useState } from 'react';
+import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { getStatusLabel } from './Orders';
@@ -10,6 +10,7 @@ interface ReadyWithoutMessageItem {
     status: string;
     clientName: string;
     clientPhone?: string | null;
+    hasWhatsApp?: boolean | null;
     totalAmount: number;
     paidAmount: number;
     balance: number;
@@ -25,6 +26,17 @@ const dateInputValue = (date: Date) => {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+};
+
+const hermosilloYmd = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Hermosillo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(d);
 };
 
 const initialFilters = () => {
@@ -62,8 +74,10 @@ export default function ReadyWithoutMessageReport() {
     const [loading, setLoading] = useState(true);
     const [sendingId, setSendingId] = useState<string | null>(null);
     const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+    const requestIdRef = useRef(0);
 
     const load = useCallback(async () => {
+        const reqId = ++requestIdRef.current;
         setLoading(true);
         try {
             const res = await api.get('/kanban/reports/ready-without-message', {
@@ -75,15 +89,27 @@ export default function ReadyWithoutMessageReport() {
                     includeDelivered: appliedFilters.includeDelivered ? 'true' : 'false',
                 },
             });
-            setItems(Array.isArray(res.data?.items) ? res.data.items : []);
+            if (reqId !== requestIdRef.current) return;
+            const rawItems: ReadyWithoutMessageItem[] = Array.isArray(res.data?.items) ? res.data.items : [];
+            const filteredItems = rawItems.filter((item) => {
+                const ymd = hermosilloYmd(item.updatedAt);
+                if (!ymd) return true;
+                if (appliedFilters.from && ymd < appliedFilters.from) return false;
+                if (appliedFilters.to && ymd > appliedFilters.to) return false;
+                return true;
+            });
+            setItems(filteredItems);
             setSummary(res.data?.summary || { totalReady: 0, withoutMessage: 0, noPhone: 0 });
         } catch (err: any) {
+            if (reqId !== requestIdRef.current) return;
             setFeedback({
                 type: 'err',
                 text: err?.response?.data?.message || 'No se pudo cargar el reporte de órdenes terminadas sin mensaje.',
             });
         } finally {
-            setLoading(false);
+            if (reqId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
     }, [appliedFilters]);
 
@@ -106,6 +132,7 @@ export default function ReadyWithoutMessageReport() {
                     type: 'err',
                     text: `${item.orderCode}: ${res.data?.reason || res.data?.error || 'No se pudo enviar el WhatsApp.'}`,
                 });
+                await load();
             } else {
                 setFeedback({
                     type: 'ok',
@@ -317,7 +344,26 @@ export default function ReadyWithoutMessageReport() {
                                         <span className="block text-[10px] font-sans text-muted-foreground">{item.type}</span>
                                     </td>
                                     <td className="px-3 py-3 font-semibold">{item.clientName}</td>
-                                    <td className="px-3 py-3 font-mono text-xs">{item.clientPhone || '—'}</td>
+                                    <td className="px-3 py-3 font-mono text-xs">
+                                        <div>{item.clientPhone || '—'}</div>
+                                        {item.clientPhone && (
+                                            <span
+                                                className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-sans font-black uppercase tracking-wider ${
+                                                    item.hasWhatsApp === true
+                                                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                                        : item.hasWhatsApp === false
+                                                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                                        : 'bg-muted text-muted-foreground'
+                                                }`}
+                                            >
+                                                {item.hasWhatsApp === true
+                                                    ? 'Con WhatsApp'
+                                                    : item.hasWhatsApp === false
+                                                    ? 'Sin WhatsApp'
+                                                    : 'Sin verificar'}
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="px-3 py-3">
                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                                             {getStatusLabel(item.status)}

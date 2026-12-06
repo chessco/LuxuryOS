@@ -2096,10 +2096,28 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
                     readyMessageLastError: null,
                   }
                 : {
-                    readyMessageLastError:
-                      (result as any)?.error ||
-                      (result as any)?.reason ||
-                      'Error al enviar WhatsApp',
+                    readyMessageLastError: (() => {
+                      const rawErr = String(
+                        (result as any)?.error ||
+                          (result as any)?.reason ||
+                          'Error al enviar WhatsApp',
+                      ).trim();
+                      if (
+                        /no tiene whatsapp|not registered|no lid for user|no existe en whatsapp|invalid wid|unregistered/i.test(
+                          rawErr,
+                        )
+                      ) {
+                        return 'El número no cuenta con WhatsApp';
+                      }
+                      if (
+                        /no hay ning[uú]n canal|not ready|no active whatsapp/i.test(
+                          rawErr,
+                        )
+                      ) {
+                        return 'WhatsApp desconectado en PitayaCore';
+                      }
+                      return rawErr;
+                    })(),
                   }),
             },
           },
@@ -2561,7 +2579,7 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
       ...(query.type && query.type !== 'ALL' ? { type: query.type } : {}),
     };
 
-    const [orders, sentLogs] = await Promise.all([
+    const [orders, sentLogs, confirmedPhones] = await Promise.all([
       this.prisma.order.findMany({
         where,
         include: { client: true },
@@ -2581,7 +2599,23 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
         orderBy: { createdAt: 'desc' },
         take: 1500,
       }),
+      this.prisma.notificationLog.findMany({
+        where: {
+          tenantId,
+          channel: 'WHATSAPP',
+          status: { in: ['SENT', 'ACCEPTED', 'DELIVERED'] as any },
+        },
+        select: { to: true },
+        orderBy: { createdAt: 'desc' },
+        take: 1500,
+      }),
     ]);
+
+    const confirmedPhoneDigits = new Set(
+      (confirmedPhones || [])
+        .map((row) => String(row.to || '').replace(/\D/g, '').slice(-10))
+        .filter((digits) => digits.length === 10),
+    );
 
     const search = String(query.q || '').trim().toLowerCase();
     const withoutMessageItems: any[] = [];
@@ -2615,8 +2649,19 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
         continue;
       }
 
+      const phoneDigits10 = String(clientPhone).replace(/\D/g, '').slice(-10);
       const hasPhone = String(clientPhone).replace(/\D/g, '').length >= 10;
       if (!hasPhone) noPhoneCount += 1;
+      const lastErrorStr = String(specs.readyMessageLastError || '');
+      const hasWhatsApp: boolean | null = !hasPhone
+        ? false
+        : /no cuenta con whatsapp|no tiene whatsapp|not registered|no lid|no existe en whatsapp|invalid wid|unregistered/i.test(
+              lastErrorStr,
+            )
+          ? false
+          : confirmedPhoneDigits.has(phoneDigits10)
+            ? true
+            : null;
 
       const totalAmount = Number(order.totalAmount || order.laborCost || order.value || 0);
       const paidAmount = Number(order.paidAmount || 0);
@@ -2629,6 +2674,7 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
         status: order.type === 'STANDARD' ? order.stage : order.status,
         clientName,
         clientPhone: clientPhone || null,
+        hasWhatsApp,
         totalAmount,
         paidAmount,
         balance,

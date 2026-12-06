@@ -97,6 +97,8 @@ export class FlowWhatsAppProvider implements IWhatsAppProvider {
 }
 
 export class PitayaCoreWhatsAppProvider implements IWhatsAppProvider {
+  public lastError: string | null = null;
+
   constructor(
     private apiUrl: string,
     private apiKey: string,
@@ -104,6 +106,7 @@ export class PitayaCoreWhatsAppProvider implements IWhatsAppProvider {
   ) {}
 
   async sendMessage(options: WhatsAppOptions): Promise<string | null> {
+    this.lastError = null;
     let content = '';
     if (options.template === 'free_text') {
       content = options.components[0]?.parameters[0]?.text || '';
@@ -233,15 +236,22 @@ export class PitayaCoreWhatsAppProvider implements IWhatsAppProvider {
         } catch (e) {}
 
         if (!retryResponse.ok || data.success === false) {
+          this.lastError = String(
+            data.error || data.message || retryText || `HTTP ${retryResponse.status}`,
+          ).trim();
           return null;
         }
       } else if (!response.ok || data.success === false) {
+        this.lastError = String(
+          data.error || data.message || text || `HTTP ${response.status}`,
+        ).trim();
         return null;
       }
 
       return data.id || data.providerId || data.messageId || 'SUCCESS';
-    } catch (error) {
+    } catch (error: any) {
       console.error('[PitayaCore WA] Exception:', error);
+      this.lastError = error?.message ? String(error.message) : 'Error de conexión con WhatsApp';
       return null;
     }
   }

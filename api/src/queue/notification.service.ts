@@ -103,7 +103,7 @@ Por favor pasa al módulo de atención en *${atelierName}*. ✨`;
     tenantId: string,
     recipient: string,
     content: string,
-  ): Promise<{ success: boolean; url?: string }> {
+  ): Promise<{ success: boolean; url?: string; error?: string }> {
     recipient = this.formatPhoneNumber(recipient);
     if (!recipient) return { success: false };
 
@@ -189,6 +189,7 @@ Por favor pasa al módulo de atención en *${atelierName}*. ✨`;
     }
 
     let messageId: string | null = null;
+    let providerError: string | null = null;
     try {
       messageId = provider
         ? await provider.sendMessage({
@@ -202,8 +203,12 @@ Por favor pasa al módulo de atención en *${atelierName}*. ✨`;
             ],
           })
         : null;
-    } catch (err) {
+      if (!messageId) {
+        providerError = (provider as any)?.lastError || null;
+      }
+    } catch (err: any) {
       console.error('[WhatsApp Send Error]', err);
+      providerError = err?.message ? String(err.message) : null;
     }
 
     // Sin fallback a otro proveedor: Flow envía desde otro número de WhatsApp y el
@@ -233,7 +238,10 @@ Por favor pasa al módulo de atención en *${atelierName}*. ✨`;
       })
       .catch((err) => console.error('Failed to log notification', err));
 
-    return { success: !!messageId };
+    return {
+      success: !!messageId,
+      ...(providerError ? { error: providerError } : {}),
+    };
   }
 
   /**
