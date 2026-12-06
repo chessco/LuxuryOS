@@ -308,6 +308,29 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                 >
                     <span className="material-symbols-outlined text-[20px] sm:text-[22px]">menu</span>
                 </button>
+                {location.pathname.startsWith('/orders/') && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            let target = '/orders';
+                            const stateBack = (location.state as any)?.backTo;
+                            if (typeof stateBack === 'string' && stateBack.startsWith('/orders')) {
+                                target = stateBack;
+                            } else {
+                                try {
+                                    const saved = sessionStorage.getItem('orders_last_board_url');
+                                    if (saved && saved.startsWith('/orders')) target = saved;
+                                } catch {}
+                            }
+                            navigate(target);
+                        }}
+                        title="Regresar al tablero"
+                        className="inline-flex items-center gap-1 sm:gap-1.5 h-8 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-muted/70 hover:bg-muted text-foreground text-[10px] sm:text-xs font-black uppercase tracking-wider border border-border/60 shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
+                    >
+                        <span className="material-symbols-outlined text-[16px] sm:text-[18px]" aria-hidden="true">arrow_back</span>
+                        <span>Tablero</span>
+                    </button>
+                )}
                 <Link to="/orders?type=REPAIR" className="flex items-center self-center pl-0.5 sm:pl-2 pr-1 sm:pr-3 cursor-pointer" aria-label={atelierName}>
                     {/* Logo corporativo (blanco): en temas claros se invierte a negro */}
                     <img

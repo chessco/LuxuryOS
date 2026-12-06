@@ -14,6 +14,8 @@ test('OrderDetail conserva la búsqueda del tablero al volver en móvil y escrit
     assert.match(headerSrc, /orders_last_board_url/);
     assert.match(headerSrc, /onMouseDown=\{\(e\) => e\.preventDefault\(\)\}/);
     assert.match(headerSrc, /navigate\(`\/orders\/\$\{o\.id\}`, \{ state: \{ backTo: searchBoardUrl \} \}\)/);
+    assert.match(headerSrc, /location\.pathname\.startsWith\('\/orders\/'\)/);
+    assert.match(headerSrc, /title="Regresar al tablero"/);
     assert.match(detailSrc, /orders_last_board_url/);
     assert.match(detailSrc, /Volver al tablero/);
     assert.match(detailSrc, /navigate\(backToBoardUrl\)/);
