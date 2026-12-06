@@ -304,4 +304,127 @@ Por favor pasa al módulo de atención en *${atelierName}*. ✨`;
       lastFailureAt,
     };
   }
+
+  /**
+   * Consulta la sesión activa de WhatsApp Web en PitayaCore para verificar si
+   * mensajes previos guardados como LOGGED realmente fueron enviados/entregados.
+   */
+  async verifyLoggedWhatsAppMessages(
+    tenantId: string,
+    phones?: string[],
+  ): Promise<{ checked: number; confirmed: number }> {
+    const providerType = await this.settingsService.getSetting(
+      tenantId,
+      'whatsapp_provider',
+      'PITAYACORE',
+    );
+    if (providerType !== 'PITAYACORE') {
+      return { checked: 0, confirmed: 0 };
+    }
+
+    const pitayaUrl = (
+      await this.settingsService.getSetting(
+        tenantId,
+        'pitayacore_api_url',
+        'https://pitayacore-api.pitayacode.io/api',
+      )
+    ).replace(/\/+$/, '');
+    const pitayaKey = await this.settingsService.getSetting(
+      tenantId,
+      'pitayacore_api_key',
+      'pitaya_internal_secret_2026',
+    );
+    const pitayaTenant = await this.settingsService.getSetting(
+      tenantId,
+      'pitayacore_tenant_id',
+      '87e0dd95-fd29-4e63-a219-18478c58e4c8',
+    );
+    const targetUrl = pitayaUrl.endsWith('/api')
+      ? `${pitayaUrl}/whatsapp/verify-outbound`
+      : `${pitayaUrl}/api/whatsapp/verify-outbound`;
+
+    const phoneFilter = new Set(
+      (phones || [])
+        .map((p) => String(p || '').replace(/\D/g, '').slice(-10))
+        .filter((d) => d.length === 10),
+    );
+
+    const since = new Date(Date.now() - 35 * 24 * 60 * 60 * 1000);
+    const logged = await this.prisma.notificationLog.findMany({
+      where: {
+        tenantId,
+        channel: 'WHATSAPP',
+        status: 'LOGGED',
+        messageContent: { not: null },
+        createdAt: { gte: since },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 300,
+      select: { id: true, to: true, messageContent: true },
+    });
+
+    const byPhone = new Map<string, Array<{ id: string; content: string }>>();
+    for (const row of logged) {
+      const digits10 = String(row.to || '').replace(/\D/g, '').slice(-10);
+      if (digits10.length !== 10 || !row.messageContent) continue;
+      if (phoneFilter.size > 0 && !phoneFilter.has(digits10)) continue;
+      const list = byPhone.get(digits10) || [];
+      list.push({ id: row.id, content: row.messageContent });
+      byPhone.set(digits10, list);
+    }
+
+    let checked = 0;
+    let confirmed = 0;
+
+    for (const [digits10, items] of byPhone.entries()) {
+      checked += items.length;
+      try {
+        const res = await fetch(targetUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': pitayaKey,
+            'x-tenant-id': pitayaTenant,
+          },
+          body: JSON.stringify({ to: `521${digits10}`, items }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          success?: boolean;
+          results?: Array<{
+            id: string;
+            found: boolean;
+            ack?: number;
+            messageId?: string;
+          }>;
+        };
+        if (!data?.success || !Array.isArray(data.results)) continue;
+
+        for (const r of data.results) {
+          if (!r.found) continue;
+          const nextStatus =
+            typeof r.ack === 'number' && r.ack >= 2
+              ? 'DELIVERED'
+              : typeof r.ack === 'number' && r.ack >= 1
+                ? 'SENT'
+                : 'ACCEPTED';
+          await this.prisma.notificationLog.update({
+            where: { id: r.id },
+            data: {
+              status: nextStatus as any,
+              ...(r.messageId
+                ? { providerMessageId: r.messageId.slice(0, 180) }
+                : {}),
+            },
+          });
+          confirmed += 1;
+        }
+      } catch (err) {
+        console.warn(`[WhatsApp Verify] Error checking ${digits10}:`, err);
+      }
+    }
+
+    return { checked, confirmed };
+  }
 }

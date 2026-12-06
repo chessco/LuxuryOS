@@ -87,6 +87,15 @@ export class OrdersController {
         return this.ordersService.getReadyOrdersWithoutMessageReport(req.user.tenantId, query);
     }
 
+    @Post('reports/ready-without-message/verify')
+    async verifyReadyOrdersWhatsApp(@Request() req, @Body() body: { phones?: string[] }) {
+        const role = String(req.user?.role || '').toUpperCase();
+        if (role !== 'TENANT_ADMIN' && role !== 'SYSTEM_ADMIN') {
+            throw new ForbiddenException('Solo administradores pueden verificar este reporte');
+        }
+        return this.ordersService.verifyReadyWithoutMessageLogs(req.user.tenantId, body?.phones);
+    }
+
     @Post('orders/:id/resend-ready-whatsapp')
     async resendReadyWhatsApp(@Param('id') id: string, @Request() req) {
         return this.ordersService.resendReadyWhatsApp(req.user.tenantId, id);

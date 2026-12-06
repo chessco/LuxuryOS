@@ -74,6 +74,7 @@ export default function ReadyWithoutMessageReport() {
     const [summary, setSummary] = useState({ totalReady: 0, withoutMessage: 0, noPhone: 0 });
     const [loading, setLoading] = useState(true);
     const [sendingId, setSendingId] = useState<string | null>(null);
+    const [verifying, setVerifying] = useState(false);
     const [chatItem, setChatItem] = useState<ReadyWithoutMessageItem | null>(null);
     const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
     const requestIdRef = useRef(0);
@@ -152,6 +153,39 @@ export default function ReadyWithoutMessageReport() {
         }
     };
 
+    const handleVerifyWhatsApp = async () => {
+        const phones = Array.from(
+            new Set(
+                items
+                    .map((i) => String(i.clientPhone || '').trim())
+                    .filter(Boolean),
+            ),
+        );
+        if (phones.length === 0) return;
+        setVerifying(true);
+        setFeedback(null);
+        try {
+            const res = await api.post('/kanban/reports/ready-without-message/verify', { phones });
+            const checked = Number(res.data?.checked || 0);
+            const confirmed = Number(res.data?.confirmed || 0);
+            setFeedback({
+                type: 'ok',
+                text:
+                    confirmed > 0
+                        ? `Verificación completada: ${confirmed} de ${checked} mensajes previos sí estaban enviados en WhatsApp y se actualizaron.`
+                        : `Verificación completada (${checked} mensajes revisados): no se encontraron envíos confirmados en WhatsApp Web para estas órdenes.`,
+            });
+            await load();
+        } catch (err: any) {
+            setFeedback({
+                type: 'err',
+                text: err?.response?.data?.message || 'No se pudo verificar el historial con WhatsApp Web.',
+            });
+        } finally {
+            setVerifying(false);
+        }
+    };
+
     const exportCsv = () => {
         const headers = ['Orden', 'Tipo', 'Status', 'Cliente', 'Teléfono', 'Total', 'Saldo', 'Motivo', 'Último Error', 'Actualizada'];
         const rows = items.map((i) => [
@@ -190,15 +224,26 @@ export default function ReadyWithoutMessageReport() {
                         Detecta órdenes marcadas como terminadas que no tienen confirmación de envío de WhatsApp al cliente.
                     </p>
                 </div>
-                <button
-                    type="button"
-                    onClick={exportCsv}
-                    disabled={items.length === 0}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-bold hover:bg-muted transition disabled:opacity-40 cursor-pointer"
-                >
-                    <span className="material-symbols-outlined text-[18px]">download</span>
-                    Exportar CSV
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handleVerifyWhatsApp}
+                        disabled={verifying || items.every((i) => !i.clientPhone)}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 text-sm font-bold hover:bg-emerald-600/20 transition disabled:opacity-40 cursor-pointer"
+                    >
+                        <span className="material-symbols-outlined text-[18px]">fact_check</span>
+                        {verifying ? 'Verificando...' : 'Verificar con WhatsApp'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={exportCsv}
+                        disabled={items.length === 0}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-bold hover:bg-muted transition disabled:opacity-40 cursor-pointer"
+                    >
+                        <span className="material-symbols-outlined text-[18px]">download</span>
+                        Exportar CSV
+                    </button>
+                </div>
             </div>
 
             {feedback && (

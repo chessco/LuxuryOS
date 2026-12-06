@@ -2690,4 +2690,8 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
   async resendReadyWhatsApp(tenantId: string, id: string) {
     return this.sendOrderWhatsApp(tenantId, id, 'WORKFLOW');
   }
+
+  async verifyReadyWithoutMessageLogs(tenantId: string, phones?: string[]) {
+    return this.notificationService.verifyLoggedWhatsAppMessages(tenantId, phones);
+  }
 }
