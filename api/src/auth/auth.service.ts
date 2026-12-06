@@ -143,11 +143,12 @@ export class AuthService {
   }
 
   async assertUserAllowedForDomain(user: { tenantId: string; role?: string }, domain: string | null) {
-    if (!domain || user?.role === Role.SYSTEM_ADMIN) return;
+    if (!domain) return null;
     const mappedTenant = await this.resolveTenantByDomain(domain);
-    if (mappedTenant && mappedTenant.id !== user.tenantId) {
+    if (mappedTenant && mappedTenant.id !== user.tenantId && user?.role !== Role.SYSTEM_ADMIN) {
       throw new ForbiddenException('Tu cuenta no pertenece a este dominio.');
     }
+    return mappedTenant;
   }
 
   async validateUser(email: string, pass: string): Promise<any> {
@@ -186,18 +187,26 @@ export class AuthService {
     return null;
   }
 
-  async login(user: any) {
+  async login(user: any, domainTenant?: { id: string; name?: string } | null) {
+    const isSystemAdminCrossTenant =
+      user?.role === Role.SYSTEM_ADMIN &&
+      domainTenant?.id &&
+      domainTenant.id !== user.tenantId;
+    const effectiveTenantId = isSystemAdminCrossTenant ? domainTenant!.id : user.tenantId;
     console.log(
-      `[AuthService] Generating token for user: ${user.email}, tenantId: ${user.tenantId}`,
+      `[AuthService] Generating token for user: ${user.email}, tenantId: ${effectiveTenantId}${isSystemAdminCrossTenant ? ` (homeTenantId: ${user.tenantId})` : ''}`,
     );
-    const payload = {
+    const payload: Record<string, any> = {
       email: user.email,
       sub: user.id,
-      tenantId: user.tenantId,
+      tenantId: effectiveTenantId,
       role: user.role,
       username: user.username,
       name: user.name,
     };
+    if (isSystemAdminCrossTenant) {
+      payload.homeTenantId = user.tenantId;
+    }
     return {
       access_token: this.jwtService.sign(payload),
       user: {
@@ -205,7 +214,8 @@ export class AuthService {
         email: user.email,
         username: user.username,
         name: user.name,
-        tenantId: user.tenantId,
+        tenantId: effectiveTenantId,
+        ...(domainTenant?.name ? { tenantName: domainTenant.name } : {}),
         role: user.role,
       },
     };

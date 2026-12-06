@@ -160,6 +160,33 @@ describe('AuthService multi-tenant domain branding and login guard', () => {
 
     await expect(
       service.assertUserAllowedForDomain({ tenantId: 't-cared', role: 'SYSTEM_ADMIN' }, 'fabiola.pitayacode.io'),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ id: 't-fabiola' });
+  });
+
+  it('scopes SYSTEM_ADMIN login JWT to the domain tenant while preserving homeTenantId', async () => {
+    const signMock = jest.fn().mockReturnValue('signed-jwt');
+    const loginService = new AuthService(prisma, { sign: signMock } as any);
+
+    const res = await loginService.login(
+      {
+        id: 'u-sys',
+        email: 'system@pitayacode.io',
+        username: 'system',
+        name: 'System',
+        tenantId: 't-cared',
+        role: 'SYSTEM_ADMIN',
+      },
+      { id: 't-fabiola', name: 'Fabiola' },
+    );
+
+    expect(signMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sub: 'u-sys',
+        tenantId: 't-fabiola',
+        homeTenantId: 't-cared',
+        role: 'SYSTEM_ADMIN',
+      }),
+    );
+    expect(res.user.tenantId).toBe('t-fabiola');
   });
 });

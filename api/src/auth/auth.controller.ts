@@ -81,8 +81,8 @@ export class AuthController {
 
         this.failuresByIpAndAccount.reset(keys.ipAccount);
         const requestDomain = this.authService.extractRequestDomain(req);
-        await this.authService.assertUserAllowedForDomain(user, requestDomain);
-        return this.authService.login(user);
+        const domainTenant = await this.authService.assertUserAllowedForDomain(user, requestDomain);
+        return this.authService.login(user, domainTenant);
     }
 
     @Get('tenants')
