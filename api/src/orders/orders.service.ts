@@ -2579,7 +2579,7 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
       ...(query.type && query.type !== 'ALL' ? { type: query.type } : {}),
     };
 
-    const [orders, sentLogs, confirmedPhones] = await Promise.all([
+    const [orders, sentLogs] = await Promise.all([
       this.prisma.order.findMany({
         where,
         include: { client: true },
@@ -2590,29 +2590,20 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
         where: {
           tenantId,
           channel: 'WHATSAPP',
-          status: 'SENT',
+          status: { in: ['SENT', 'ACCEPTED', 'DELIVERED', 'READ'] as any },
         },
         select: {
+          to: true,
           messageContent: true,
           createdAt: true,
         },
         orderBy: { createdAt: 'desc' },
-        take: 1500,
-      }),
-      this.prisma.notificationLog.findMany({
-        where: {
-          tenantId,
-          channel: 'WHATSAPP',
-          status: { in: ['SENT', 'ACCEPTED', 'DELIVERED'] as any },
-        },
-        select: { to: true },
-        orderBy: { createdAt: 'desc' },
-        take: 1500,
+        take: 3000,
       }),
     ]);
 
     const confirmedPhoneDigits = new Set(
-      (confirmedPhones || [])
+      (sentLogs || [])
         .map((row) => String(row.to || '').replace(/\D/g, '').slice(-10))
         .filter((digits) => digits.length === 10),
     );
