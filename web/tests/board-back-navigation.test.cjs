@@ -10,6 +10,7 @@ const detailSrc = fs.readFileSync(path.join(webDir, 'src', 'pages', 'OrderDetail
 
 test('OrderDetail conserva la búsqueda del tablero al volver en móvil y escritorio', () => {
     assert.match(ordersSrc, /orders_last_board_url/);
+    assert.match(ordersSrc, /orders_board_state_/);
     assert.match(headerSrc, /orders_last_board_url/);
     assert.match(headerSrc, /onMouseDown=\{\(e\) => e\.preventDefault\(\)\}/);
     assert.match(headerSrc, /navigate\(`\/orders\/\$\{o\.id\}`, \{ state: \{ backTo: searchBoardUrl \} \}\)/);

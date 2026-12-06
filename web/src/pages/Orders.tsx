@@ -175,16 +175,57 @@ const Orders: React.FC = () => {
         );
     }, [user]);
 
-    const [activeFilter, setActiveFilter] = useState<string | null>(isJoyero ? 'En Taller' : 'Recibido');
-    const [trafficLightFilter, setTrafficLightFilter] = useState<'ALL' | 'RED' | 'YELLOW' | 'GREEN'>('ALL');
+    const effectiveOrderType = orderType || 'REPAIR';
+    const boardStateKey = `orders_board_state_${effectiveOrderType}`;
+
+    const readSavedBoardState = () => {
+        try {
+            const raw = sessionStorage.getItem(boardStateKey);
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    };
+
+    const initialSavedState = React.useMemo(() => readSavedBoardState(), [boardStateKey]);
+    const urlFilter = queryParams.get('filter');
+    const urlTrafficLight = queryParams.get('tl') as 'ALL' | 'RED' | 'YELLOW' | 'GREEN' | null;
+
+    const [activeFilter, setActiveFilter] = useState<string | null>(() => {
+        if (urlFilter !== null) return urlFilter || null;
+        if (initialSavedState && 'activeFilter' in initialSavedState) return initialSavedState.activeFilter;
+        return isJoyero ? 'En Taller' : 'Recibido';
+    });
+    const [trafficLightFilter, setTrafficLightFilter] = useState<'ALL' | 'RED' | 'YELLOW' | 'GREEN'>(() => {
+        if (urlTrafficLight) return urlTrafficLight;
+        if (initialSavedState?.trafficLightFilter) return initialSavedState.trafficLightFilter;
+        return 'ALL';
+    });
+
+    useEffect(() => {
+        if (urlFilter !== null) {
+            setActiveFilter(urlFilter || null);
+        } else {
+            const saved = readSavedBoardState();
+            if (saved && 'activeFilter' in saved) {
+                setActiveFilter(saved.activeFilter);
+            } else {
+                setActiveFilter(isJoyero ? 'En Taller' : 'Recibido');
+            }
+        }
+        if (urlTrafficLight) {
+            setTrafficLightFilter(urlTrafficLight);
+        } else {
+            const saved = readSavedBoardState();
+            setTrafficLightFilter(saved?.trafficLightFilter || 'ALL');
+        }
+    }, [effectiveOrderType]);
 
     useEffect(() => {
         if (isJoyero && activeFilter === 'Recibido') {
             setActiveFilter('En Taller');
         }
     }, [isJoyero, activeFilter]);
-
-    const effectiveOrderType = orderType || 'REPAIR';
     const boardColumns = React.useMemo(() => {
         let base = effectiveOrderType === 'REPAIR' ? REPAIR_COLUMNS :
             effectiveOrderType === 'MANUFACTURE' ? MANUFACTURE_COLUMNS :
@@ -583,13 +624,40 @@ const Orders: React.FC = () => {
         setActiveId(null);
     };
 
-    const [searchQuery, setSearchQuery] = useState(urlQuery);
+    const [searchQuery, setSearchQuery] = useState(() => urlQuery || initialSavedState?.searchQuery || '');
 
     useEffect(() => {
-        if (urlQuery !== undefined) {
+        if (urlQuery) {
             setSearchQuery(urlQuery);
+        } else {
+            const saved = readSavedBoardState();
+            if (saved?.searchQuery) {
+                setSearchQuery(saved.searchQuery);
+            } else {
+                setSearchQuery('');
+            }
         }
-    }, [urlQuery]);
+    }, [urlQuery, effectiveOrderType]);
+
+    useEffect(() => {
+        if (!orderType) return;
+        try {
+            sessionStorage.setItem(
+                boardStateKey,
+                JSON.stringify({
+                    activeFilter,
+                    trafficLightFilter,
+                    searchQuery,
+                }),
+            );
+            const params = new URLSearchParams();
+            params.set('type', effectiveOrderType);
+            if (searchQuery.trim()) params.set('q', searchQuery.trim());
+            if (activeFilter !== null) params.set('filter', activeFilter);
+            if (trafficLightFilter !== 'ALL') params.set('tl', trafficLightFilter);
+            sessionStorage.setItem('orders_last_board_url', `/orders?${params.toString()}`);
+        } catch {}
+    }, [orderType, effectiveOrderType, boardStateKey, activeFilter, trafficLightFilter, searchQuery]);
 
     // Apply search and filters
     const filteredOrders = React.useMemo(() => {
