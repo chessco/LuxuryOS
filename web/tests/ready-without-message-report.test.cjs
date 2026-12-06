@@ -9,6 +9,7 @@ const sidebarSrc = fs.readFileSync(path.join(webDir, 'src', 'components', 'Sideb
 const pageSrc = fs.readFileSync(path.join(webDir, 'src', 'pages', 'ReadyWithoutMessageReport.tsx'), 'utf8');
 const apiCtrlSrc = fs.readFileSync(path.join(webDir, '..', 'api', 'src', 'orders', 'orders.controller.ts'), 'utf8');
 const apiSvcSrc = fs.readFileSync(path.join(webDir, '..', 'api', 'src', 'orders', 'orders.service.ts'), 'utf8');
+const waModalSrc = fs.readFileSync(path.join(webDir, 'src', 'components', 'orders', 'ClientWhatsAppModal.tsx'), 'utf8');
 
 test('Reporte de órdenes terminadas sin mensaje está protegido y enlazado en web y api', () => {
     assert.match(appSrc, /import ReadyWithoutMessageReport from '\.\/pages\/ReadyWithoutMessageReport';/);
@@ -20,6 +21,9 @@ test('Reporte de órdenes terminadas sin mensaje está protegido y enlazado en w
     assert.match(sidebarSrc, /item\.path !== '\/reports\/ready-without-message'/);
     assert.match(pageSrc, /\/kanban\/reports\/ready-without-message/);
     assert.match(pageSrc, /resend-ready-whatsapp/);
+    assert.match(waModalSrc, /Reenviar mensaje de alta de la orden/);
+    assert.match(waModalSrc, /Reenviar mensaje de orden terminada/);
+    assert.match(waModalSrc, /OrdersService\.resendReadyWhatsApp\(orderId\)/);
     assert.match(apiCtrlSrc, /@Get\('reports\/ready-without-message'\)/);
     assert.match(apiCtrlSrc, /@Post\('orders\/:id\/resend-ready-whatsapp'\)/);
     assert.match(apiSvcSrc, /readyMessageSentAt/);

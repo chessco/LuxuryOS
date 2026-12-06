@@ -43,6 +43,7 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
     const [isLoading, setIsLoading] = useState(false);
     const [isSending, setIsSending] = useState(false);
     const [isResendingCreation, setIsResendingCreation] = useState(false);
+    const [isResendingReady, setIsResendingReady] = useState(false);
     const [sendLink, setSendLink] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -123,6 +124,21 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
             console.error('Error al reenviar el aviso de alta:', error);
         } finally {
             setIsResendingCreation(false);
+        }
+    };
+
+    const handleResendReady = async () => {
+        if (!orderId || !cleanPhone || isResendingReady) return;
+        setIsResendingReady(true);
+        setSendLink('');
+        try {
+            const result = await OrdersService.resendReadyWhatsApp(orderId);
+            setSendLink(result.url || '');
+            await loadMessages();
+        } catch (error) {
+            console.error('Error al reenviar el aviso de orden terminada:', error);
+        } finally {
+            setIsResendingReady(false);
         }
     };
 
@@ -283,10 +299,16 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
                         {/* Input Footer */}
                         <form onSubmit={handleSendMessage} className="p-4 sm:p-6 border-t border-border bg-muted/20">
                             {orderId && (
-                                <button type="button" onClick={handleResendCreation} disabled={!cleanPhone || isResendingCreation || isSending}
-                                    className="mb-3 rounded-xl border border-emerald-500/40 px-4 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 disabled:opacity-50">
-                                    {isResendingCreation ? 'Reenviando aviso de alta...' : 'Reenviar mensaje de alta de la orden'}
-                                </button>
+                                <div className="mb-3 flex flex-wrap gap-2">
+                                    <button type="button" onClick={handleResendCreation} disabled={!cleanPhone || isResendingCreation || isResendingReady || isSending}
+                                        className="rounded-xl border border-emerald-500/40 px-4 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 disabled:opacity-50 cursor-pointer">
+                                        {isResendingCreation ? 'Reenviando aviso de alta...' : 'Reenviar mensaje de alta de la orden'}
+                                    </button>
+                                    <button type="button" onClick={handleResendReady} disabled={!cleanPhone || isResendingReady || isResendingCreation || isSending}
+                                        className="rounded-xl border border-emerald-500/40 px-4 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 disabled:opacity-50 cursor-pointer">
+                                        {isResendingReady ? 'Enviando aviso de terminada...' : 'Reenviar mensaje de orden terminada'}
+                                    </button>
+                                </div>
                             )}
                             {sendLink && <a href={sendLink} target="_blank" rel="noopener noreferrer" className="mb-3 block text-xs font-bold text-emerald-600 underline">Abrir enlace para enviar en WhatsApp</a>}
                             <div className="flex items-center gap-3">
