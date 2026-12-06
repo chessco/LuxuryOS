@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://luxury-api.pitayacode.io';
 
@@ -32,6 +33,10 @@ interface OrderTrackData {
 
 export const PublicOrderTrack: React.FC = () => {
     const { id } = useParams<{ id: string }>();
+    const { branding } = useTenantBranding();
+    const isFabiola =
+        branding.slug === 'fabiola' ||
+        (typeof window !== 'undefined' && window.location.hostname.toLowerCase() === 'fabiola.pitayacode.io');
     const [initialLoading, setInitialLoading] = useState(true);
     const [orderCode, setOrderCode] = useState<string>('');
     const [orderExists, setOrderExists] = useState(false);
@@ -149,6 +154,298 @@ export const PublicOrderTrack: React.FC = () => {
     };
 
     const isPublicGate = !order;
+
+    if (isFabiola) {
+        return (
+            <div
+                className="font-fabiola-sans min-h-screen text-[#111111] flex flex-col items-center justify-between px-5 py-8 sm:py-10 selection:bg-black selection:text-[#FEB505]"
+                style={{
+                    backgroundColor: '#FEB505',
+                    backgroundImage: "url('/fabiola-track-bg.jpg')",
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                }}
+            >
+                {/* Header */}
+                <header className="flex flex-col items-center gap-3 pt-1">
+                    <img
+                        src="/fabiola-icon.png"
+                        alt="Joyería Fabiola"
+                        className="h-9 sm:h-10 w-auto object-contain select-none"
+                        draggable={false}
+                    />
+                    {!isPublicGate && (
+                        <img
+                            src="/fabiola-wordmark.png"
+                            alt="JOYERÍA FABIOLA"
+                            className="h-6 sm:h-7 w-auto object-contain select-none"
+                            draggable={false}
+                        />
+                    )}
+                </header>
+
+                {/* Main Content */}
+                <main className="w-full max-w-[440px] my-auto py-6">
+                    {initialLoading ? (
+                        <div className="bg-[#FFF9ED] rounded-[24px] p-10 text-center shadow-xl flex flex-col items-center gap-4">
+                            <div className="size-9 rounded-full border-2 border-[#111111] border-t-transparent animate-spin" />
+                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#111111]/75">
+                                Verificando enlace del pedido...
+                            </p>
+                        </div>
+                    ) : globalError || !orderExists ? (
+                        <div className="bg-[#FFF9ED] rounded-[24px] p-8 text-center shadow-xl">
+                            <span className="material-symbols-outlined text-[#111111] text-4xl mb-2">error_outline</span>
+                            <h2 className="font-fabiola-display text-2xl uppercase text-[#111111] mb-2">
+                                Pedido No Encontrado
+                            </h2>
+                            <p className="text-xs text-[#111111]/75 leading-relaxed max-w-xs mx-auto mb-6">
+                                {globalError || 'Verifique el código de orden ingresado.'}
+                            </p>
+                            <a
+                                href="https://fabiola.pitayacode.io"
+                                className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-black text-white text-xs font-semibold uppercase tracking-[0.16em]"
+                            >
+                                Ir al Inicio
+                            </a>
+                        </div>
+                    ) : !order ? (
+                        /* Fabiola Security Gate */
+                        <div className="text-center flex flex-col items-center">
+                            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#111111] mb-3">
+                                Seguimiento en línea
+                            </p>
+
+                            <h2 className="font-fabiola-display text-[36px] sm:text-[42px] leading-[0.98] uppercase text-[#111111] mb-4">
+                                Consulta el
+                                <br />
+                                estado de tu pieza
+                            </h2>
+
+                            <p className="text-xs sm:text-[13px] text-[#111111]/90 leading-relaxed max-w-[300px] mb-7">
+                                Ingresa los últimos cuatro dígitos de tu número registrado para conocer el avance de tu servicio.
+                            </p>
+
+                            <form onSubmit={handleVerify} className="w-full max-w-[320px] space-y-5">
+                                <fieldset>
+                                    <legend className="sr-only">Últimos cuatro dígitos de tu teléfono</legend>
+                                    <div className="grid grid-cols-4 gap-3">
+                                        {phoneDigits.map((digit, index) => (
+                                            <input
+                                                key={index}
+                                                ref={(element) => {
+                                                    digitInputRefs.current[index] = element;
+                                                }}
+                                                type="password"
+                                                inputMode="numeric"
+                                                pattern="[0-9]*"
+                                                maxLength={1}
+                                                value={digit}
+                                                onChange={(event) => handleDigitChange(index, event.target.value)}
+                                                onKeyDown={(event) => handleDigitKeyDown(index, event)}
+                                                onPaste={handleDigitsPaste}
+                                                aria-label={`Dígito ${index + 1} de 4`}
+                                                autoComplete="off"
+                                                autoFocus={index === 0}
+                                                className="h-14 w-full rounded-xl border border-[#111111]/45 bg-[#FEB505]/30 text-center text-2xl font-semibold text-[#111111] outline-none focus:border-[#111111] focus:bg-[#FFF9ED]/50 transition-all"
+                                            />
+                                        ))}
+                                    </div>
+                                </fieldset>
+
+                                {verifyError && (
+                                    <div
+                                        className="rounded-xl bg-black/90 text-[#FEB505] px-4 py-2.5 text-xs font-semibold"
+                                        role="alert"
+                                    >
+                                        {verifyError}
+                                    </div>
+                                )}
+
+                                <button
+                                    type="submit"
+                                    disabled={verifying || phoneDigits.some((digit) => !digit)}
+                                    className="w-full py-3.5 px-6 rounded-xl bg-black text-white text-xs font-semibold uppercase tracking-[0.16em] flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer transition-transform active:scale-[0.99]"
+                                >
+                                    {verifying ? (
+                                        <span>Verificando...</span>
+                                    ) : (
+                                        <>
+                                            <span>Ver seguimiento</span>
+                                            <span aria-hidden="true">→</span>
+                                        </>
+                                    )}
+                                </button>
+                            </form>
+                        </div>
+                    ) : (
+                        /* Fabiola Order Tracking Card */
+                        <div className="bg-[#FFF9ED] rounded-[24px] p-6 sm:p-7 shadow-2xl text-[#111111] space-y-5">
+                            {/* Concept + Divider + Code Pill */}
+                            <div className="flex items-center gap-3">
+                                <span className="text-[11px] uppercase tracking-[0.14em] text-[#111111] shrink-0">
+                                    {order.concept}
+                                </span>
+                                <span className="h-px flex-1 bg-[#111111]/45" />
+                                <span className="px-3.5 py-1 rounded-full bg-[#FEB505] text-[#111111] text-[11px] font-semibold uppercase tracking-wider shrink-0">
+                                    {order.orderCode}
+                                </span>
+                            </div>
+
+                            {/* Piece Title */}
+                            {order.pieces && order.pieces.length > 1 ? (
+                                <ul className="space-y-1">
+                                    {order.pieces.map((piece, idx) => (
+                                        <li
+                                            key={idx}
+                                            className="font-fabiola-display text-2xl sm:text-3xl uppercase text-[#111111] leading-tight"
+                                        >
+                                            {String(idx + 1).padStart(2, '0')} · {piece}
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <h2 className="font-fabiola-display text-3xl sm:text-4xl uppercase text-[#111111] leading-none">
+                                    {order.pieces?.[0] || order.pieceType}
+                                </h2>
+                            )}
+
+                            <div className="border-t border-[#111111]/45 pt-4 flex items-center gap-3 flex-wrap">
+                                <span className="text-[11px] uppercase tracking-[0.12em] text-[#111111]">
+                                    Estado actual:
+                                </span>
+                                <span className="px-4 py-1 rounded-full bg-[#FEB505] text-[#111111] text-[11px] font-semibold uppercase tracking-wider">
+                                    {order.statusLabel}
+                                </span>
+                            </div>
+
+                            {/* Flow Header */}
+                            <div className="flex items-center gap-3 pt-1">
+                                <span className="text-[11px] uppercase tracking-[0.12em] text-[#111111] shrink-0">
+                                    Seguimiento del flujo
+                                </span>
+                                <span className="h-px flex-1 bg-[#111111]/45" />
+                            </div>
+
+                            {/* Timeline */}
+                            <div className="relative pl-8 space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-[#FEB505]">
+                                {order.steps.map((step, idx) => {
+                                    const isDone = step.isCompleted;
+                                    const isCurrent = step.isCurrent;
+                                    const isActive = isDone || isCurrent;
+                                    return (
+                                        <div key={idx} className="relative flex items-start gap-3">
+                                            <div
+                                                className={`absolute -left-8 top-0.5 size-6 rounded-full flex items-center justify-center ${
+                                                    isActive
+                                                        ? 'bg-[#FEB505] text-[#111111]'
+                                                        : 'bg-[#EADFC9] text-[#111111]/40'
+                                                }`}
+                                            >
+                                                <span className="material-symbols-outlined text-[14px]">
+                                                    {isDone ? 'check' : step.icon}
+                                                </span>
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-baseline justify-between gap-2">
+                                                    <h4
+                                                        className={`text-xs font-semibold uppercase tracking-wider ${
+                                                            isActive ? 'text-[#111111]' : 'text-[#111111]/45'
+                                                        }`}
+                                                    >
+                                                        {step.label}
+                                                    </h4>
+                                                    {step.date && (
+                                                        <span className="text-[11px] text-[#111111]/75 shrink-0">
+                                                            {step.date}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p
+                                                    className={`text-[11px] leading-snug mt-0.5 ${
+                                                        isActive ? 'text-[#111111]/80' : 'text-[#111111]/40'
+                                                    }`}
+                                                >
+                                                    {step.description}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Financial Breakdown */}
+                            <div className="border-t border-[#111111]/20 pt-4 space-y-2 text-xs">
+                                <div className="flex items-center justify-between text-[#111111]/75">
+                                    <span>Mano de Obra</span>
+                                    <span className="font-semibold text-[#111111]">
+                                        {formatMoney(order.laborCost || 0)}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between text-[#111111]/75">
+                                    <span>Material</span>
+                                    <span className="font-semibold text-[#111111]">
+                                        {formatMoney(order.materialCost || 0)}
+                                    </span>
+                                </div>
+                                <div className="pt-2 border-t border-[#111111]/20 flex items-center justify-between font-semibold text-[#111111]">
+                                    <span className="uppercase tracking-wider text-[11px]">Total de la Orden</span>
+                                    <span className="text-base">
+                                        {formatMoney(order.totalAmount || (order.laborCost || 0) + (order.materialCost || 0))}
+                                    </span>
+                                </div>
+                                {(order.paidAmount || 0) > 0 && (
+                                    <>
+                                        <div className="flex items-center justify-between text-[#111111]/75">
+                                            <span>Anticipo Pagado</span>
+                                            <span className="font-semibold">
+                                                - {formatMoney(order.paidAmount || 0)}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between font-semibold text-[#111111] pt-1">
+                                            <span>Saldo Pendiente</span>
+                                            <span>
+                                                {formatMoney(
+                                                    order.balance ?? Math.max(0, (order.totalAmount || 0) - (order.paidAmount || 0)),
+                                                )}
+                                            </span>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
+                            {/* QR Code */}
+                            <div className="border-t border-[#111111]/20 pt-4 flex flex-col items-center text-center">
+                                <div className="p-2 bg-white rounded-xl border border-[#111111]/20 shadow-sm mb-1.5">
+                                    <img
+                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(window.location.href)}`}
+                                        alt={`QR ${order.orderCode}`}
+                                        className="size-28 object-contain"
+                                    />
+                                </div>
+                                <span className="text-[11px] font-semibold tracking-widest text-[#111111]">
+                                    {order.orderCode}
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                </main>
+
+                {/* Footer */}
+                <footer className="flex flex-col items-center gap-2 pb-1 text-center">
+                    <img
+                        src="/fabiola-icon.png"
+                        alt=""
+                        className="h-6 w-auto object-contain select-none"
+                        draggable={false}
+                    />
+                    <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.24em] text-[#111111]">
+                        Joyería · Fabricación · Reparación
+                    </p>
+                </footer>
+            </div>
+        );
+    }
 
     return (
         <div className={`theme-cared dark min-h-screen text-cared-ink flex flex-col items-center selection:bg-cared-red selection:text-white ${isPublicGate ? 'cared-track-gate justify-between' : 'cared-track-order'}`}>

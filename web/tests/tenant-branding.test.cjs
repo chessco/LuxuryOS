@@ -50,3 +50,14 @@ test('Estilo Fabiola theme uses light default, #FEB505 yellow selection with bla
     assert.match(settingsSrc, /Estilo Fabiola/);
     assert.match(settingsSrc, /#FEB505/);
 });
+
+test('PublicOrderTrack applies Fabiola tracking look and feel exclusively for Fabiola tenant', () => {
+    const trackSrc = fs.readFileSync(path.join(rootDir, 'web/src/pages/PublicOrderTrack.tsx'), 'utf8');
+    assert.ok(fs.existsSync(path.join(rootDir, 'web/public/fabiola-track-bg.jpg')));
+    assert.ok(fs.existsSync(path.join(rootDir, 'web/public/fabiola-icon.png')));
+    assert.ok(fs.existsSync(path.join(rootDir, 'web/public/fabiola-wordmark.png')));
+    assert.match(trackSrc, /branding\.slug === 'fabiola'/);
+    assert.match(trackSrc, /#FEB505/);
+    assert.match(trackSrc, /#FFF9ED/);
+    assert.match(trackSrc, /theme-cared dark/);
+});
