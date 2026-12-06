@@ -58,9 +58,7 @@ export default function LoginPage() {
                 {/* Logo corporativo original (655px) para conservar nitidez Retina en iPhone. */}
                 <div className="flex flex-col items-center justify-center pt-1 pb-6 sm:pb-8">
                     <div
-                        className={`flex w-full items-center justify-center rounded-[22px] px-6 py-5 shadow-[0_14px_28px_rgba(0,0,0,0.16)] sm:px-8 sm:py-6 ${
-                            branding.slug === 'fabiola' ? 'bg-[#FEB505]' : 'bg-black'
-                        }`}
+                        className="flex w-full items-center justify-center rounded-[22px] bg-black px-6 py-5 shadow-[0_14px_28px_rgba(0,0,0,0.16)] sm:px-8 sm:py-6"
                         style={!branding.logoUrl && branding.primaryColor ? { backgroundColor: branding.primaryColor } : undefined}
                     >
                         {branding.logoUrl ? (
@@ -69,7 +67,9 @@ export default function LoginPage() {
                                 alt={branding.name}
                                 width="655"
                                 height="310"
-                                className="h-auto w-[210px] max-w-full object-contain sm:w-[245px]"
+                                className={`h-auto w-[210px] max-w-full object-contain sm:w-[245px] ${
+                                    branding.logoUrl === '/fabiola-wordmark.png' ? 'invert' : ''
+                                }`}
                                 loading="eager"
                                 decoding="sync"
                             />
@@ -130,7 +130,11 @@ export default function LoginPage() {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="group relative w-full h-[55px] mt-[34px] bg-black text-white font-black rounded-[16px] hover:bg-zinc-800 transition-all flex items-center justify-center overflow-hidden active:scale-[0.98] disabled:opacity-50 shadow-xl"
+                        className={`group relative w-full h-[55px] mt-[34px] font-black rounded-[16px] transition-all flex items-center justify-center overflow-hidden active:scale-[0.98] disabled:opacity-50 shadow-xl ${
+                            branding.slug === 'fabiola'
+                                ? 'bg-[#FEB505] text-black hover:bg-[#e5a304]'
+                                : 'bg-black text-white hover:bg-zinc-800'
+                        }`}
                     >
                         <div className={`flex items-center gap-3 ${loading ? 'opacity-0' : 'opacity-100'} transition-opacity`}>
                             <span className="text-xs uppercase tracking-[0.3em]">Acceso Seguro</span>
@@ -138,7 +142,11 @@ export default function LoginPage() {
                         </div>
                         {loading && (
                             <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="size-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                                <div className={`size-5 border-2 rounded-full animate-spin ${
+                                    branding.slug === 'fabiola'
+                                        ? 'border-black/20 border-t-black'
+                                        : 'border-white/20 border-t-white'
+                                }`}></div>
                             </div>
                         )}
                     </button>
