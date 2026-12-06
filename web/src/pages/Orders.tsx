@@ -634,19 +634,10 @@ const Orders: React.FC = () => {
         setActiveId(null);
     };
 
-    const [searchQuery, setSearchQuery] = useState(() => urlQuery || initialSavedState?.searchQuery || '');
+    const [searchQuery, setSearchQuery] = useState(urlQuery);
 
     useEffect(() => {
-        if (urlQuery) {
-            setSearchQuery(urlQuery);
-        } else {
-            const saved = readSavedBoardState();
-            if (saved?.searchQuery) {
-                setSearchQuery(saved.searchQuery);
-            } else {
-                setSearchQuery('');
-            }
-        }
+        setSearchQuery(urlQuery || '');
     }, [urlQuery, effectiveOrderType]);
 
     useEffect(() => {
@@ -657,17 +648,15 @@ const Orders: React.FC = () => {
                 JSON.stringify({
                     activeFilter,
                     trafficLightFilter,
-                    searchQuery,
                 }),
             );
             const params = new URLSearchParams();
             params.set('type', effectiveOrderType);
-            if (searchQuery.trim()) params.set('q', searchQuery.trim());
             if (activeFilter !== null) params.set('filter', activeFilter);
             if (trafficLightFilter !== 'ALL') params.set('tl', trafficLightFilter);
             sessionStorage.setItem('orders_last_board_url', `/orders?${params.toString()}`);
         } catch {}
-    }, [orderType, effectiveOrderType, boardStateKey, activeFilter, trafficLightFilter, searchQuery]);
+    }, [orderType, effectiveOrderType, boardStateKey, activeFilter, trafficLightFilter]);
 
     // Apply search and filters
     const filteredOrders = React.useMemo(() => {
@@ -2909,11 +2898,13 @@ const SortableKanbanCard: React.FC<{ order: OrderMock, isBig?: boolean, onDelete
             <div
                 {...attributes}
                 {...listeners}
-                onClick={() =>
-                    navigate(`/orders/${order.id}`, {
-                        state: { backTo: `${kanbanLocation.pathname}${kanbanLocation.search}` },
-                    })
-                }
+                onClick={() => {
+                    let backTo = `${kanbanLocation.pathname}${kanbanLocation.search}`;
+                    try {
+                        backTo = sessionStorage.getItem('orders_last_board_url') || backTo;
+                    } catch {}
+                    navigate(`/orders/${order.id}`, { state: { backTo } });
+                }}
             >
                 <KanbanCard {...order} isBig={isBig} />
             </div>

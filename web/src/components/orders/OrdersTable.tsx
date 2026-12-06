@@ -322,7 +322,13 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                         {sortedOrders.map((order) => (
                             <tr
                                 key={order.id}
-                                onClick={() => navigate(`/orders/${order.id}`, { state: { backTo: `${window.location.pathname}${window.location.search}` } })}
+                                onClick={() => {
+                                    let backTo = `${window.location.pathname}${window.location.search}`;
+                                    try {
+                                        backTo = sessionStorage.getItem('orders_last_board_url') || backTo;
+                                    } catch {}
+                                    navigate(`/orders/${order.id}`, { state: { backTo } });
+                                }}
                                 className="group hover:bg-zinc-50 dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
                             >
                                 {/* 1. Pedido */}

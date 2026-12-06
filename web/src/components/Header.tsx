@@ -20,14 +20,6 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
     const [allOrders, setAllOrders] = useState<any[]>([]);
     const [isSearchIndexLoading, setIsSearchIndexLoading] = useState(true);
     const [headerSearch, setHeaderSearch] = useState('');
-
-    useEffect(() => {
-        if (location.pathname === '/orders') {
-            const params = new URLSearchParams(location.search);
-            const urlQ = params.get('q') || params.get('search') || '';
-            if (urlQ) setHeaderSearch(urlQ);
-        }
-    }, [location.pathname, location.search]);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [whatsappAlert, setWhatsappAlert] = useState<any | null>(null);
     // La alerta de WhatsApp sin conexión va siempre primero
@@ -262,27 +254,15 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
             if (!trimmed) return;
 
             if (matchingOrders.length === 1) {
-                const targetOrder = matchingOrders[0];
-                const searchBoardUrl = `/orders?type=${targetOrder.type || 'REPAIR'}&q=${encodeURIComponent(trimmed)}`;
-                try {
-                    sessionStorage.setItem('orders_last_board_url', searchBoardUrl);
-                } catch {}
-                navigate(`/orders/${targetOrder.id}`, { state: { backTo: searchBoardUrl } });
+                navigate(`/orders/${matchingOrders[0].id}`);
                 setIsSearchOpen(false);
+                setHeaderSearch('');
             } else if (matchingOrders.length > 0) {
                 const targetType = matchingOrders[0].type || 'REPAIR';
-                const targetUrl = `/orders?type=${targetType}&q=${encodeURIComponent(trimmed)}`;
-                try {
-                    sessionStorage.setItem('orders_last_board_url', targetUrl);
-                } catch {}
-                navigate(targetUrl);
+                navigate(`/orders?type=${targetType}&q=${encodeURIComponent(trimmed)}`);
                 setIsSearchOpen(false);
             } else {
-                const targetUrl = `/orders?q=${encodeURIComponent(trimmed)}`;
-                try {
-                    sessionStorage.setItem('orders_last_board_url', targetUrl);
-                } catch {}
-                navigate(targetUrl);
+                navigate(`/orders?q=${encodeURIComponent(trimmed)}`);
                 setIsSearchOpen(false);
             }
         } else if (e.key === 'Escape') {
@@ -415,15 +395,9 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                                             key={o.id}
                                             type="button"
                                             onClick={() => {
-                                                const qVal = headerSearch.trim();
-                                                const searchBoardUrl = qVal
-                                                    ? `/orders?type=${o.type || 'REPAIR'}&q=${encodeURIComponent(qVal)}`
-                                                    : `/orders?type=${o.type || 'REPAIR'}`;
-                                                try {
-                                                    sessionStorage.setItem('orders_last_board_url', searchBoardUrl);
-                                                } catch {}
                                                 setIsSearchOpen(false);
-                                                navigate(`/orders/${o.id}`, { state: { backTo: searchBoardUrl } });
+                                                setHeaderSearch('');
+                                                navigate(`/orders/${o.id}`);
                                             }}
                                             className="w-full text-left p-2.5 rounded-xl hover:bg-muted/60 border border-transparent hover:border-border transition-all flex items-center justify-between gap-3 cursor-pointer group touch-manipulation"
                                         >
@@ -474,11 +448,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                                     type="button"
                                     onClick={() => {
                                         const targetType = matchingOrders[0]?.type || 'REPAIR';
-                                        const targetUrl = `/orders?type=${targetType}&q=${encodeURIComponent(headerSearch.trim())}`;
-                                        try {
-                                            sessionStorage.setItem('orders_last_board_url', targetUrl);
-                                        } catch {}
-                                        navigate(targetUrl);
+                                        navigate(`/orders?type=${targetType}&q=${encodeURIComponent(headerSearch.trim())}`);
                                         setIsSearchOpen(false);
                                     }}
                                     className="w-full text-center py-2 text-[11px] font-bold text-indigo-500 hover:text-indigo-400 transition-colors cursor-pointer"

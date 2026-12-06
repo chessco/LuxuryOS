@@ -8,12 +8,11 @@ const ordersSrc = fs.readFileSync(path.join(webDir, 'src', 'pages', 'Orders.tsx'
 const headerSrc = fs.readFileSync(path.join(webDir, 'src', 'components', 'Header.tsx'), 'utf8');
 const detailSrc = fs.readFileSync(path.join(webDir, 'src', 'pages', 'OrderDetail.tsx'), 'utf8');
 
-test('OrderDetail conserva la búsqueda del tablero al volver en móvil y escritorio', () => {
+test('OrderDetail conserva los filtros del tablero sin guardar búsquedas al volver', () => {
     assert.match(ordersSrc, /orders_last_board_url/);
     assert.match(ordersSrc, /orders_board_state_/);
-    assert.match(headerSrc, /orders_last_board_url/);
+    assert.match(ordersSrc, /activeFilter,\s*trafficLightFilter/);
     assert.match(headerSrc, /onMouseDown=\{\(e\) => e\.preventDefault\(\)\}/);
-    assert.match(headerSrc, /navigate\(`\/orders\/\$\{o\.id\}`, \{ state: \{ backTo: searchBoardUrl \} \}\)/);
     assert.match(headerSrc, /location\.pathname\.startsWith\('\/orders\/'\)/);
     assert.match(headerSrc, /title="Regresar al tablero"/);
     assert.match(detailSrc, /orders_last_board_url/);
