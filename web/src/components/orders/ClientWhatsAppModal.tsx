@@ -246,6 +246,7 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
                             ) : (
                                 messages.map((msg) => {
                                     const isOutbound = msg.direction === 'OUTBOUND';
+                                    const isFailedSend = isOutbound && ['LOGGED', 'FAILED'].includes(String(msg.status || '').toUpperCase());
                                     const imgMatch = msg.content?.match(/(https?:\/\/[^\s]+\.(?:png|jpg|jpeg|webp)|https?:\/\/bwipjs-api[^\s]+|https?:\/\/api\.qrserver[^\s]+)/i);
                                     const mediaUrl = imgMatch ? imgMatch[0] : null;
                                     const textBody = mediaUrl ? msg.content.replace(mediaUrl, '').replace(/\n{3,}/g, '\n\n').trim() : msg.content;
@@ -255,7 +256,9 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
                                             <div className="max-w-[85%] sm:max-w-[75%] group relative">
                                                 <div
                                                     className={`px-5 py-3.5 rounded-2xl text-sm font-medium shadow-md ${
-                                                        isOutbound
+                                                        isFailedSend
+                                                            ? 'bg-rose-950/90 text-rose-50 border border-rose-500/40 rounded-tr-none'
+                                                            : isOutbound
                                                             ? 'bg-emerald-600 text-white rounded-tr-none'
                                                             : 'bg-background text-foreground rounded-tl-none border border-border'
                                                     }`}
@@ -278,10 +281,19 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
                                                         )}
                                                     </div>
                                                     <div
-                                                        className={`text-[8px] font-black uppercase tracking-tighter mt-1.5 flex items-center justify-end gap-1 ${
-                                                            isOutbound ? 'text-emerald-100' : 'text-muted-foreground'
+                                                        className={`text-[8px] font-black uppercase tracking-tighter mt-1.5 flex items-center justify-end gap-2 ${
+                                                            isFailedSend
+                                                                ? 'text-rose-200'
+                                                                : isOutbound
+                                                                ? 'text-emerald-100'
+                                                                : 'text-muted-foreground'
                                                         }`}
                                                     >
+                                                        {isFailedSend && (
+                                                            <span className="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-100">
+                                                                No enviado
+                                                            </span>
+                                                        )}
                                                         <span>
                                                             {msg.createdAt
                                                                 ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
