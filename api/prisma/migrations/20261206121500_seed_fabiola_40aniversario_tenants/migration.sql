@@ -13,22 +13,22 @@ WHERE `slug` = 'fabiola'
   AND NOT EXISTS (SELECT 1 FROM `TenantDomain` WHERE `domain` = 'fabiola.pitayacode.io')
 LIMIT 1;
 
-INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`)
-SELECT UUID(), `id`, 'atelier_name', 'Fabiola'
+INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`, `updatedAt`)
+SELECT UUID(), `id`, 'atelier_name', 'Fabiola', CURRENT_TIMESTAMP(3)
 FROM `Tenant`
 WHERE `slug` = 'fabiola'
   AND NOT EXISTS (SELECT 1 FROM `Setting` s WHERE s.`tenantId` = `Tenant`.`id` AND s.`key` = 'atelier_name')
 LIMIT 1;
 
-INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`)
-SELECT UUID(), `id`, 'business_name', 'Fabiola'
+INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`, `updatedAt`)
+SELECT UUID(), `id`, 'business_name', 'Fabiola', CURRENT_TIMESTAMP(3)
 FROM `Tenant`
 WHERE `slug` = 'fabiola'
   AND NOT EXISTS (SELECT 1 FROM `Setting` s WHERE s.`tenantId` = `Tenant`.`id` AND s.`key` = 'business_name')
 LIMIT 1;
 
-INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`)
-SELECT UUID(), `id`, 'brand_primary_color', '#0f172a'
+INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`, `updatedAt`)
+SELECT UUID(), `id`, 'brand_primary_color', '#0f172a', CURRENT_TIMESTAMP(3)
 FROM `Tenant`
 WHERE `slug` = 'fabiola'
   AND NOT EXISTS (SELECT 1 FROM `Setting` s WHERE s.`tenantId` = `Tenant`.`id` AND s.`key` = 'brand_primary_color')
@@ -49,22 +49,22 @@ WHERE `slug` = '40aniversario'
   AND NOT EXISTS (SELECT 1 FROM `TenantDomain` WHERE `domain` = '40aniversario.pitayacode.io')
 LIMIT 1;
 
-INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`)
-SELECT UUID(), `id`, 'atelier_name', '40 Aniversario'
+INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`, `updatedAt`)
+SELECT UUID(), `id`, 'atelier_name', '40 Aniversario', CURRENT_TIMESTAMP(3)
 FROM `Tenant`
 WHERE `slug` = '40aniversario'
   AND NOT EXISTS (SELECT 1 FROM `Setting` s WHERE s.`tenantId` = `Tenant`.`id` AND s.`key` = 'atelier_name')
 LIMIT 1;
 
-INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`)
-SELECT UUID(), `id`, 'business_name', '40 Aniversario'
+INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`, `updatedAt`)
+SELECT UUID(), `id`, 'business_name', '40 Aniversario', CURRENT_TIMESTAMP(3)
 FROM `Tenant`
 WHERE `slug` = '40aniversario'
   AND NOT EXISTS (SELECT 1 FROM `Setting` s WHERE s.`tenantId` = `Tenant`.`id` AND s.`key` = 'business_name')
 LIMIT 1;
 
-INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`)
-SELECT UUID(), `id`, 'brand_primary_color', '#b45309'
+INSERT INTO `Setting` (`id`, `tenantId`, `key`, `value`, `updatedAt`)
+SELECT UUID(), `id`, 'brand_primary_color', '#b45309', CURRENT_TIMESTAMP(3)
 FROM `Tenant`
 WHERE `slug` = '40aniversario'
   AND NOT EXISTS (SELECT 1 FROM `Setting` s WHERE s.`tenantId` = `Tenant`.`id` AND s.`key` = 'brand_primary_color')

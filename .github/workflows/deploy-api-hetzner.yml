@@ -58,6 +58,13 @@ jobs:
             status_code=0
             docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps api npx prisma migrate status > "$status_file" 2>&1 || status_code=$?
             cat "$status_file"
+            if grep -q '20261206121500_seed_fabiola_40aniversario_tenants' "$status_file" && grep -Eqi 'failed migration|migration.*failed' "$status_file"; then
+              echo "Resolviendo migración idempotente fallida 20261206121500_seed_fabiola_40aniversario_tenants..."
+              docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps api npx prisma migrate resolve --rolled-back "20261206121500_seed_fabiola_40aniversario_tenants"
+              status_code=0
+              docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps api npx prisma migrate status > "$status_file" 2>&1 || status_code=$?
+              cat "$status_file"
+            fi
             if [ "$status_code" -ne 0 ] && ! grep -qi 'not yet been applied' "$status_file"; then
               echo "Estado de migraciones inesperado. No se modifica la base de datos."
               exit 1
