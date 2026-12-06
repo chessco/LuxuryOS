@@ -41,6 +41,7 @@ import MostradorPermisos from './pages/MostradorPermisos';
 import InventarioVivo from './pages/InventarioVivo';
 import BannersOfertas from './pages/BannersOfertas';
 import WidgetsSettings from './pages/WidgetsSettings';
+import PrintersSettings from './pages/PrintersSettings';
 import Loyalty40Anniversary from './pages/Loyalty40Anniversary';
 
 const RoleRedirect = ({ children, allowedRoles, redirectTo }: { children: React.ReactNode, allowedRoles: string[], redirectTo: string }) => {
@@ -192,6 +193,11 @@ function App() {
                         <Route path="/settings/widgets" element={
                             <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/orders">
                                 <WidgetsSettings />
+                            </RoleRedirect>
+                        } />
+                        <Route path="/settings/printers" element={
+                            <RoleRedirect allowedRoles={['TENANT_ADMIN', 'SYSTEM_ADMIN']} redirectTo="/orders">
+                                <PrintersSettings />
                             </RoleRedirect>
                         } />
                         <Route path="/settings/users" element={
