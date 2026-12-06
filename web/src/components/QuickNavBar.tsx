@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTheme } from '../context/ThemeContext';
 
 interface QuickNavItem {
     name: string;
@@ -19,6 +20,7 @@ const QUICK_NAV_ITEMS: QuickNavItem[] = [
 
 export const QuickNavBar: React.FC = () => {
     const location = useLocation();
+    const { variant } = useTheme();
     const queryParams = new URLSearchParams(location.search);
     const currentType = queryParams.get('type') || (location.pathname === '/orders' ? 'REPAIR' : null);
 
@@ -47,13 +49,19 @@ export const QuickNavBar: React.FC = () => {
                                 to={item.path}
                                 className={`group relative flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-xs font-black uppercase tracking-wider transition-all duration-150 select-none whitespace-nowrap active:scale-95 shrink-0 ${
                                     active
-                                        ? 'bg-foreground text-background shadow-md ring-1 ring-foreground/20'
+                                        ? variant === 'fabiola'
+                                            ? 'bg-[#FEB505] text-black shadow-md ring-1 ring-[#FEB505]/40'
+                                            : 'bg-foreground text-background shadow-md ring-1 ring-foreground/20'
                                         : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/50 hover:border-border'
                                 }`}
                             >
                                 <span
                                     className={`material-symbols-outlined text-[18px] sm:text-[20px] transition-transform duration-150 group-hover:scale-110 ${
-                                        active ? 'text-background' : 'text-muted-foreground group-hover:text-foreground'
+                                        active
+                                            ? variant === 'fabiola'
+                                                ? 'text-black'
+                                                : 'text-background'
+                                            : 'text-muted-foreground group-hover:text-foreground'
                                     }`}
                                 >
                                     {item.icon}

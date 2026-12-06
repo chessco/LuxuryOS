@@ -206,9 +206,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
                     : '-translate-x-full hidden w-0 p-0 border-none overflow-hidden pointer-events-none'
                 }
             `}>
-                <div className="flex items-center justify-between mb-8 px-2 py-4">
+                <div className={`flex items-center mb-8 px-2 py-4 ${branding.slug === 'fabiola' ? 'relative justify-center' : 'justify-between'}`}>
                     {/* Logo corporativo (blanco): en temas claros se invierte a negro */}
-                    <h1 className="flex items-center">
+                    <h1 className={`flex items-center ${branding.slug === 'fabiola' ? 'justify-center' : ''}`}>
                         {branding.slug === 'fabiola' ? (
                             <img
                                 src="/fabiola-icon.png"
@@ -238,7 +238,12 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
                         )}
                     </h1>
                     {/* Close button for drawer */}
-                    <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-muted">
+                    <button
+                        onClick={onClose}
+                        className={`text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-muted ${
+                            branding.slug === 'fabiola' ? 'absolute right-2 top-1/2 -translate-y-1/2' : ''
+                        }`}
+                    >
                         <span className="material-symbols-outlined text-[20px]">close</span>
                     </button>
                 </div>
