@@ -858,7 +858,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
                                                         )}
                                                     </div>
                                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                                                        {steps.map((step, idx) => {
+                                                        {steps.map((step) => {
                                                             const isCurrent = step.id === currentRaw;
                                                             return (
                                                                 <button
@@ -866,13 +866,13 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
                                                                     type="button"
                                                                     disabled={isCurrent || isMovingWorkflow}
                                                                     onClick={() => handleAdminMoveWorkflow(step.id, step.label)}
-                                                                    className={`px-2.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all text-center ${
+                                                                    className={`px-2.5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all flex items-center justify-center text-center whitespace-nowrap ${
                                                                         isCurrent
                                                                             ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm cursor-default'
                                                                             : 'bg-background hover:bg-muted text-foreground border-border cursor-pointer active:scale-95 disabled:opacity-50'
                                                                     }`}
                                                                 >
-                                                                    {idx + 1}. {step.label}
+                                                                    {step.label}
                                                                 </button>
                                                             );
                                                         })}
