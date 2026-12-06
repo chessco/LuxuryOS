@@ -287,7 +287,9 @@ export class OrdersService {
       }
     }
 
-    const updateData: any = {};
+    const updateData: any = {
+      deliveredAt: isDeliveredTarget ? (order.deliveredAt || new Date()) : null,
+    };
     if (usesStatus) {
       updateData.status = effectiveTarget;
     } else {

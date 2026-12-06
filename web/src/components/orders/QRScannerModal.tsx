@@ -41,6 +41,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
     const [isClientHistoryOpen, setIsClientHistoryOpen] = useState(false);
     const [isDelivering, setIsDelivering] = useState(false);
     const [isReturning, setIsReturning] = useState(false);
+    const [isMovingWorkflow, setIsMovingWorkflow] = useState(false);
 
     // RF-03 & RF-04: Liquidar y Entregar en un solo escaneo + Consultar Pagos
     const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
@@ -60,6 +61,60 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
         return null;
     }, []);
     const isJoyero = user?.role === 'JOYERO' || String(user?.email || '').toLowerCase().includes('joyero');
+    const isTenantAdmin = user?.role === 'TENANT_ADMIN' || user?.role === 'SYSTEM_ADMIN';
+
+    const getWorkflowSteps = (order: any): Array<{ id: string; label: string }> => {
+        const orderType = String(order?.type || 'STANDARD').toUpperCase();
+        if (orderType === 'MANUFACTURE') {
+            return [
+                { id: 'RECEIVED', label: 'Recibido' },
+                { id: 'IN_PRODUCTION', label: 'En Taller' },
+                { id: 'READY_FOR_PICKUP', label: 'Terminado' },
+                { id: 'DELIVERED', label: 'Entregado' },
+            ];
+        }
+        if (orderType === 'REPAIR' || orderType === 'DESIGN' || orderType === 'LASER') {
+            return [
+                { id: 'RECEIVED', label: 'Recibido' },
+                { id: 'IN_REPAIR', label: 'En Taller' },
+                { id: 'REPAIR_COMPLETED', label: 'Terminado' },
+                { id: 'DELIVERED', label: 'Entregado' },
+            ];
+        }
+        if (orderType === 'LAYAWAY') {
+            return [
+                { id: 'LAYAWAY_OPEN', label: 'Apartado Abierto' },
+                { id: 'DELIVERED', label: 'Entregado' },
+            ];
+        }
+        return [
+            { id: 'INTERES_LEAD', label: 'Recibido' },
+            { id: 'COTIZACION_ENVIADA', label: 'Cotización' },
+            { id: 'APROBADO_ANTICIPO', label: 'Aprobado' },
+            { id: 'EN_PRODUCCION', label: 'En Taller' },
+            { id: 'CONTROL_CALIDAD', label: 'Calidad' },
+            { id: 'LISTO_ENTREGA', label: 'Terminado' },
+            { id: 'ENTREGADO_POSTVENTA', label: 'Entregado' },
+        ];
+    };
+
+    const handleAdminMoveWorkflow = async (targetStepId: string, targetLabel: string) => {
+        if (!foundOrder || isMovingWorkflow) return;
+        setIsMovingWorkflow(true);
+        setScanError(null);
+        setActionMessage(null);
+        try {
+            await OrdersService.moveOrder(foundOrder.id, targetStepId);
+            const refreshed = await OrdersService.getOrder(foundOrder.id);
+            setFoundOrder(refreshed);
+            setActionMessage(`Workflow actualizado a: ${targetLabel}`);
+            if (onOrderUpdated) onOrderUpdated();
+        } catch (err: any) {
+            setScanError(err?.response?.data?.message || 'No se pudo cambiar el paso del workflow.');
+        } finally {
+            setIsMovingWorkflow(false);
+        }
+    };
 
     // Synthesize short beep chime for scan success
     const playBeep = () => {
@@ -754,6 +809,79 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
 
                                 {/* Role Specific Action Buttons */}
                                 <div className="space-y-3">
+                                    {isTenantAdmin && (() => {
+                                        const steps = getWorkflowSteps(foundOrder);
+                                        const currentRaw = String(foundOrder.status || foundOrder.stage || '').toUpperCase();
+                                        const currentIdx = steps.findIndex((s) => s.id === currentRaw);
+                                        const nextStep = currentIdx >= 0 && currentIdx < steps.length - 1 ? steps[currentIdx + 1] : null;
+                                        const prevStep = currentIdx > 0 ? steps[currentIdx - 1] : null;
+                                        const currentLabel = currentIdx >= 0 ? steps[currentIdx].label : getStatusLabel(currentRaw);
+
+                                        return (
+                                            <div className="p-4 rounded-2xl border border-indigo-500/25 bg-indigo-500/5 space-y-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-indigo-500 text-[18px]">account_tree</span>
+                                                        <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+                                                            Control de Workflow (Admin)
+                                                        </span>
+                                                    </div>
+                                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30">
+                                                        Status actual: {currentLabel}
+                                                    </span>
+                                                </div>
+
+                                                {nextStep && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={isMovingWorkflow}
+                                                        onClick={() => handleAdminMoveWorkflow(nextStep.id, nextStep.label)}
+                                                        className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider shadow-md shadow-indigo-600/20 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        <span>{isMovingWorkflow ? 'Actualizando...' : `Avanzar al siguiente paso: ${nextStep.label}`}</span>
+                                                        <span className="material-symbols-outlined text-[18px]">trending_flat</span>
+                                                    </button>
+                                                )}
+
+                                                <div className="space-y-1.5">
+                                                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                                        <span>Mover a paso anterior o posterior</span>
+                                                        {prevStep && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={isMovingWorkflow}
+                                                                onClick={() => handleAdminMoveWorkflow(prevStep.id, prevStep.label)}
+                                                                className="text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer disabled:opacity-50"
+                                                            >
+                                                                ← Regresar a {prevStep.label}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                                        {steps.map((step, idx) => {
+                                                            const isCurrent = step.id === currentRaw;
+                                                            return (
+                                                                <button
+                                                                    key={step.id}
+                                                                    type="button"
+                                                                    disabled={isCurrent || isMovingWorkflow}
+                                                                    onClick={() => handleAdminMoveWorkflow(step.id, step.label)}
+                                                                    className={`px-2.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all text-center ${
+                                                                        isCurrent
+                                                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm cursor-default'
+                                                                            : 'bg-background hover:bg-muted text-foreground border-border cursor-pointer active:scale-95 disabled:opacity-50'
+                                                                    }`}
+                                                                >
+                                                                    {idx + 1}. {step.label}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
                                     <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-1">
                                         {isJoyero ? 'Acciones para Joyero' : 'Acciones de Mostrador'}
                                     </div>
