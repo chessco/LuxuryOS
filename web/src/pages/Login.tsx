@@ -133,7 +133,7 @@ export default function LoginPage() {
                         className={`group relative w-full h-[55px] mt-[34px] font-black rounded-[16px] transition-all flex items-center justify-center overflow-hidden active:scale-[0.98] disabled:opacity-50 shadow-xl ${
                             branding.slug === 'fabiola'
                                 ? 'bg-[#FEB505] text-black hover:bg-[#e5a304]'
-                                : 'bg-black text-white hover:bg-zinc-800'
+                                : 'bg-emerald-600 text-white hover:bg-emerald-700'
                         }`}
                     >
                         <div className={`flex items-center gap-3 ${loading ? 'opacity-0' : 'opacity-100'} transition-opacity`}>
@@ -151,12 +151,6 @@ export default function LoginPage() {
                         )}
                     </button>
                 </form>
-
-                <div className="mt-[21px] text-center">
-                    <p className="text-[9px] text-zinc-400 font-black uppercase tracking-[0.2em]">
-                        Encriptación de Grado Militar AES-256 Activa
-                    </p>
-                </div>
             </div>
         </div>
     );
