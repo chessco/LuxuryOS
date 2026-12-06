@@ -50,9 +50,18 @@ export const PublicOrderTrack: React.FC = () => {
 
     const digitInputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
+    const isDemoPreview = id?.toLowerCase() === 'demo' || id?.toLowerCase() === 'prueba';
+
     useEffect(() => {
         const checkOrderExists = async () => {
             if (!id) return;
+            if (isDemoPreview) {
+                setOrderExists(true);
+                setOrderCode('REP 29');
+                setInitialLoading(false);
+                setTimeout(() => digitInputRefs.current[0]?.focus(), 150);
+                return;
+            }
             try {
                 setInitialLoading(true);
                 setGlobalError(null);
@@ -77,6 +86,53 @@ export const PublicOrderTrack: React.FC = () => {
         if (e) e.preventDefault();
         if (phoneDigits.some((digit) => !digit)) {
             setVerifyError('Por favor ingresa los 4 dígitos completos.');
+            return;
+        }
+
+        if (isDemoPreview) {
+            setOrder({
+                orderCode: 'REP 29',
+                concept: 'REPARACIÓN',
+                pieceType: 'CADENA',
+                pieces: ['CADENA'],
+                statusLabel: 'TERMINADO',
+                createdAt: new Date().toISOString(),
+                deliveredAt: null,
+                laborCost: 450,
+                materialCost: 0,
+                totalAmount: 450,
+                paidAmount: 200,
+                balance: 250,
+                steps: [
+                    {
+                        id: 'received',
+                        label: 'RECIBIDO',
+                        description: 'Pieza recibida e ingresada al sistema en sucursal',
+                        icon: 'inventory_2',
+                        isCompleted: true,
+                        isCurrent: false,
+                        date: '03/11',
+                    },
+                    {
+                        id: 'workshop',
+                        label: 'EN TALLER',
+                        description: 'En proceso de reparación por nuestro equipo de joyeros',
+                        icon: 'handyman',
+                        isCompleted: true,
+                        isCurrent: false,
+                        date: '03/11',
+                    },
+                    {
+                        id: 'completed',
+                        label: 'TERMINADO',
+                        description: 'Tu pieza está lista para entrega en sucursal',
+                        icon: 'check_circle',
+                        isCompleted: true,
+                        isCurrent: true,
+                        date: '04/11',
+                    },
+                ],
+            });
             return;
         }
 

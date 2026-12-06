@@ -67,7 +67,12 @@ function applyDocumentBranding(branding: TenantBranding) {
         themeMeta.setAttribute('content', branding.primaryColor);
     }
 
-    const faviconUrl = branding.slug === 'fabiola' ? '/fabiola-icon.png' : branding.logoUrl;
+    const faviconUrl =
+        branding.slug === 'fabiola'
+            ? '/fabiola-icon.png'
+            : branding.slug === 'cared' || branding.logoUrl === '/cared-logo.png'
+            ? '/favicon.png'
+            : branding.logoUrl;
     if (faviconUrl) {
         const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
         if (iconLink) {
