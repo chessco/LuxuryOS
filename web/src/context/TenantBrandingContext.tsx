@@ -13,11 +13,11 @@ export interface TenantBranding {
 const KNOWN_HOST_DEFAULTS: Record<string, TenantBranding> = {
     'fabiola.pitayacode.io': {
         tenantId: null,
-        name: 'Fabiola',
+        name: 'Joyería Fabiola',
         slug: 'fabiola',
         domain: 'fabiola.pitayacode.io',
-        logoUrl: null,
-        primaryColor: '#0f172a',
+        logoUrl: '/fabiola-wordmark.png',
+        primaryColor: '#FEB505',
     },
     '40aniversario.pitayacode.io': {
         tenantId: null,
@@ -67,10 +67,11 @@ function applyDocumentBranding(branding: TenantBranding) {
         themeMeta.setAttribute('content', branding.primaryColor);
     }
 
-    if (branding.logoUrl) {
+    const faviconUrl = branding.slug === 'fabiola' ? '/fabiola-icon.png' : branding.logoUrl;
+    if (faviconUrl) {
         const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
         if (iconLink) {
-            iconLink.href = branding.logoUrl;
+            iconLink.href = faviconUrl;
         }
     }
 }
@@ -98,12 +99,13 @@ export const TenantBrandingProvider: React.FC<{ children: React.ReactNode }> = (
                 params: hostname ? { domain: hostname } : undefined,
             });
             if (data && typeof data.name === 'string') {
+                const defaultLogo = data.slug === 'fabiola' ? '/fabiola-wordmark.png' : null;
                 const next: TenantBranding = {
                     tenantId: data.tenantId ?? null,
                     name: data.name,
                     slug: data.slug ?? null,
                     domain: data.domain || hostname,
-                    logoUrl: data.logoUrl ?? null,
+                    logoUrl: data.logoUrl ?? defaultLogo,
                     primaryColor: data.primaryColor || '#e01520',
                 };
                 setBranding(next);

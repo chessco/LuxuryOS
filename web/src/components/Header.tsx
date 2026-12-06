@@ -320,7 +320,11 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                             alt={atelierName}
                             width={655}
                             height={310}
-                            className="h-7 sm:h-11 w-auto select-none invert dark:invert-0"
+                            className={
+                                branding.logoUrl === '/fabiola-wordmark.png'
+                                    ? 'h-5 sm:h-7 w-auto select-none dark:invert'
+                                    : 'h-7 sm:h-11 w-auto select-none invert dark:invert-0'
+                            }
                             draggable={false}
                         />
                     ) : (

@@ -58,7 +58,9 @@ export default function LoginPage() {
                 {/* Logo corporativo original (655px) para conservar nitidez Retina en iPhone. */}
                 <div className="flex flex-col items-center justify-center pt-1 pb-6 sm:pb-8">
                     <div
-                        className="flex w-full items-center justify-center rounded-[22px] bg-black px-6 py-5 shadow-[0_14px_28px_rgba(0,0,0,0.16)] sm:px-8 sm:py-6"
+                        className={`flex w-full items-center justify-center rounded-[22px] px-6 py-5 shadow-[0_14px_28px_rgba(0,0,0,0.16)] sm:px-8 sm:py-6 ${
+                            branding.slug === 'fabiola' ? 'bg-[#FEB505]' : 'bg-black'
+                        }`}
                         style={!branding.logoUrl && branding.primaryColor ? { backgroundColor: branding.primaryColor } : undefined}
                     >
                         {branding.logoUrl ? (

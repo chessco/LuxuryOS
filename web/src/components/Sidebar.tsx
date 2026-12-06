@@ -215,7 +215,11 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
                                 alt={atelierName}
                                 width={655}
                                 height={310}
-                                className="h-14 w-auto select-none invert dark:invert-0"
+                                className={
+                                    branding.logoUrl === '/fabiola-wordmark.png'
+                                        ? 'h-8 w-auto select-none dark:invert'
+                                        : 'h-14 w-auto select-none invert dark:invert-0'
+                                }
                                 draggable={false}
                             />
                         ) : (
