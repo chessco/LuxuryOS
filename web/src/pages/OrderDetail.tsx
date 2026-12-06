@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { OrdersService } from '../services/orders.service';
 import { UsersService } from '../services/users.service';
@@ -22,6 +22,7 @@ import { resolveMediaUrl } from '../services/api';
 const OrderDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const user = React.useMemo(() => {
         try {
             const raw = localStorage.getItem('user');
@@ -641,7 +642,7 @@ const OrderDetail: React.FC = () => {
     const headerBtn = 'inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95';
     const headerBtnNeutral = `${headerBtn} bg-card border-border text-muted-foreground hover:text-foreground hover:border-indigo-500/50 shadow-sm`;
 
-    const backToBoardUrl = React.useMemo(() => {
+    const backToBoardUrl = (() => {
         const stateBack = (location.state as any)?.backTo;
         if (typeof stateBack === 'string' && stateBack.startsWith('/orders')) return stateBack;
         try {
@@ -649,7 +650,7 @@ const OrderDetail: React.FC = () => {
             if (saved && saved.startsWith('/orders')) return saved;
         } catch {}
         return order?.type ? `/orders?type=${encodeURIComponent(order.type)}` : '/orders';
-    }, [location.state, order?.type]);
+    })();
 
     return (
         <div className="flex-1 flex flex-col h-full">
