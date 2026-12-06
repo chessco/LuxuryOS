@@ -901,7 +901,11 @@ const Orders: React.FC = () => {
                                 {!isJoyero && (
                                     <button
                                         onClick={() => setIsModalOpen(true)}
-                                        className="flex items-center gap-1.5 sm:gap-2 bg-foreground text-background px-3.5 sm:px-5 lg:px-6 py-2.5 lg:py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95"
+                                        className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 lg:px-6 py-2.5 lg:py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 ${
+                                            variant === 'fabiola'
+                                                ? 'bg-[#FEB505] text-black hover:bg-[#e5a304]'
+                                                : 'bg-foreground text-background'
+                                        }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px] sm:text-[20px]">add</span>
                                         <span>{newButtonLabel}</span>
@@ -945,7 +949,9 @@ const Orders: React.FC = () => {
                                         onClick={() => setActiveFilter(isActive ? null : f)}
                                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-all border shadow-sm whitespace-nowrap ${
                                             isActive
-                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-md font-black shadow-emerald-600/20'
+                                                ? variant === 'fabiola'
+                                                    ? 'bg-[#FEB505] text-black border-[#FEB505] shadow-md font-black shadow-[#FEB505]/25'
+                                                    : 'bg-emerald-600 text-white border-emerald-600 shadow-md font-black shadow-emerald-600/20'
                                                 : 'bg-muted text-muted-foreground border-transparent hover:bg-muted/80 hover:text-foreground'
                                         }`}
                                     >

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import api from '../services/api';
 
-const ThemeOption: React.FC<{ id: 'pitaya' | 'notion' | 'cared', name: string, desc: string, previewClass: string }> = ({ id, name, desc, previewClass }) => {
+const ThemeOption: React.FC<{ id: 'pitaya' | 'notion' | 'cared' | 'fabiola', name: string, desc: string, previewClass: string }> = ({ id, name, desc, previewClass }) => {
     const { variant, setVariant } = useTheme();
     const isActive = variant === id;
 
@@ -134,7 +134,7 @@ const SettingsPage: React.FC = () => {
                         )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                         <ThemeOption
                             id="pitaya"
                             name="Estilo Pitaya"
@@ -152,6 +152,12 @@ const SettingsPage: React.FC = () => {
                             name="Estilo Cared"
                             desc="Corporativo oscuro. Negro profundo con acentos dorados."
                             previewClass="bg-[#0b0b0c] border-t-4 border-t-[#c9a24b]"
+                        />
+                        <ThemeOption
+                            id="fabiola"
+                            name="Estilo Fabiola"
+                            desc="Claro corporativo. Fondo blanco, selección amarillo #FEB505 con texto negro y tipografía Aileron."
+                            previewClass="bg-white border-t-4 border-t-[#FEB505]"
                         />
                     </div>
                 </div>

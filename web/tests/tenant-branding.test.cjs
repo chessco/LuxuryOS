@@ -35,3 +35,18 @@ test('Hetzner multi-tenant web deployment is configured without removing Hosting
     assert.match(deploySrc, /deploy-web-hostinger\.yml/);
     assert.match(deploySrc, /deploy-web-hetzner\.yml/);
 });
+
+test('Estilo Fabiola theme uses light default, #FEB505 yellow selection with black text, and Aileron font', () => {
+    const cssSrc = fs.readFileSync(path.join(rootDir, 'web/src/index.css'), 'utf8');
+    const themeCtxSrc = fs.readFileSync(path.join(rootDir, 'web/src/context/ThemeContext.tsx'), 'utf8');
+    const settingsSrc = fs.readFileSync(path.join(rootDir, 'web/src/pages/Settings.tsx'), 'utf8');
+    const htmlSrc = fs.readFileSync(path.join(rootDir, 'web/index.html'), 'utf8');
+
+    assert.match(htmlSrc, /fonts\.cdnfonts\.com\/css\/aileron/);
+    assert.match(cssSrc, /\.theme-fabiola\b/);
+    assert.match(cssSrc, /font-family:\s*'Aileron'/);
+    assert.match(themeCtxSrc, /fabiola\.pitayacode\.io/);
+    assert.match(themeCtxSrc, /'fabiola'/);
+    assert.match(settingsSrc, /Estilo Fabiola/);
+    assert.match(settingsSrc, /#FEB505/);
+});

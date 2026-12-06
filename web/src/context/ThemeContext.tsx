@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-type ThemeVariant = 'pitaya' | 'notion' | 'cared';
+type ThemeVariant = 'pitaya' | 'notion' | 'cared' | 'fabiola';
 type ThemeMode = 'light' | 'dark';
 
 interface ThemeContextType {
@@ -13,11 +13,22 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+function getDefaultVariantForHost(): ThemeVariant {
+    if (typeof window !== 'undefined' && window.location.hostname.toLowerCase() === 'fabiola.pitayacode.io') {
+        return 'fabiola';
+    }
+    return 'cared';
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [variant, setVariant] = useState<ThemeVariant>(() => {
+    const [variant, setVariantState] = useState<ThemeVariant>(() => {
+        const isFabiolaHost = typeof window !== 'undefined' && window.location.hostname.toLowerCase() === 'fabiola.pitayacode.io';
+        const manualChoice = localStorage.getItem('theme-variant-manual');
+        if (isFabiolaHost && !manualChoice) {
+            return 'fabiola';
+        }
         const saved = localStorage.getItem('theme-variant') as ThemeVariant;
-        // Cared es el tema por defecto; quien ya eligió otro estilo conserva su elección
-        return (saved && ['pitaya', 'notion', 'cared'].includes(saved)) ? saved : 'cared';
+        return (saved && ['pitaya', 'notion', 'cared', 'fabiola'].includes(saved)) ? saved : getDefaultVariantForHost();
     });
 
     const [mode, setMode] = useState<ThemeMode>(() => {
@@ -26,12 +37,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return 'light';
     });
 
+    const setVariant = (next: ThemeVariant) => {
+        try {
+            localStorage.setItem('theme-variant-manual', next);
+        } catch {}
+        setVariantState(next);
+    };
+
     useEffect(() => {
         const root = window.document.documentElement;
         // Remove all possible theme classes
-        root.classList.remove('light', 'dark', 'theme-pitaya', 'theme-notion', 'theme-cared');
+        root.classList.remove('light', 'dark', 'theme-pitaya', 'theme-notion', 'theme-cared', 'theme-fabiola');
 
-        // Cared es un tema oscuro único: siempre se pinta en oscuro sin tocar el modo guardado
+        // Cared es un tema oscuro único; Fabiola, Pitaya y Notion respetan el modo claro/oscuro (claro por default)
         const effectiveMode = variant === 'cared' ? 'dark' : mode;
         root.classList.add(effectiveMode);
         root.classList.add(`theme-${variant}`);
