@@ -8,6 +8,7 @@ export interface GoldQuoteConfig {
     pricingMode: GoldPricingMode;
     primaryKarat: GoldKarat;
     marginPercent: number;
+    centenarioDiscountPercent: number;
     marginFixedMxn: number;
     exchangeRateAdjustmentMxn: number;
     manualPricesMxn: Record<GoldKarat, number>;
@@ -29,6 +30,7 @@ export interface GoldMarketSnapshot {
 }
 
 export const TROY_OUNCE_GRAMS = 31.1034768;
+export const CENTENARIO_PURITY = 21.6 / 24; // Ley 900
 export const GOLD_CONFIG_SETTING_KEY = 'gold_quote_config';
 export const MARKET_CACHE_KEY = 'gold_quote_market_cache';
 export const GOLD_CONFIG_EVENT = 'gold-quote-config-updated';
@@ -45,6 +47,7 @@ export const DEFAULT_GOLD_CONFIG: GoldQuoteConfig = {
     pricingMode: 'MARGIN_PERCENT',
     primaryKarat: '14K',
     marginPercent: 8,
+    centenarioDiscountPercent: 10,
     marginFixedMxn: 85,
     exchangeRateAdjustmentMxn: 1,
     manualPricesMxn: {
@@ -106,6 +109,16 @@ export function computeWorkshopKaratPrices(
     }, {} as Record<GoldKarat, number>);
 }
 
+/** Calcula el precio de compra del Centenario (21.6K · Ley 900) aplicando su descuento propio sobre el spot 24K. */
+export function computeCentenarioWorkshopPrice(market24kPrice: number, centenarioDiscountPercent: number): number {
+    const safeMarket24k = Number.isFinite(market24kPrice) && market24kPrice > 0 ? market24kPrice : 0;
+    const rawPct = Number.isFinite(Number(centenarioDiscountPercent))
+        ? Number(centenarioDiscountPercent)
+        : DEFAULT_GOLD_CONFIG.centenarioDiscountPercent;
+    const pct = Math.min(100, Math.max(0, rawPct));
+    return Number((safeMarket24k * CENTENARIO_PURITY * (1 - pct / 100)).toFixed(2));
+}
+
 /** Calcula proporcionalmente 10K, 14K y 18K desde un precio base 24K. */
 export function deriveManualKaratsFrom24K(price24k: number): Record<GoldKarat, number> {
     const safe24 = Number.isFinite(price24k) && price24k > 0 ? price24k : 0;
@@ -136,6 +149,9 @@ export function parseGoldConfig(raw: unknown): GoldQuoteConfig {
             pricingMode,
             primaryKarat,
             marginPercent: Number.isFinite(Number(p.marginPercent)) ? Number(p.marginPercent) : DEFAULT_GOLD_CONFIG.marginPercent,
+            centenarioDiscountPercent: Number.isFinite(Number(p.centenarioDiscountPercent))
+                ? Math.min(100, Math.max(0, Number(p.centenarioDiscountPercent)))
+                : DEFAULT_GOLD_CONFIG.centenarioDiscountPercent,
             marginFixedMxn: Number.isFinite(Number(p.marginFixedMxn)) ? Number(p.marginFixedMxn) : DEFAULT_GOLD_CONFIG.marginFixedMxn,
             exchangeRateAdjustmentMxn: Number.isFinite(Number(p.exchangeRateAdjustmentMxn))
                 ? Math.max(0, Number(p.exchangeRateAdjustmentMxn))
@@ -188,8 +204,10 @@ export interface PublicGoldQuoteResponse {
     enabled: boolean;
     primaryKarat: GoldKarat;
     workshopPricesMxn: Record<GoldKarat, number>;
+    centenarioWorkshopPriceMxn?: number;
     source: 'live' | 'cached' | 'fallback';
     fetchedAt: string;
+    comment?: string;
 }
 
 export async function loadPublicGoldQuoteFromServer(): Promise<PublicGoldQuoteResponse | null> {
@@ -205,6 +223,10 @@ export async function loadPublicGoldQuoteFromServer(): Promise<PublicGoldQuoteRe
                 '18K': Number(data.workshopPricesMxn['18K']) || DEFAULT_GOLD_CONFIG.manualPricesMxn['18K'],
                 '24K': Number(data.workshopPricesMxn['24K']) || DEFAULT_GOLD_CONFIG.manualPricesMxn['24K'],
             },
+            centenarioWorkshopPriceMxn:
+                Number(data.centenarioWorkshopPriceMxn) > 0
+                    ? Number(data.centenarioWorkshopPriceMxn)
+                    : undefined,
             source: data.source || 'live',
             fetchedAt: data.fetchedAt || new Date().toISOString(),
             comment: typeof data.comment === 'string' ? data.comment.trim() : '',

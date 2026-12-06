@@ -81,12 +81,16 @@ test('GoldQuoteWidget places Centenario (21.6K · Ley 900) between 18K and 24K w
   assert.ok(!goldWidgetSource.includes("label: 'Centenario'"), 'Centenario must not be in the grams preset row');
   assert.match(goldWidgetSource, /onClick=\{\(\) => setCalcGrams\(grams\)\}/);
   assert.match(goldWidgetSource, /grid-cols-5/);
-  assert.match(goldWidgetSource, /CENTENARIO_PURITY = 21\.6 \/ 24/);
+  assert.match(goldUtilsSource, /CENTENARIO_PURITY = 21\.6 \/ 24/);
   const idx18k = goldWidgetSource.indexOf("(['10K', '14K', '18K']");
   const idxCent = goldWidgetSource.indexOf('title="Centenario (21.6K · Ley 900)"');
   const idx24k = goldWidgetSource.indexOf("onClick={(e) => handleSelectKarat('24K', e)}");
   assert.ok(idx18k > 0 && idxCent > idx18k && idx24k > idxCent, 'Centenario must appear between 18K and 24K');
   assert.match(goldWidgetSource, /label: 'Centenario 21\.6K \(Ley 900\)'/);
+  assert.match(goldUtilsSource, /centenarioDiscountPercent:\s*10/);
+  assert.match(goldUtilsSource, /function computeCentenarioWorkshopPrice/);
+  assert.match(goldWidgetSource, /Descuento Centenario \(21\.6K\) sobre spot \(%\):/);
+  assert.match(goldWidgetSource, /computeCentenarioWorkshopPrice\(marketPrices\['24K'\], config\.centenarioDiscountPercent\)/);
   assert.match(goldWidgetSource, /isCentenarioSelected \? '21\.6K' : selectedKarat/);
 });
 

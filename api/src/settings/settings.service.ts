@@ -8,6 +8,7 @@ interface GoldQuoteConfig {
   pricingMode: 'MARGIN_PERCENT' | 'MARGIN_FIXED' | 'MANUAL';
   primaryKarat: GoldKarat;
   marginPercent: number;
+  centenarioDiscountPercent: number;
   marginFixedMxn: number;
   exchangeRateAdjustmentMxn: number;
   manualPricesMxn: Record<GoldKarat, number>;
@@ -20,6 +21,7 @@ export interface PublicGoldQuote {
   enabled: boolean;
   primaryKarat: GoldKarat;
   workshopPricesMxn: Record<GoldKarat, number>;
+  centenarioWorkshopPriceMxn?: number;
   source: 'live' | 'cached' | 'fallback';
   fetchedAt: string;
   comment?: string;
@@ -27,6 +29,7 @@ export interface PublicGoldQuote {
 
 const GOLD_CONFIG_KEY = 'gold_quote_config';
 const TROY_OUNCE_GRAMS = 31.1034768;
+const CENTENARIO_PURITY = 21.6 / 24;
 const GOLD_PURITY: Record<GoldKarat, number> = {
   '10K': 10 / 24,
   '14K': 14 / 24,
@@ -38,6 +41,7 @@ const DEFAULT_GOLD_CONFIG: GoldQuoteConfig = {
   pricingMode: 'MARGIN_PERCENT',
   primaryKarat: '14K',
   marginPercent: 8,
+  centenarioDiscountPercent: 10,
   marginFixedMxn: 85,
   exchangeRateAdjustmentMxn: 1,
   manualPricesMxn: { '10K': 790, '14K': 1105, '18K': 1420, '24K': 1895 },
@@ -78,6 +82,9 @@ export class SettingsService {
         pricingMode,
         primaryKarat,
         marginPercent: Number.isFinite(Number(parsed.marginPercent)) ? Number(parsed.marginPercent) : DEFAULT_GOLD_CONFIG.marginPercent,
+        centenarioDiscountPercent: Number.isFinite(Number(parsed.centenarioDiscountPercent))
+          ? Math.min(100, Math.max(0, Number(parsed.centenarioDiscountPercent)))
+          : DEFAULT_GOLD_CONFIG.centenarioDiscountPercent,
         marginFixedMxn: Number.isFinite(Number(parsed.marginFixedMxn)) ? Number(parsed.marginFixedMxn) : DEFAULT_GOLD_CONFIG.marginFixedMxn,
         exchangeRateAdjustmentMxn: Number.isFinite(Number(parsed.exchangeRateAdjustmentMxn))
           ? Math.max(0, Number(parsed.exchangeRateAdjustmentMxn))
@@ -189,10 +196,15 @@ export class SettingsService {
         return [key, Number(price.toFixed(2))];
       }),
     ) as Record<GoldKarat, number>;
+    const centenarioDiscount = Math.min(100, Math.max(0, config.centenarioDiscountPercent));
+    const centenarioWorkshopPriceMxn = Number(
+      (market24k * CENTENARIO_PURITY * (1 - centenarioDiscount / 100)).toFixed(2),
+    );
     const quote: PublicGoldQuote = {
       enabled: config.enabled,
       primaryKarat: config.primaryKarat,
       workshopPricesMxn,
+      centenarioWorkshopPriceMxn,
       source,
       fetchedAt: new Date().toISOString(),
       comment: config.comment || '',

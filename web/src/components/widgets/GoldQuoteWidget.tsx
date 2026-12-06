@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
+    CENTENARIO_PURITY,
+    computeCentenarioWorkshopPrice,
     computeMarketKaratPrices,
     computePurchaseExchangeRate,
     computeWorkshopKaratPrices,
@@ -59,6 +61,11 @@ export const GoldQuoteAdminControls: React.FC<GoldQuoteAdminControlsProps> = ({
     const draftWorkshopPrices = useMemo(
         () => computeWorkshopKaratPrices(draftPurchaseBasePrices, draftConfig),
         [draftPurchaseBasePrices, draftConfig],
+    );
+
+    const draftCentenarioWorkshopPrice = useMemo(
+        () => computeCentenarioWorkshopPrice(draftPurchaseBasePrices['24K'], draftConfig.centenarioDiscountPercent),
+        [draftPurchaseBasePrices, draftConfig.centenarioDiscountPercent],
     );
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -256,6 +263,30 @@ export const GoldQuoteAdminControls: React.FC<GoldQuoteAdminControlsProps> = ({
                 </div>
             )}
 
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2.5">
+                <label className="text-xs font-bold text-foreground">
+                    Descuento Centenario (21.6K) sobre spot (%):
+                </label>
+                <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    value={draftConfig.centenarioDiscountPercent}
+                    onChange={(e) =>
+                        setDraftConfig((prev) => ({
+                            ...prev,
+                            centenarioDiscountPercent: Math.min(100, Math.max(0, Number(e.target.value))),
+                        }))
+                    }
+                    className="w-28 rounded-xl border border-border bg-background px-3 py-2 text-sm font-black text-foreground outline-none focus:border-indigo-500 tabular-nums"
+                />
+                <span className="text-[11px] text-muted-foreground">
+                    Solo Centenario (Spot - %):{' '}
+                    <strong className="text-foreground">{formatMxn(draftCentenarioWorkshopPrice, 2)}/g</strong>
+                </span>
+            </div>
+
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/70 bg-background/80 px-3 py-2.5">
                 <label className="text-xs font-bold text-foreground">Ajuste al tipo de cambio (restar MXN):</label>
                 <input
@@ -379,12 +410,16 @@ export const GoldQuoteWidget: React.FC = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [calcGrams, setCalcGrams] = useState<string>('5');
     const [serverWorkshopPrices, setServerWorkshopPrices] = useState<Record<GoldKarat, number> | null>(null);
+    const [serverCentenarioWorkshopPrice, setServerCentenarioWorkshopPrice] = useState<number | null>(null);
     const [serverComment, setServerComment] = useState<string | null>(null);
 
     const syncPublicQuote = useCallback(async () => {
         const publicQuote = await loadPublicGoldQuoteFromServer();
         if (publicQuote?.workshopPricesMxn) {
             setServerWorkshopPrices(publicQuote.workshopPricesMxn);
+        }
+        if (typeof publicQuote?.centenarioWorkshopPriceMxn === 'number') {
+            setServerCentenarioWorkshopPrice(publicQuote.centenarioWorkshopPriceMxn);
         }
         if (typeof publicQuote?.comment === 'string') {
             setServerComment(publicQuote.comment);
@@ -418,6 +453,9 @@ export const GoldQuoteWidget: React.FC = () => {
             }
             if (mounted && publicQuote?.workshopPricesMxn) {
                 setServerWorkshopPrices(publicQuote.workshopPricesMxn);
+            }
+            if (mounted && typeof publicQuote?.centenarioWorkshopPriceMxn === 'number') {
+                setServerCentenarioWorkshopPrice(publicQuote.centenarioWorkshopPriceMxn);
             }
             if (mounted && typeof publicQuote?.comment === 'string') {
                 setServerComment(publicQuote.comment);
@@ -453,6 +491,9 @@ export const GoldQuoteWidget: React.FC = () => {
                     }
                     if (publicQuote?.workshopPricesMxn) {
                         setServerWorkshopPrices(publicQuote.workshopPricesMxn);
+                    }
+                    if (typeof publicQuote?.centenarioWorkshopPriceMxn === 'number') {
+                        setServerCentenarioWorkshopPrice(publicQuote.centenarioWorkshopPriceMxn);
                     }
                     if (typeof publicQuote?.comment === 'string') {
                         setServerComment(publicQuote.comment);
@@ -492,8 +533,9 @@ export const GoldQuoteWidget: React.FC = () => {
         return null;
     }
 
-    const CENTENARIO_PURITY = 21.6 / 24; // Ley 900
-    const centenarioWorkshopPrice = Number((workshopPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
+    const centenarioWorkshopPrice =
+        serverCentenarioWorkshopPrice ??
+        computeCentenarioWorkshopPrice(marketPrices['24K'], config.centenarioDiscountPercent);
     const centenarioMarketPrice = Number((marketPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
     const activeKaratLabel = isCentenarioSelected ? '21.6K' : selectedKarat;
     const activeWorkshopPrice = isCentenarioSelected ? centenarioWorkshopPrice : workshopPrices[selectedKarat];
