@@ -158,8 +158,12 @@
     }
 
     .font-fabiola-display {
-        font-family: 'Desire Pro', 'Bodoni Moda', Georgia, serif;
-        letter-spacing: -0.02em;
+        font-family: 'Desire Pro', 'Playfair Display', Georgia, serif;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        display: inline-block;
+        transform: scaleX(0.84);
+        transform-origin: center;
     }
 
     .font-fabiola-sans {

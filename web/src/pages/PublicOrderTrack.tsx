@@ -214,16 +214,23 @@ export const PublicOrderTrack: React.FC = () => {
     if (isFabiola) {
         return (
             <div
-                className="font-fabiola-sans min-h-screen text-[#111111] flex flex-col items-center justify-between px-5 py-8 sm:py-10 selection:bg-black selection:text-[#FEB505]"
-                style={{
-                    backgroundColor: '#FEB505',
-                    backgroundImage: "url('/fabiola-track-bg.jpg')",
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                }}
+                className="font-fabiola-sans relative min-h-screen overflow-hidden text-[#111111] flex flex-col items-center justify-between px-5 py-8 sm:py-10 selection:bg-black selection:text-[#FEB505]"
+                style={{ backgroundColor: '#FEB505' }}
             >
+                {/* Fondo texturizado centrado sin deformar la marca de agua f en escritorio */}
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none fixed inset-0 mx-auto max-w-[540px] opacity-95"
+                    style={{
+                        backgroundImage: "url('/fabiola-track-bg.jpg')",
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        maskImage: 'linear-gradient(to right, transparent, black 12%, black 88%, transparent)',
+                        WebkitMaskImage: 'linear-gradient(to right, transparent, black 12%, black 88%, transparent)',
+                    }}
+                />
                 {/* Header */}
-                <header className="flex flex-col items-center gap-3 pt-1">
+                <header className="relative z-10 flex flex-col items-center gap-3 pt-1">
                     <img
                         src="/fabiola-icon.png"
                         alt="Joyería Fabiola"
@@ -241,7 +248,7 @@ export const PublicOrderTrack: React.FC = () => {
                 </header>
 
                 {/* Main Content */}
-                <main className="w-full max-w-[440px] my-auto py-6">
+                <main className="relative z-10 w-full max-w-[440px] my-auto py-6">
                     {initialLoading ? (
                         <div className="bg-[#FFF9ED] rounded-[24px] p-10 text-center shadow-xl flex flex-col items-center gap-4">
                             <div className="size-9 rounded-full border-2 border-[#111111] border-t-transparent animate-spin" />
@@ -321,7 +328,7 @@ export const PublicOrderTrack: React.FC = () => {
                                 <button
                                     type="submit"
                                     disabled={verifying || phoneDigits.some((digit) => !digit)}
-                                    className="w-full py-3.5 px-6 rounded-xl bg-black text-white text-xs font-semibold uppercase tracking-[0.16em] flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer transition-transform active:scale-[0.99]"
+                                    className="w-full py-3.5 px-6 rounded-xl bg-black text-white text-xs font-semibold uppercase tracking-[0.16em] flex items-center justify-center gap-2 shadow-lg disabled:cursor-not-allowed cursor-pointer transition-transform active:scale-[0.99]"
                                 >
                                     {verifying ? (
                                         <span>Verificando...</span>
@@ -488,7 +495,7 @@ export const PublicOrderTrack: React.FC = () => {
                 </main>
 
                 {/* Footer */}
-                <footer className="flex flex-col items-center gap-2 pb-1 text-center">
+                <footer className="relative z-10 flex flex-col items-center gap-2 pb-1 text-center">
                     <img
                         src="/fabiola-icon.png"
                         alt=""
