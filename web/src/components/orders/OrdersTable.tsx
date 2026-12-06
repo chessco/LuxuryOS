@@ -286,10 +286,10 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
 
     const HeaderTh: React.FC<{ label: string, sortKey: string, align?: 'left' | 'right' }> = ({ label, sortKey, align = 'left' }) => (
         <th
-            className={`px-6 py-5 text-${align} group/th cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-white/[0.02] transition-colors`}
+            className={`px-2.5 py-3 md:px-5 md:py-5 text-${align} group/th cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-white/[0.02] transition-colors`}
             onClick={() => requestSort(sortKey)}
         >
-            <div className={`flex items-center gap-2 ${align === 'right' ? 'justify-end' : ''}`}>
+            <div className={`flex items-center gap-1 md:gap-2 ${align === 'right' ? 'justify-end' : ''}`}>
                 <span className="text-zinc-400 dark:text-zinc-500 text-[10px] font-black uppercase tracking-widest">{label}</span>
                 {getSortIcon(sortKey)}
             </div>
@@ -301,9 +301,9 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
     };
 
     return (
-        <div className="w-full px-4 overflow-hidden transition-colors">
-            <div className="bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-900 rounded-[32px] overflow-x-auto custom-scrollbar backdrop-blur-sm shadow-sm dark:shadow-2xl transition-colors">
-                <table className="w-full border-collapse min-w-[950px]">
+        <div className="w-full px-1 sm:px-4 overflow-hidden transition-colors">
+            <div className="bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-900 rounded-2xl sm:rounded-[32px] overflow-x-auto custom-scrollbar backdrop-blur-sm shadow-sm dark:shadow-2xl transition-colors">
+                <table className="w-full border-collapse min-w-[680px] md:min-w-[950px]">
                     <thead>
                         <tr className="border-b border-zinc-100 dark:border-zinc-800/50 bg-zinc-50 dark:bg-zinc-900/60 transition-colors">
                             <HeaderTh label="Pedido" sortKey="id" />
@@ -315,23 +315,23 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                             <HeaderTh label="Prioridad" sortKey="priority" />
                             <HeaderTh label="Asignado a" sortKey="jeweler" />
                             <HeaderTh label="Mano de Obra" sortKey="laborCost" />
-                            {isSystemAdmin && <th className="px-6 py-5 w-14"></th>}
+                            {isSystemAdmin && <th className="px-2.5 py-3 md:px-5 md:py-5 w-14"></th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-50 dark:divide-zinc-800/30">
                         {sortedOrders.map((order) => (
                             <tr
                                 key={order.id}
-                                onClick={() => navigate(`/orders/${order.id}`)}
+                                onClick={() => navigate(`/orders/${order.id}`, { state: { backTo: `${window.location.pathname}${window.location.search}` } })}
                                 className="group hover:bg-zinc-50 dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
                             >
                                 {/* 1. Pedido */}
-                                <td className="px-6 py-5">
+                                <td className="px-2.5 py-3 md:px-5 md:py-5">
                                     <span className="text-zinc-900 dark:text-white text-xs font-black tracking-wider uppercase transition-colors">{order.orderCode || formatOrderCode(order)}</span>
                                 </td>
 
                                 {/* 2. Cliente */}
-                                <td className="px-6 py-5">
+                                <td className="px-2.5 py-3 md:px-5 md:py-5">
                                     <div className="flex items-center gap-2.5">
                                         <div className={`size-7 rounded-full flex items-center justify-center text-[9px] font-black border border-zinc-100 dark:border-zinc-800 transition-colors ${order.initialsColor || 'bg-zinc-50 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'}`}>
                                             {order.initials}
@@ -355,13 +355,13 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                                 </td>
 
                                 {/* 3. Descripción */}
-                                <td className="px-6 py-5">
+                                <td className="px-2.5 py-3 md:px-5 md:py-5">
                                     <span className="text-zinc-800 dark:text-zinc-200 text-xs font-bold transition-colors">{order.description || order.item}</span>
                                 </td>
 
                                 {/* 4. Estado */}
                                 <td
-                                    className="px-6 py-5"
+                                    className="px-2.5 py-3 md:px-5 md:py-5"
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     {(() => {
@@ -443,7 +443,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                                 </td>
 
                                 {/* 5. Semáforo de Fechas (RF-03) */}
-                                <td className="px-6 py-5" onClick={stopPropagationTouch}>
+                                <td className="px-2.5 py-3 md:px-5 md:py-5" onClick={stopPropagationTouch}>
                                     {(() => {
                                         const traffic = getTrafficLight(order);
                                         if (traffic.color === 'RED') {
@@ -492,7 +492,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
 
                                 {/* 6. Fecha Entrega */}
                                 <td
-                                    className="px-6 py-5"
+                                    className="px-2.5 py-3 md:px-5 md:py-5"
                                     onClick={stopPropagationTouch}
                                     onTouchStart={stopPropagationTouch}
                                     onTouchEnd={stopPropagationTouch}
@@ -539,7 +539,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
 
                                 {/* 7. Prioridad */}
                                 <td
-                                    className="px-6 py-5"
+                                    className="px-2.5 py-3 md:px-5 md:py-5"
                                     onClick={stopPropagationTouch}
                                     onTouchStart={stopPropagationTouch}
                                     onTouchEnd={stopPropagationTouch}
@@ -576,7 +576,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                                 </td>
 
                                 {/* 8. Asignado a */}
-                                <td className="px-6 py-5">
+                                <td className="px-2.5 py-3 md:px-5 md:py-5">
                                     <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                                         <span className="material-symbols-outlined text-[15px] text-indigo-500">assignment_ind</span>
                                         <span>{displayAssignedUser(order.jeweler || order.specifications?.assignedTo || order.specifications?.assignedJeweler)}</span>
@@ -584,13 +584,13 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({ orders, activeFilter, 
                                 </td>
 
                                 {/* 9. Mano de Obra */}
-                                <td className="px-6 py-5">
+                                <td className="px-2.5 py-3 md:px-5 md:py-5">
                                     <span className="text-zinc-900 dark:text-white font-black text-xs tracking-tight transition-colors">{order.laborCost || order.value}</span>
                                 </td>
 
                                 {isSystemAdmin && (
                                     <td
-                                        className="px-8 py-6 text-center"
+                                        className="px-2.5 py-3 md:px-6 md:py-5 text-center"
                                         onClick={stopPropagationTouch}
                                         onTouchStart={stopPropagationTouch}
                                         onTouchEnd={stopPropagationTouch}
