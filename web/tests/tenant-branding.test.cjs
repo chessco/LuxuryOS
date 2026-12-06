@@ -14,6 +14,8 @@ const deploySrc = fs.readFileSync(path.join(rootDir, '.github/workflows/deploy-p
 
 test('TenantBrandingContext fetches /auth/tenant-branding and supports Fabiola, 40 Aniversario, and Cared', () => {
     assert.match(contextSrc, /\/auth\/tenant-branding/);
+    assert.match(contextSrc, /\/auth\/switch-tenant/);
+    assert.match(contextSrc, /tenant_manual_override/);
     assert.match(contextSrc, /fabiola\.pitayacode\.io/);
     assert.match(contextSrc, /40aniversario\.pitayacode\.io/);
     assert.match(appSrc, /TenantBrandingProvider/);

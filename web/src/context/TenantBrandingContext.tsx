@@ -113,6 +113,40 @@ export const TenantBrandingProvider: React.FC<{ children: React.ReactNode }> = (
                 } catch {
                     // ignore storage errors
                 }
+
+                // Si SYSTEM_ADMIN tiene un token previo de otro tenant y no eligió otro manualmente,
+                // alinear automáticamente el tenant activo al del dominio actual (ej. Fabiola).
+                try {
+                    const token = localStorage.getItem('token');
+                    const rawUser = localStorage.getItem('user');
+                    const manualOverride = sessionStorage.getItem('tenant_manual_override');
+                    const autoAlignedKey = `tenant_auto_aligned:${hostname}:${next.tenantId}`;
+                    if (
+                        token &&
+                        rawUser &&
+                        next.tenantId &&
+                        !manualOverride &&
+                        !sessionStorage.getItem(autoAlignedKey)
+                    ) {
+                        const parsedUser = JSON.parse(rawUser);
+                        if (parsedUser?.role === 'SYSTEM_ADMIN' && parsedUser?.tenantId !== next.tenantId) {
+                            sessionStorage.setItem(autoAlignedKey, '1');
+                            const switchRes = await api.post('/auth/switch-tenant', {
+                                tenantId: next.tenantId,
+                            });
+                            if (switchRes.data?.access_token) {
+                                localStorage.setItem('token', switchRes.data.access_token);
+                            }
+                            if (switchRes.data?.user) {
+                                localStorage.setItem('user', JSON.stringify(switchRes.data.user));
+                            }
+                            window.location.reload();
+                            return;
+                        }
+                    }
+                } catch {
+                    // ignore auto-switch errors
+                }
             }
         } catch {
             // Keep hostname fallback when offline or API unreachable

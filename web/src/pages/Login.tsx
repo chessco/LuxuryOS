@@ -38,6 +38,9 @@ export default function LoginPage() {
             localStorage.setItem("token", access_token);
             localStorage.setItem("user", JSON.stringify(user));
             localStorage.setItem("sidebar_open", "false");
+            try {
+                sessionStorage.removeItem('tenant_manual_override');
+            } catch {}
 
             setLoading(false);
             navigate("/orders?type=REPAIR");

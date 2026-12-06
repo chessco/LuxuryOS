@@ -49,6 +49,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             if (res.data?.user) {
                 localStorage.setItem('user', JSON.stringify(res.data.user));
             }
+            try {
+                sessionStorage.setItem('tenant_manual_override', targetTenantId);
+            } catch {}
             window.location.reload();
         } catch {
             setSwitchingTenant(false);
