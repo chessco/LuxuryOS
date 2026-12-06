@@ -144,6 +144,7 @@ const normalizeSearchText = (text: string) =>
         .trim();
 
 const DELIVERED_COLUMN: Column = { id: 'DELIVERED', name: 'Entregado', color: 'bg-emerald-600' };
+const boardMemoryCache: Record<string, any[]> = {};
 
 const Orders: React.FC = () => {
     const navigate = useNavigate();
@@ -282,7 +283,13 @@ const Orders: React.FC = () => {
 
     const fetchBoard = async () => {
         try {
-            setIsLoading(true);
+            const cached = boardMemoryCache[effectiveOrderType];
+            if (cached && cached.length > 0) {
+                setOrders(cached);
+                setIsLoading(false);
+            } else {
+                setIsLoading(true);
+            }
             const data = await OrdersService.getBoard(effectiveOrderType);
 
             const rawOrders: any[] = [];
@@ -361,6 +368,7 @@ const Orders: React.FC = () => {
             // Default sort flattenOrders numerically by sequence number descending so newest is at the top
             flattenOrders.sort((a, b) => (b.sequenceNumber || 0) - (a.sequenceNumber || 0));
 
+            boardMemoryCache[effectiveOrderType] = flattenOrders;
             setOrders(flattenOrders);
         } catch (error) {
             console.error("Error fetching board:", error);
@@ -380,7 +388,9 @@ const Orders: React.FC = () => {
 
     useEffect(() => {
         fetchBoard();
-        fetchClients();
+        if (!isJoyero && clients.length === 0) {
+            fetchClients();
+        }
     }, [orderType]);
 
     const handleCreateOrder = async (newOrder: any, idempotencyKey: string) => {

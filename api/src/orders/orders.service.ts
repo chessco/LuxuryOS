@@ -149,8 +149,35 @@ export class OrdersService {
       groupingField = 'stage';
     }
 
+    const stripBase64FromSpecs = (input: any): any => {
+      if (input === null || input === undefined) return input;
+      if (typeof input === 'string') {
+        if (input.startsWith('data:image/') || (input.length > 4096 && input.startsWith('data:'))) {
+          return undefined;
+        }
+        return input;
+      }
+      if (Array.isArray(input)) {
+        return input.map(stripBase64FromSpecs).filter((item) => item !== undefined);
+      }
+      if (typeof input === 'object') {
+        const out: Record<string, any> = {};
+        for (const [k, v] of Object.entries(input)) {
+          const cleaned = stripBase64FromSpecs(v);
+          if (cleaned !== undefined) out[k] = cleaned;
+        }
+        return out;
+      }
+      return input;
+    };
+
+    const lightweightOrders = orders.map((o: any) => ({
+      ...o,
+      specifications: stripBase64FromSpecs(o.specifications),
+    }));
+
     const columns = Object.values(groupingEnum).reduce((acc: any, key: any) => {
-      acc[key] = orders
+      acc[key] = lightweightOrders
         .filter((o: any) => o[groupingField] === key)
         .sort(
           (a: any, b: any) =>
