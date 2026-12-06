@@ -77,17 +77,17 @@ test('GoldQuoteWidget separates Seller purchase calculator from Admin market/dis
   assert.match(goldWidgetSource, /\{isAdmin && \(/);
 });
 
-test('GoldQuoteWidget places Centenario (21.5K) between 18K and 24K without a duplicate gram preset', () => {
+test('GoldQuoteWidget places Centenario (21.6K · Ley 900) between 18K and 24K without a duplicate gram preset', () => {
   assert.ok(!goldWidgetSource.includes("label: 'Centenario'"), 'Centenario must not be in the grams preset row');
   assert.match(goldWidgetSource, /onClick=\{\(\) => setCalcGrams\(grams\)\}/);
   assert.match(goldWidgetSource, /grid-cols-5/);
-  assert.match(goldWidgetSource, /CENTENARIO_PURITY = 21\.5 \/ 24/);
+  assert.match(goldWidgetSource, /CENTENARIO_PURITY = 21\.6 \/ 24/);
   const idx18k = goldWidgetSource.indexOf("(['10K', '14K', '18K']");
-  const idxCent = goldWidgetSource.indexOf('title="Centenario (21.5K)"');
+  const idxCent = goldWidgetSource.indexOf('title="Centenario (21.6K · Ley 900)"');
   const idx24k = goldWidgetSource.indexOf("onClick={(e) => handleSelectKarat('24K', e)}");
   assert.ok(idx18k > 0 && idxCent > idx18k && idx24k > idxCent, 'Centenario must appear between 18K and 24K');
-  assert.match(goldWidgetSource, /label: 'Centenario 21\.5K'/);
-  assert.match(goldWidgetSource, /isCentenarioSelected \? '21\.5K' : selectedKarat/);
+  assert.match(goldWidgetSource, /label: 'Centenario 21\.6K \(Ley 900\)'/);
+  assert.match(goldWidgetSource, /isCentenarioSelected \? '21\.6K' : selectedKarat/);
 });
 
 test('WidgetDock hosts GoldQuoteWidget, respects visibility, and supports extensible widgets', () => {

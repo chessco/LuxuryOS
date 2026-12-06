@@ -492,10 +492,10 @@ export const GoldQuoteWidget: React.FC = () => {
         return null;
     }
 
-    const CENTENARIO_PURITY = 21.5 / 24;
+    const CENTENARIO_PURITY = 21.6 / 24; // Ley 900
     const centenarioWorkshopPrice = Number((workshopPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
     const centenarioMarketPrice = Number((marketPrices['24K'] * CENTENARIO_PURITY).toFixed(2));
-    const activeKaratLabel = isCentenarioSelected ? '21.5K' : selectedKarat;
+    const activeKaratLabel = isCentenarioSelected ? '21.6K' : selectedKarat;
     const activeWorkshopPrice = isCentenarioSelected ? centenarioWorkshopPrice : workshopPrices[selectedKarat];
     const activeMarketPrice = isCentenarioSelected ? centenarioMarketPrice : marketPrices[selectedKarat];
     const spotMxnOz = market.spotMxnOz && market.spotMxnOz > 0 ? market.spotMxnOz : market.spotUsdOz * market.usdMxn;
@@ -644,7 +644,7 @@ export const GoldQuoteWidget: React.FC = () => {
                     </p>
                 )}
 
-                {/* Fila inferior: Selector táctil rápido 10K / 14K / 18K / Centenario (21.5K) / 24K */}
+                {/* Fila inferior: Selector táctil rápido 10K / 14K / 18K / Centenario (21.6K · Ley 900) / 24K */}
                 <div className="grid grid-cols-5 gap-1">
                     {(['10K', '14K', '18K'] as GoldKarat[]).map((karat) => {
                         const isActive = !isCentenarioSelected && karat === selectedKarat;
@@ -672,7 +672,7 @@ export const GoldQuoteWidget: React.FC = () => {
                             e.stopPropagation();
                             setIsCentenarioSelected(true);
                         }}
-                        title="Centenario (21.5K)"
+                        title="Centenario (21.6K · Ley 900)"
                         className={`flex flex-col items-center justify-center rounded-xl py-1 px-1 text-center transition-all cursor-pointer border min-w-0 ${
                             isCentenarioSelected
                                 ? 'bg-amber-500/15 border-amber-500/50 text-amber-700 dark:text-amber-300 shadow-2xs'
@@ -954,7 +954,7 @@ export const GoldQuoteWidget: React.FC = () => {
                                                 })),
                                                 {
                                                     key: 'CENTENARIO',
-                                                    label: 'Centenario 21.5K',
+                                                    label: 'Centenario 21.6K (Ley 900)',
                                                     fineness: '.896',
                                                     mkt: centenarioMarketPrice,
                                                     wrk: centenarioWorkshopPrice,
