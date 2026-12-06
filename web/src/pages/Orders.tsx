@@ -904,7 +904,7 @@ const Orders: React.FC = () => {
                                         className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 lg:px-6 py-2.5 lg:py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 ${
                                             variant === 'fabiola'
                                                 ? 'bg-[#FEB505] text-black hover:bg-[#e5a304]'
-                                                : 'bg-foreground text-background'
+                                                : 'bg-emerald-600 text-white hover:bg-emerald-700'
                                         }`}
                                     >
                                         <span className="material-symbols-outlined text-[18px] sm:text-[20px]">add</span>

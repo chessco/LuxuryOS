@@ -310,9 +310,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
 
                                     const activeClass = variant === 'fabiola'
                                         ? 'bg-[#FEB505] text-black font-bold shadow-md'
-                                        : variant === 'pitaya'
-                                            ? 'bg-foreground text-background shadow-xl scale-[1.02]'
-                                            : 'bg-black/5 dark:bg-white/5 text-foreground font-semibold'; // Notion style: clean, flat, subtle
+                                        : 'bg-emerald-600 text-white font-bold shadow-md';
 
                                     const inactiveClass = 'text-sidebar-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground';
 

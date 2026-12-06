@@ -51,7 +51,7 @@ export const QuickNavBar: React.FC = () => {
                                     active
                                         ? variant === 'fabiola'
                                             ? 'bg-[#FEB505] text-black shadow-md ring-1 ring-[#FEB505]/40'
-                                            : 'bg-foreground text-background shadow-md ring-1 ring-foreground/20'
+                                            : 'bg-emerald-600 text-white shadow-md ring-1 ring-emerald-500/30'
                                         : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/50 hover:border-border'
                                 }`}
                             >
@@ -60,7 +60,7 @@ export const QuickNavBar: React.FC = () => {
                                         active
                                             ? variant === 'fabiola'
                                                 ? 'text-black'
-                                                : 'text-background'
+                                                : 'text-white'
                                             : 'text-muted-foreground group-hover:text-foreground'
                                     }`}
                                 >
