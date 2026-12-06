@@ -209,7 +209,16 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
                 <div className="flex items-center justify-between mb-8 px-2 py-4">
                     {/* Logo corporativo (blanco): en temas claros se invierte a negro */}
                     <h1 className="flex items-center">
-                        {branding.logoUrl ? (
+                        {branding.slug === 'fabiola' ? (
+                            <img
+                                src="/fabiola-icon.png"
+                                alt={atelierName}
+                                width={655}
+                                height={310}
+                                className="h-11 w-auto select-none dark:invert"
+                                draggable={false}
+                            />
+                        ) : branding.logoUrl ? (
                             <img
                                 src={branding.logoUrl}
                                 alt={atelierName}
