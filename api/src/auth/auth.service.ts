@@ -4,12 +4,151 @@ import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 
+const DEFAULT_CARED_BRANDING = {
+  tenantId: null as string | null,
+  name: 'CARED',
+  slug: 'cared',
+  domain: 'cared.pitayacode.io',
+  logoUrl: '/cared-logo.png' as string | null,
+  primaryColor: '#e01520',
+};
+
+const KNOWN_FALLBACK_BRANDING: Record<string, typeof DEFAULT_CARED_BRANDING> = {
+  'fabiola.pitayacode.io': {
+    tenantId: null,
+    name: 'Fabiola',
+    slug: 'fabiola',
+    domain: 'fabiola.pitayacode.io',
+    logoUrl: null,
+    primaryColor: '#0f172a',
+  },
+  '40aniversario.pitayacode.io': {
+    tenantId: null,
+    name: '40 Aniversario',
+    slug: '40aniversario',
+    domain: '40aniversario.pitayacode.io',
+    logoUrl: null,
+    primaryColor: '#b45309',
+  },
+};
+
+export function normalizeDomainHost(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return null;
+  try {
+    const withProto = trimmed.includes('://') ? trimmed : `https://${trimmed}`;
+    const host = new URL(withProto).hostname.toLowerCase();
+    return host || null;
+  } catch {
+    const cleaned = trimmed.replace(/^https?:\/\//, '').split('/')[0].split(':')[0].trim();
+    return cleaned || null;
+  }
+}
+
 @Injectable()
 export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
   ) {}
+
+  extractRequestDomain(req: any, explicitDomain?: string): string | null {
+    const explicit = normalizeDomainHost(explicitDomain);
+    if (explicit) return explicit;
+
+    const originHost = normalizeDomainHost(req?.headers?.origin);
+    if (originHost) return originHost;
+
+    const refererHost = normalizeDomainHost(req?.headers?.referer);
+    if (refererHost) return refererHost;
+
+    const forwarded = normalizeDomainHost(
+      Array.isArray(req?.headers?.['x-forwarded-host'])
+        ? req.headers['x-forwarded-host'][0]
+        : req?.headers?.['x-forwarded-host'],
+    );
+    if (forwarded && forwarded !== 'luxury-api.pitayacode.io') return forwarded;
+
+    const host = normalizeDomainHost(req?.headers?.host);
+    if (host && host !== 'luxury-api.pitayacode.io') return host;
+    return null;
+  }
+
+  async resolveTenantByDomain(domain: string | null) {
+    const normalized = normalizeDomainHost(domain);
+    if (!normalized) return null;
+    return this.prisma.tenant.findFirst({
+      where: {
+        OR: [
+          { domain: normalized },
+          { domains: { some: { domain: normalized } } },
+        ],
+      },
+      select: { id: true, name: true, slug: true, domain: true },
+    });
+  }
+
+  async getTenantBranding(domain: string | null) {
+    const normalized = normalizeDomainHost(domain);
+    const tenant = await this.resolveTenantByDomain(normalized);
+    if (tenant) {
+      const settingsRows = await this.prisma.setting.findMany({
+        where: {
+          tenantId: tenant.id,
+          key: {
+            in: [
+              'atelier_name',
+              'business_name',
+              'business_logo',
+              'logo_url',
+              'brand_primary_color',
+              'primary_color',
+            ],
+          },
+        },
+        select: { key: true, value: true },
+      });
+      const settings = settingsRows.reduce((acc, row) => {
+        if (row.value && row.value.trim()) acc[row.key] = row.value.trim();
+        return acc;
+      }, {} as Record<string, string>);
+
+      const isCared =
+        tenant.slug === 'cared' ||
+        normalized === 'luxuryos.pitayacode.io' ||
+        normalized === 'cared.pitayacode.io';
+
+      return {
+        tenantId: tenant.id,
+        name: settings.atelier_name || settings.business_name || tenant.name,
+        slug: tenant.slug || (isCared ? 'cared' : null),
+        domain: tenant.domain || normalized,
+        logoUrl: settings.business_logo || settings.logo_url || (isCared ? '/cared-logo.png' : null),
+        primaryColor:
+          settings.brand_primary_color ||
+          settings.primary_color ||
+          (isCared ? '#e01520' : '#0f172a'),
+      };
+    }
+
+    if (normalized && KNOWN_FALLBACK_BRANDING[normalized]) {
+      return KNOWN_FALLBACK_BRANDING[normalized];
+    }
+
+    return {
+      ...DEFAULT_CARED_BRANDING,
+      domain: normalized || DEFAULT_CARED_BRANDING.domain,
+    };
+  }
+
+  async assertUserAllowedForDomain(user: { tenantId: string; role?: string }, domain: string | null) {
+    if (!domain || user?.role === Role.SYSTEM_ADMIN) return;
+    const mappedTenant = await this.resolveTenantByDomain(domain);
+    if (mappedTenant && mappedTenant.id !== user.tenantId) {
+      throw new ForbiddenException('Tu cuenta no pertenece a este dominio.');
+    }
+  }
 
   async validateUser(email: string, pass: string): Promise<any> {
     const normalizedEmail = email.trim().toLowerCase();

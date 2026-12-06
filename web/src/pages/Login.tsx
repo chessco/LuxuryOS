@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 
 export default function LoginPage() {
+    const { branding } = useTenantBranding();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [email, setEmail] = useState('');
@@ -52,16 +54,25 @@ export default function LoginPage() {
             <div className="w-full max-w-[420px] bg-white p-[34px] sm:p-[42px] rounded-[34px] border border-zinc-200/80 shadow-[0_21px_55px_rgba(0,0,0,0.06)] flex flex-col transition-all">
                 {/* Logo corporativo original (655px) para conservar nitidez Retina en iPhone. */}
                 <div className="flex flex-col items-center justify-center pt-1 pb-6 sm:pb-8">
-                    <div className="flex w-full items-center justify-center rounded-[22px] bg-black px-6 py-5 shadow-[0_14px_28px_rgba(0,0,0,0.16)] sm:px-8 sm:py-6">
-                        <img
-                            src="/cared-logo.png"
-                            alt="CARED"
-                            width="655"
-                            height="310"
-                            className="h-auto w-[210px] max-w-full object-contain sm:w-[245px]"
-                            loading="eager"
-                            decoding="sync"
-                        />
+                    <div
+                        className="flex w-full items-center justify-center rounded-[22px] bg-black px-6 py-5 shadow-[0_14px_28px_rgba(0,0,0,0.16)] sm:px-8 sm:py-6"
+                        style={!branding.logoUrl && branding.primaryColor ? { backgroundColor: branding.primaryColor } : undefined}
+                    >
+                        {branding.logoUrl ? (
+                            <img
+                                src={branding.logoUrl}
+                                alt={branding.name}
+                                width="655"
+                                height="310"
+                                className="h-auto w-[210px] max-w-full object-contain sm:w-[245px]"
+                                loading="eager"
+                                decoding="sync"
+                            />
+                        ) : (
+                            <span className="text-2xl sm:text-3xl font-black tracking-[0.18em] uppercase text-white text-center">
+                                {branding.name}
+                            </span>
+                        )}
                     </div>
                 </div>
 

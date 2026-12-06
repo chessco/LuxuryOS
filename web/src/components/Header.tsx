@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import QRScannerModal from './orders/QRScannerModal';
 import { useTheme } from '../context/ThemeContext';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 import { OrdersService } from '../services/orders.service';
 import { NotificationsService } from '../services/notifications.service';
 import { formatOrderCode } from '../pages/Orders';
@@ -13,6 +14,7 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
     const navigate = useNavigate();
     const { mode, toggleMode } = useTheme();
+    const { branding } = useTenantBranding();
     const [isQRScannerOpen, setIsQRScannerOpen] = useState(false);
     const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -34,7 +36,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
     const userEmail = user.email || '';
     const userRole = String(user.role || '').toUpperCase();
     const atelierSettings = JSON.parse(localStorage.getItem('atelier_settings') || '{}');
-    const atelierName = (atelierSettings.name || 'CARED').toUpperCase();
+    const atelierName = (atelierSettings.name || branding.name || 'LuxuryOS').toUpperCase();
 
     // Close popovers on click outside or escape
     useEffect(() => {
@@ -312,15 +314,20 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                     </button>
                 )}
                 <Link to="/orders?type=REPAIR" className="flex items-center self-center pl-0.5 sm:pl-2 pr-1 sm:pr-3 cursor-pointer" aria-label={atelierName}>
-                    {/* Logo corporativo (blanco): en temas claros se invierte a negro */}
-                    <img
-                        src="/cared-logo.png"
-                        alt={atelierName}
-                        width={655}
-                        height={310}
-                        className="h-7 sm:h-11 w-auto select-none invert dark:invert-0"
-                        draggable={false}
-                    />
+                    {branding.logoUrl ? (
+                        <img
+                            src={branding.logoUrl}
+                            alt={atelierName}
+                            width={655}
+                            height={310}
+                            className="h-7 sm:h-11 w-auto select-none invert dark:invert-0"
+                            draggable={false}
+                        />
+                    ) : (
+                        <span className="text-sm sm:text-base font-black tracking-[0.16em] uppercase text-foreground select-none">
+                            {atelierName}
+                        </span>
+                    )}
                 </Link>
             </div>
 

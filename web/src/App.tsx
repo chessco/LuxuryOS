@@ -28,6 +28,7 @@ import PublicOrderTrack from './pages/PublicOrderTrack';
 import PublicQueueTrack from './pages/PublicQueueTrack';
 import RBACSettings from './pages/RBACSettings';
 import { ThemeProvider } from './context/ThemeContext';
+import { TenantBrandingProvider } from './context/TenantBrandingContext';
 import Quotes from './pages/Quotes';
 import PublicQuote from './pages/PublicQuote';
 import InventoryOperations from './pages/InventoryOperations';
@@ -74,8 +75,9 @@ function App() {
     const defaultRoute = "/orders?type=REPAIR";
 
     return (
-        <ThemeProvider>
-            <Router>
+        <TenantBrandingProvider>
+            <ThemeProvider>
+                <Router>
                 <Routes>
                     {/* Public Routes */}
                     <Route path="/login" element={<Login />} />
@@ -235,6 +237,7 @@ function App() {
                 </Routes>
             </Router>
         </ThemeProvider>
+        </TenantBrandingProvider>
     );
 }
 

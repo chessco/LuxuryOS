@@ -1929,7 +1929,14 @@ export class OrdersService {
     }
 
     const trackToken = generateTrackToken(order.id);
-    const trackingUrl = `https://luxuryos.pitayacode.io/track/${trackToken}`;
+    const tenantRecord = await (this.prisma as any).tenant?.findUnique?.({
+      where: { id: tenantId },
+      select: { domain: true },
+    });
+    const publicOrigin = tenantRecord?.domain
+      ? `https://${tenantRecord.domain.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`
+      : 'https://luxuryos.pitayacode.io';
+    const trackingUrl = `${publicOrigin}/track/${trackToken}`;
     const settings = await this.prisma.setting.findMany({
       where: { tenantId },
     });

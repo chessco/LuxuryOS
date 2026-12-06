@@ -40,7 +40,10 @@ export class NotificationService {
       'business_name',
       'CARED',
     );
-    const trackingUrl = `https://luxuryos.pitayacode.io/q/${qrToken}`;
+    const publicOrigin =
+      (await (this.settingsService as any).getTenantPublicOrigin?.(tenantId)) ||
+      'https://luxuryos.pitayacode.io';
+    const trackingUrl = `${publicOrigin}/q/${qrToken}`;
     const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(trackingUrl)}`;
 
     const message = `👋 ¡Hola ${name}!

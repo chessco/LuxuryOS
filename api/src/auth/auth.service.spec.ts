@@ -83,3 +83,83 @@ describe('AuthService.validateUser', () => {
     });
   });
 });
+
+describe('AuthService multi-tenant domain branding and login guard', () => {
+  const prisma: any = {
+    tenant: { findFirst: jest.fn() },
+    setting: { findMany: jest.fn() },
+  };
+  const service = new AuthService(prisma, {} as any);
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('extracts domain from Origin header before Host', () => {
+    const domain = service.extractRequestDomain({
+      headers: {
+        origin: 'https://fabiola.pitayacode.io',
+        host: 'luxury-api.pitayacode.io',
+      },
+    });
+    expect(domain).toBe('fabiola.pitayacode.io');
+  });
+
+  it('returns branding from tenant settings when domain matches Tenant or TenantDomain', async () => {
+    prisma.tenant.findFirst.mockResolvedValue({
+      id: 't-fabiola',
+      name: 'Fabiola',
+      slug: 'fabiola',
+      domain: 'fabiola.pitayacode.io',
+    });
+    prisma.setting.findMany.mockResolvedValue([
+      { key: 'atelier_name', value: 'Joyería Fabiola' },
+      { key: 'business_logo', value: 'https://cdn.example.com/fabiola.png' },
+      { key: 'brand_primary_color', value: '#9333ea' },
+    ]);
+
+    const branding = await service.getTenantBranding('fabiola.pitayacode.io');
+    expect(branding).toEqual({
+      tenantId: 't-fabiola',
+      name: 'Joyería Fabiola',
+      slug: 'fabiola',
+      domain: 'fabiola.pitayacode.io',
+      logoUrl: 'https://cdn.example.com/fabiola.png',
+      primaryColor: '#9333ea',
+    });
+  });
+
+  it('falls back to Cared branding for luxuryos.pitayacode.io and cared.pitayacode.io', async () => {
+    prisma.tenant.findFirst.mockResolvedValue(null);
+    const cared = await service.getTenantBranding('luxuryos.pitayacode.io');
+    expect(cared).toMatchObject({
+      name: 'CARED',
+      slug: 'cared',
+      logoUrl: '/cared-logo.png',
+    });
+  });
+
+  it('blocks non-SYSTEM_ADMIN user when logging into another tenant domain', async () => {
+    prisma.tenant.findFirst.mockResolvedValue({
+      id: 't-fabiola',
+      name: 'Fabiola',
+      slug: 'fabiola',
+      domain: 'fabiola.pitayacode.io',
+    });
+
+    await expect(
+      service.assertUserAllowedForDomain({ tenantId: 't-cared', role: 'TENANT_ADMIN' }, 'fabiola.pitayacode.io'),
+    ).rejects.toThrow('Tu cuenta no pertenece a este dominio.');
+  });
+
+  it('allows SYSTEM_ADMIN to log in from any tenant domain', async () => {
+    prisma.tenant.findFirst.mockResolvedValue({
+      id: 't-fabiola',
+      name: 'Fabiola',
+      slug: 'fabiola',
+      domain: 'fabiola.pitayacode.io',
+    });
+
+    await expect(
+      service.assertUserAllowedForDomain({ tenantId: 't-cared', role: 'SYSTEM_ADMIN' }, 'fabiola.pitayacode.io'),
+    ).resolves.toBeUndefined();
+  });
+});

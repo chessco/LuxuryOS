@@ -29,3 +29,9 @@ jobs:
     needs: reseller
     uses: ./.github/workflows/deploy-web-hostinger.yml
     secrets: inherit
+
+  web_hetzner:
+    name: Deploy LuxuryOS web (Hetzner multi-tenant)
+    needs: api
+    uses: ./.github/workflows/deploy-web-hetzner.yml
+    secrets: inherit

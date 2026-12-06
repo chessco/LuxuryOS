@@ -236,6 +236,16 @@ export class SettingsService {
     });
   }
 
+  async getTenantPublicOrigin(tenantId: string, fallback = 'https://luxuryos.pitayacode.io'): Promise<string> {
+    const tenant = await (this.prisma as any).tenant?.findUnique?.({
+      where: { id: tenantId },
+      select: { domain: true },
+    });
+    const domain = tenant?.domain?.trim();
+    if (!domain) return fallback;
+    return `https://${domain.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
+  }
+
   async getSetting(tenantId: string, key: string, defaultValue?: string): Promise<string> {
     const setting = await this.prisma.setting.findUnique({
       where: {

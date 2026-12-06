@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Patch, Param, Body, Req, UnauthorizedException, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Param, Body, Req, Query, UnauthorizedException, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { Role } from '@prisma/client';
 import { AuthService } from './auth.service';
@@ -44,6 +44,12 @@ export class AuthController {
 
     constructor(private authService: AuthService) { }
 
+    @Get('tenant-branding')
+    getTenantBranding(@Req() req: any, @Query('domain') domain?: string) {
+        const resolvedDomain = this.authService.extractRequestDomain(req, domain);
+        return this.authService.getTenantBranding(resolvedDomain);
+    }
+
     @Post('login')
     async login(@Body() body: LoginDto, @Req() req: any) {
         const ip = clientIp(req);
@@ -74,6 +80,8 @@ export class AuthController {
         }
 
         this.failuresByIpAndAccount.reset(keys.ipAccount);
+        const requestDomain = this.authService.extractRequestDomain(req);
+        await this.authService.assertUserAllowedForDomain(user, requestDomain);
         return this.authService.login(user);
     }
 

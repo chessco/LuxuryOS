@@ -1,0 +1,32 @@
+name: Deploy Web to Hetzner
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: deploy-web-hetzner
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy LuxuryOS web (luxury-web-hetzner-prod)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          port: ${{ secrets.HETZNER_PORT || 22 }}
+          script_stop: true
+          script: |
+            cd /opt/pitaya/luxuryos
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose --env-file .env.prod -f docker-compose.prod.yml build web-hetzner
+            docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --no-deps web-hetzner
+            docker ps --filter name=luxury-web-hetzner-prod
+            docker exec luxury-web-hetzner-prod wget -q --spider http://127.0.0.1/

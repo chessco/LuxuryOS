@@ -55,6 +55,17 @@ services:
     networks:
       - pitaya_net
 
+  web-hetzner:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: https://luxury-api.pitayacode.io
+    container_name: luxury-web-hetzner-prod
+    restart: always
+    networks:
+      - pitaya_net
+
 networks:
   pitaya_net:
     external: true

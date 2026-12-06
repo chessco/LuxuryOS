@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 import api from '../services/api';
 
 interface SidebarProps {
@@ -15,7 +16,8 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     const userName = user.name || user.email || 'Usuario';
     const atelierSettings = JSON.parse(localStorage.getItem('atelier_settings') || '{}');
-    const atelierName = atelierSettings.name || 'Business Suite';
+    const { branding } = useTenantBranding();
+    const atelierName = atelierSettings.name || branding.name || 'LuxuryOS';
     const { variant, mode, toggleMode } = useTheme();
     const [isCreditMenuOpen, setIsCreditMenuOpen] = useState(false);
     const [isInventoryMenuOpen, setIsInventoryMenuOpen] = useState(false);
@@ -204,14 +206,20 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
                 <div className="flex items-center justify-between mb-8 px-2 py-4">
                     {/* Logo corporativo (blanco): en temas claros se invierte a negro */}
                     <h1 className="flex items-center">
-                        <img
-                            src="/cared-logo.png"
-                            alt={atelierName}
-                            width={655}
-                            height={310}
-                            className="h-14 w-auto select-none invert dark:invert-0"
-                            draggable={false}
-                        />
+                        {branding.logoUrl ? (
+                            <img
+                                src={branding.logoUrl}
+                                alt={atelierName}
+                                width={655}
+                                height={310}
+                                className="h-14 w-auto select-none invert dark:invert-0"
+                                draggable={false}
+                            />
+                        ) : (
+                            <span className="text-lg font-black tracking-[0.18em] uppercase text-foreground select-none">
+                                {atelierName}
+                            </span>
+                        )}
                     </h1>
                     {/* Close button for drawer */}
                     <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-lg hover:bg-muted">

@@ -55,7 +55,10 @@ export class QuotesService {
     const quote = await this.get(tenantId, id);
     if (quote.status !== QuoteStatus.DRAFT && quote.status !== QuoteStatus.SENT) throw new ConflictException('Esta cotización no se puede enviar');
     if (!quote.client.phone) throw new BadRequestException('El cliente no tiene teléfono');
-    const link = `${PUBLIC_WEB_URL}/quote/${quote.publicToken}`;
+    const publicOrigin =
+      (await (this.settings as any)?.getTenantPublicOrigin?.(tenantId, PUBLIC_WEB_URL)) ||
+      PUBLIC_WEB_URL;
+    const link = `${publicOrigin}/quote/${quote.publicToken}`;
     const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(quote.totalAmount));
     const atelierName = (await this.settings?.getSetting?.(tenantId, 'atelier_name', 'CARED')) || 'CARED';
     const content = `Hola, ${quote.client.name}.\n\n${atelierName} preparó la cotización *${quote.quoteCode}*.\n\nDetalle: ${quote.pieceType}\nTotal: ${money}\n\nConsulta, autoriza o descarga tu cotización:\n${link}`;
