@@ -27,4 +27,5 @@ test('Reporte de órdenes terminadas sin mensaje está protegido y enlazado en w
     assert.match(apiCtrlSrc, /@Get\('reports\/ready-without-message'\)/);
     assert.match(apiCtrlSrc, /@Post\('orders\/:id\/resend-ready-whatsapp'\)/);
     assert.match(apiSvcSrc, /readyMessageSentAt/);
+    assert.doesNotMatch(apiSvcSrc, /readyStatuses[\s\S]*?'TERMINADO'/);
 });

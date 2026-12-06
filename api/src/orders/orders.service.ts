@@ -2496,16 +2496,12 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
   ) {
     const includeDelivered =
       String(query.includeDelivered || '').toLowerCase() === 'true';
-    const readyStatuses = [
+    const readyStatuses: any[] = [
       'REPAIR_COMPLETED',
       'READY_FOR_PICKUP',
-      'READY',
-      'LISTO',
-      'TERMINADO',
-      'COMPLETED',
       ...(includeDelivered ? ['DELIVERED'] : []),
     ];
-    const readyStages = [
+    const readyStages: any[] = [
       'LISTO_ENTREGA',
       ...(includeDelivered ? ['ENTREGADO_POSTVENTA'] : []),
     ];
