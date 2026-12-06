@@ -200,8 +200,12 @@ const Orders: React.FC = () => {
     useEffect(() => {
         if (!orderType) {
             navigate('/orders?type=REPAIR', { replace: true });
+            return;
         }
-    }, [orderType, navigate]);
+        try {
+            sessionStorage.setItem('orders_last_board_url', `${location.pathname}${location.search}`);
+        } catch {}
+    }, [orderType, location.pathname, location.search, navigate]);
 
     const [isModalOpen, setIsModalOpen] = useState(autoOpenNew && !isJoyero);
     const [viewMode, setViewMode] = useState<'kanban' | 'table'>('table');

@@ -641,17 +641,37 @@ const OrderDetail: React.FC = () => {
     const headerBtn = 'inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95';
     const headerBtnNeutral = `${headerBtn} bg-card border-border text-muted-foreground hover:text-foreground hover:border-indigo-500/50 shadow-sm`;
 
+    const backToBoardUrl = React.useMemo(() => {
+        const stateBack = (location.state as any)?.backTo;
+        if (typeof stateBack === 'string' && stateBack.startsWith('/orders')) return stateBack;
+        try {
+            const saved = sessionStorage.getItem('orders_last_board_url');
+            if (saved && saved.startsWith('/orders')) return saved;
+        } catch {}
+        return order?.type ? `/orders?type=${encodeURIComponent(order.type)}` : '/orders';
+    }, [location.state, order?.type]);
+
     return (
         <div className="flex-1 flex flex-col h-full">
             {/* Breadcrumbs & Header */}
             <header className="mb-8">
-                <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-5">
-                    <Link to="/dashboard" className="hover:text-foreground transition-colors">Inicio</Link>
-                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
-                    <Link to="/orders" className="hover:text-foreground transition-colors">Pedidos</Link>
-                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
-                    <span aria-current="page" className="text-foreground/70">Pedido #{order.orderCode || formatOrderCode(order)}</span>
-                </nav>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <button
+                        type="button"
+                        onClick={() => navigate(backToBoardUrl)}
+                        className="inline-flex items-center gap-2 min-h-10 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-xs font-black uppercase tracking-wider text-foreground shadow-sm active:scale-95 transition-all cursor-pointer"
+                    >
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                        <span>Volver al tablero</span>
+                    </button>
+                    <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                        <Link to="/dashboard" className="hover:text-foreground transition-colors">Inicio</Link>
+                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
+                        <Link to={backToBoardUrl} className="hover:text-foreground transition-colors">Pedidos</Link>
+                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
+                        <span aria-current="page" className="text-foreground/70">Pedido #{order.orderCode || formatOrderCode(order)}</span>
+                    </nav>
+                </div>
 
                 <div className="space-y-5">
                     <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between xl:gap-8">

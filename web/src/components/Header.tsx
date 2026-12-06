@@ -422,7 +422,11 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                                     type="button"
                                     onClick={() => {
                                         const targetType = matchingOrders[0]?.type || 'REPAIR';
-                                        navigate(`/orders?type=${targetType}&q=${encodeURIComponent(headerSearch.trim())}`);
+                                        const targetUrl = `/orders?type=${targetType}&q=${encodeURIComponent(headerSearch.trim())}`;
+                                        try {
+                                            sessionStorage.setItem('orders_last_board_url', targetUrl);
+                                        } catch {}
+                                        navigate(targetUrl);
                                         setIsSearchOpen(false);
                                     }}
                                     className="w-full text-center py-2 text-[11px] font-bold text-indigo-500 hover:text-indigo-400 transition-colors cursor-pointer"
