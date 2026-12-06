@@ -242,12 +242,8 @@ const Orders: React.FC = () => {
     useEffect(() => {
         if (!orderType) {
             navigate('/orders?type=REPAIR', { replace: true });
-            return;
         }
-        try {
-            sessionStorage.setItem('orders_last_board_url', `${location.pathname}${location.search}`);
-        } catch {}
-    }, [orderType, location.pathname, location.search, navigate]);
+    }, [orderType, navigate]);
 
     const [isModalOpen, setIsModalOpen] = useState(autoOpenNew && !isJoyero);
     const [viewMode, setViewMode] = useState<'kanban' | 'table'>('table');
@@ -650,13 +646,43 @@ const Orders: React.FC = () => {
                     trafficLightFilter,
                 }),
             );
-            const params = new URLSearchParams();
-            params.set('type', effectiveOrderType);
-            if (activeFilter !== null) params.set('filter', activeFilter);
-            if (trafficLightFilter !== 'ALL') params.set('tl', trafficLightFilter);
-            sessionStorage.setItem('orders_last_board_url', `/orders?${params.toString()}`);
+            const nextParams = new URLSearchParams(location.search);
+            nextParams.set('type', effectiveOrderType);
+            if (activeFilter !== null) {
+                nextParams.set('filter', activeFilter);
+            } else {
+                nextParams.delete('filter');
+            }
+            if (trafficLightFilter !== 'ALL') {
+                nextParams.set('tl', trafficLightFilter);
+            } else {
+                nextParams.delete('tl');
+            }
+            if (searchQuery) {
+                nextParams.set('q', searchQuery);
+            } else {
+                nextParams.delete('q');
+            }
+            nextParams.delete('search');
+
+            const nextSearch = `?${nextParams.toString()}`;
+            const nextUrl = `${location.pathname}${nextSearch}`;
+            sessionStorage.setItem('orders_last_board_url', nextUrl);
+            if (location.search !== nextSearch) {
+                navigate(nextUrl, { replace: true });
+            }
         } catch {}
-    }, [orderType, effectiveOrderType, boardStateKey, activeFilter, trafficLightFilter]);
+    }, [
+        orderType,
+        effectiveOrderType,
+        boardStateKey,
+        activeFilter,
+        trafficLightFilter,
+        searchQuery,
+        location.pathname,
+        location.search,
+        navigate,
+    ]);
 
     // Apply search and filters
     const filteredOrders = React.useMemo(() => {
