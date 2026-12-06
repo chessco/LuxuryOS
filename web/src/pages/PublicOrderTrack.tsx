@@ -214,7 +214,9 @@ export const PublicOrderTrack: React.FC = () => {
     if (isFabiola) {
         return (
             <div
-                className="font-fabiola-sans relative min-h-screen overflow-hidden text-[#111111] flex flex-col items-center justify-between px-5 py-8 sm:py-10 selection:bg-black selection:text-[#FEB505]"
+                className={`font-fabiola-sans relative min-h-screen overflow-hidden text-[#111111] flex flex-col items-center px-5 py-8 sm:py-10 selection:bg-black selection:text-[#FEB505] ${
+                    isPublicGate ? 'justify-center' : 'justify-between'
+                }`}
                 style={{ backgroundColor: '#FEB505' }}
             >
                 {/* Fondo texturizado centrado sin deformar la marca de agua f en escritorio */}
@@ -230,11 +232,11 @@ export const PublicOrderTrack: React.FC = () => {
                     }}
                 />
                 {/* Header */}
-                <header className="relative z-10 flex flex-col items-center gap-3 pt-1">
+                <header className={`relative z-10 flex flex-col items-center gap-3 ${isPublicGate ? 'mb-7 sm:mb-8' : 'pt-1'}`}>
                     <img
                         src="/fabiola-icon.png"
                         alt="Joyería Fabiola"
-                        className="h-9 sm:h-10 w-auto object-contain select-none"
+                        className={`${isPublicGate ? 'h-11 sm:h-12' : 'h-9 sm:h-10'} w-auto object-contain select-none`}
                         draggable={false}
                     />
                     {!isPublicGate && (
@@ -248,7 +250,7 @@ export const PublicOrderTrack: React.FC = () => {
                 </header>
 
                 {/* Main Content */}
-                <main className="relative z-10 w-full max-w-[440px] my-auto py-6">
+                <main className={`relative z-10 w-full max-w-[440px] ${isPublicGate ? 'py-2' : 'my-auto py-6'}`}>
                     {initialLoading ? (
                         <div className="bg-[#FFF9ED] rounded-[24px] p-10 text-center shadow-xl flex flex-col items-center gap-4">
                             <div className="size-9 rounded-full border-2 border-[#111111] border-t-transparent animate-spin" />
@@ -495,11 +497,11 @@ export const PublicOrderTrack: React.FC = () => {
                 </main>
 
                 {/* Footer */}
-                <footer className="relative z-10 flex flex-col items-center gap-2 pb-1 text-center">
+                <footer className={`relative z-10 flex flex-col items-center gap-2 text-center ${isPublicGate ? 'mt-8 sm:mt-10' : 'pb-1'}`}>
                     <img
                         src="/fabiola-icon.png"
                         alt=""
-                        className="h-6 w-auto object-contain select-none"
+                        className={`${isPublicGate ? 'h-7' : 'h-6'} w-auto object-contain select-none`}
                         draggable={false}
                     />
                     <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.24em] text-[#111111]">
