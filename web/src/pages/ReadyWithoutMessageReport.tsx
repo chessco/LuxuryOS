@@ -2,6 +2,7 @@ import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'reac
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { getStatusLabel } from './Orders';
+import { ClientWhatsAppModal } from '../components/orders/ClientWhatsAppModal';
 
 interface ReadyWithoutMessageItem {
     id: string;
@@ -73,6 +74,7 @@ export default function ReadyWithoutMessageReport() {
     const [summary, setSummary] = useState({ totalReady: 0, withoutMessage: 0, noPhone: 0 });
     const [loading, setLoading] = useState(true);
     const [sendingId, setSendingId] = useState<string | null>(null);
+    const [chatItem, setChatItem] = useState<ReadyWithoutMessageItem | null>(null);
     const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
     const requestIdRef = useRef(0);
 
@@ -391,15 +393,27 @@ export default function ReadyWithoutMessageReport() {
                                         })}
                                     </td>
                                     <td className="px-4 py-3 text-right">
-                                        <button
-                                            type="button"
-                                            disabled={sendingId === item.id || item.reason === 'SIN_TELEFONO'}
-                                            onClick={() => handleSendWhatsApp(item)}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
-                                        >
-                                            <span className="material-symbols-outlined text-[15px]">send</span>
-                                            {sendingId === item.id ? 'Enviando...' : 'Enviar WhatsApp'}
-                                        </button>
+                                        <div className="inline-flex items-center justify-end gap-2">
+                                            <button
+                                                type="button"
+                                                disabled={!item.clientPhone}
+                                                onClick={() => setChatItem(item)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-bold disabled:opacity-40 cursor-pointer"
+                                                title="Ver conversación de WhatsApp"
+                                            >
+                                                <span className="material-symbols-outlined text-[15px]">chat</span>
+                                                Ver WhatsApp
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={sendingId === item.id || item.reason === 'SIN_TELEFONO'}
+                                                onClick={() => handleSendWhatsApp(item)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+                                            >
+                                                <span className="material-symbols-outlined text-[15px]">send</span>
+                                                {sendingId === item.id ? 'Enviando...' : 'Enviar WhatsApp'}
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))
@@ -407,6 +421,21 @@ export default function ReadyWithoutMessageReport() {
                     </tbody>
                 </table>
             </div>
+
+            <ClientWhatsAppModal
+                isOpen={Boolean(chatItem)}
+                onClose={() => setChatItem(null)}
+                client={
+                    chatItem
+                        ? {
+                              name: chatItem.clientName,
+                              phone: chatItem.clientPhone || undefined,
+                          }
+                        : null
+                }
+                orderId={chatItem?.id}
+                orderCode={chatItem?.orderCode}
+            />
         </div>
     );
 }
