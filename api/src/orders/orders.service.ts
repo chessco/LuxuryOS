@@ -2508,11 +2508,11 @@ Su pieza está lista para entrega en sucursal. Gracias por su preferencia.`;
 
     const dateFilter: any = {};
     if (query.from) {
-      const fromDate = new Date(`${query.from}T00:00:00.000Z`);
+      const fromDate = new Date(`${query.from}T00:00:00.000-07:00`);
       if (!Number.isNaN(fromDate.getTime())) dateFilter.gte = fromDate;
     }
     if (query.to) {
-      const toDate = new Date(`${query.to}T23:59:59.999Z`);
+      const toDate = new Date(`${query.to}T23:59:59.999-07:00`);
       if (!Number.isNaN(toDate.getTime())) dateFilter.lte = toDate;
     }
 

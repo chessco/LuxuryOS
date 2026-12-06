@@ -202,15 +202,41 @@ export default function ReadyWithoutMessageReport() {
             <form onSubmit={handleSubmit} className="rounded-2xl border border-border bg-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
                 <label className="grid gap-1 text-xs text-muted-foreground">
                     <span>Desde</span>
-                    <input type="date" value={draftFilters.from} onChange={(e) => setDraftFilters({ ...draftFilters, from: e.target.value })} className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
+                    <input
+                        type="date"
+                        value={draftFilters.from}
+                        onChange={(e) => {
+                            const next = { ...draftFilters, from: e.target.value };
+                            setDraftFilters(next);
+                            setAppliedFilters(next);
+                        }}
+                        className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                    />
                 </label>
                 <label className="grid gap-1 text-xs text-muted-foreground">
                     <span>Hasta</span>
-                    <input type="date" value={draftFilters.to} onChange={(e) => setDraftFilters({ ...draftFilters, to: e.target.value })} className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
+                    <input
+                        type="date"
+                        value={draftFilters.to}
+                        onChange={(e) => {
+                            const next = { ...draftFilters, to: e.target.value };
+                            setDraftFilters(next);
+                            setAppliedFilters(next);
+                        }}
+                        className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                    />
                 </label>
                 <label className="grid gap-1 text-xs text-muted-foreground">
                     <span>Tipo</span>
-                    <select value={draftFilters.type} onChange={(e) => setDraftFilters({ ...draftFilters, type: e.target.value })} className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground">
+                    <select
+                        value={draftFilters.type}
+                        onChange={(e) => {
+                            const next = { ...draftFilters, type: e.target.value };
+                            setDraftFilters(next);
+                            setAppliedFilters(next);
+                        }}
+                        className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                    >
                         <option value="ALL">Todos</option>
                         <option value="REPAIR">Reparación</option>
                         <option value="MANUFACTURE">Fabricación</option>
@@ -224,12 +250,34 @@ export default function ReadyWithoutMessageReport() {
                     <input value={draftFilters.q} onChange={(e) => setDraftFilters({ ...draftFilters, q: e.target.value })} placeholder="Orden, cliente o tel..." className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground" />
                 </label>
                 <label className="flex items-center gap-2 text-xs text-foreground pb-2.5 cursor-pointer">
-                    <input type="checkbox" checked={draftFilters.includeDelivered} onChange={(e) => setDraftFilters({ ...draftFilters, includeDelivered: e.target.checked })} />
+                    <input
+                        type="checkbox"
+                        checked={draftFilters.includeDelivered}
+                        onChange={(e) => {
+                            const next = { ...draftFilters, includeDelivered: e.target.checked };
+                            setDraftFilters(next);
+                            setAppliedFilters(next);
+                        }}
+                    />
                     Incluir entregadas
                 </label>
-                <button type="submit" className="rounded-xl bg-foreground text-background font-bold text-sm py-2.5 px-4 hover:opacity-90 cursor-pointer">
-                    Filtrar
-                </button>
+                <div className="flex gap-2">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const today = dateInputValue(new Date());
+                            const next = { ...draftFilters, from: today, to: today };
+                            setDraftFilters(next);
+                            setAppliedFilters(next);
+                        }}
+                        className="rounded-xl border border-border bg-background hover:bg-muted font-bold text-xs py-2.5 px-3 cursor-pointer"
+                    >
+                        Hoy
+                    </button>
+                    <button type="submit" className="flex-1 rounded-xl bg-foreground text-background font-bold text-sm py-2.5 px-4 hover:opacity-90 cursor-pointer">
+                        Filtrar
+                    </button>
+                </div>
             </form>
 
             <div className="rounded-2xl border border-border bg-card overflow-x-auto">
@@ -290,6 +338,7 @@ export default function ReadyWithoutMessageReport() {
                                     </td>
                                     <td className="px-3 py-3 text-xs text-muted-foreground">
                                         {new Date(item.updatedAt).toLocaleDateString('es-MX', {
+                                            timeZone: 'America/Hermosillo',
                                             day: '2-digit',
                                             month: '2-digit',
                                             year: 'numeric',
