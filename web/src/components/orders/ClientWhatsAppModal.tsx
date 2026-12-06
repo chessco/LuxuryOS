@@ -246,6 +246,7 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
                             ) : (
                                 messages.map((msg) => {
                                     const isOutbound = msg.direction === 'OUTBOUND';
+                                    const isNotDelivered = isOutbound && ['LOGGED', 'FAILED'].includes(String(msg.status || '').toUpperCase());
                                     const imgMatch = msg.content?.match(/(https?:\/\/[^\s]+\.(?:png|jpg|jpeg|webp)|https?:\/\/bwipjs-api[^\s]+|https?:\/\/api\.qrserver[^\s]+)/i);
                                     const mediaUrl = imgMatch ? imgMatch[0] : null;
                                     const textBody = mediaUrl ? msg.content.replace(mediaUrl, '').replace(/\n{3,}/g, '\n\n').trim() : msg.content;
@@ -284,6 +285,11 @@ export const ClientWhatsAppModal: React.FC<ClientWhatsAppModalProps> = ({
                                                                 : 'text-muted-foreground'
                                                         }`}
                                                     >
+                                                        {isNotDelivered && (
+                                                            <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                                                                No entregado
+                                                            </span>
+                                                        )}
                                                         <span>
                                                             {msg.createdAt
                                                                 ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
