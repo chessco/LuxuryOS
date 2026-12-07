@@ -157,19 +157,19 @@ const NAV_SECTIONS: ReadonlyArray<{
 }> = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard', hash: '#panel' },
   { id: 'inventory', label: 'Inventario', icon: 'inventory_2', hash: '#inventario' },
-  { id: 'catalog', label: 'Catálogo', icon: 'grid_view', hash: '#catalogo' },
-  { id: 'cart', label: 'Venta en preparación', icon: 'shopping_bag', hash: '#venta' },
+  { id: 'catalog', label: 'Catálogo', icon: 'menu_book', hash: '#catalogo' },
   { id: 'sales', label: 'Mis ventas', icon: 'receipt_long', hash: '#mis-ventas' },
   { id: 'credit', label: 'Mi crédito', icon: 'credit_score', hash: '#credito' },
   { id: 'commissions', label: 'Mis márgenes', icon: 'payments', hash: '#comisiones' },
   { id: 'loyalty', label: '40 Aniversario', icon: 'workspace_premium', hash: '#40-aniversario' },
   { id: 'mostrador', label: 'Mostrador', icon: 'storefront', hash: '#mostrador', adminOnly: true },
+  { id: 'cart', label: 'Orden de venta', icon: 'shopping_bag', hash: '#venta' },
   { id: 'admin', label: 'Admin', icon: 'admin_panel_settings', hash: '#admin', adminOnly: true },
 ];
 
 function sectionFromHash(hash: string): ResellerSection {
   const match = NAV_SECTIONS.find((section) => section.hash === hash.toLowerCase());
-  return match ? match.id : 'cart';
+  return match ? match.id : 'catalog';
 }
 
 function ResellerNavigation({
@@ -219,7 +219,7 @@ function ResellerNavigation({
         >
           <span className="material-symbols-outlined" aria-hidden="true">menu</span>
         </button>
-        <button type="button" className="nav-rail-brand" onClick={() => navigateTo('cart')} aria-label="Ir a Orden para caja">
+        <button type="button" className="nav-rail-brand" onClick={() => navigateTo('catalog')} aria-label="Ir a Catálogo">
           C
         </button>
         <nav className="nav-rail-links" aria-label="Accesos rápidos">
@@ -581,7 +581,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
   useEffect(() => {
     if (!NAV_SECTIONS.some((section) => section.hash === window.location.hash.toLowerCase())) {
-      window.history.replaceState(null, '', '#venta');
+      window.history.replaceState(null, '', '#catalogo');
     }
     const onHashChange = () => setActiveSection(sectionFromHash(window.location.hash));
     window.addEventListener('hashchange', onHashChange);
