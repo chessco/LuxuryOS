@@ -2132,6 +2132,7 @@ export default function App() {
 
   const signOut = () => {
     resellerSession.clear();
+    window.history.replaceState(null, '', '#catalogo');
     setProfile(null);
   };
 
@@ -2144,6 +2145,11 @@ export default function App() {
       <ResellerHome profile={profile} onSignOut={signOut} />
     </ResellerErrorBoundary>
   ) : (
-    <LoginForm onAuthenticated={setProfile} />
+    <LoginForm
+      onAuthenticated={(nextProfile) => {
+        window.history.replaceState(null, '', '#catalogo');
+        setProfile(nextProfile);
+      }}
+    />
   );
 }

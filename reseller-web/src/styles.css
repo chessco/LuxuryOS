@@ -45,7 +45,7 @@ h1, h2, h3, p { margin-top: 0; }
 .login-card { position: relative; z-index: 1; width: min(100%, 430px); padding: 1.8rem; border: 1px solid var(--border); background: var(--surface); clip-path: polygon(.8rem 0, calc(100% - .8rem) 0, 100% .8rem, 100% calc(100% - .8rem), calc(100% - .8rem) 100%, .8rem 100%, 0 calc(100% - .8rem), 0 .8rem); box-shadow: 0 28px 80px rgba(0, 0, 0, .45); }
 .brand-lockup { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; }
 .brand-lockup > span { width: 24px; height: 1px; background: var(--border); }
-.login-card h1 { margin-bottom: 0; font-size: clamp(2rem, 7vw, 2.75rem); font-stretch: 125%; font-weight: 850; letter-spacing: -.06em; line-height: .94; text-transform: uppercase; }
+.login-card h1 { margin-bottom: 0; font-size: clamp(1.55rem, 5.2vw, 2.15rem); font-weight: 850; letter-spacing: -.04em; line-height: 1; text-transform: uppercase; max-width: 100%; }
 .login-copy { margin: 1rem 0 2rem; color: var(--muted-foreground); font-size: .9rem; line-height: 1.55; }
 .login-form { display: grid; gap: 16px; }
 .login-form label { display: grid; gap: 8px; color: var(--foreground); font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
