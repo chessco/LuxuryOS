@@ -521,6 +521,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [savingClient, setSavingClient] = useState(false);
   const [clientCreateError, setClientCreateError] = useState<string | null>(null);
   const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
+  const [isMostradorDrawerOpen, setIsMostradorDrawerOpen] = useState(false);
   const [revendedorMenuOpen, setRevendedorMenuOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<'bag' | 'confirmed'>('bag');
   const [drawerProductQuery, setDrawerProductQuery] = useState('');
@@ -610,6 +611,11 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   };
 
   const selectSection = useCallback((section: ResellerSection) => {
+    if (section === 'mostrador') {
+      setRevendedorMenuOpen(false);
+      setIsMostradorDrawerOpen(true);
+      return;
+    }
     setActiveSection(section);
     setRevendedorMenuOpen(false);
     const targetHash = NAV_SECTIONS.find((item) => item.id === section)?.hash || '#panel';
@@ -1139,8 +1145,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           {(profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
             <button
               type="button"
-              className={`left-nav-btn ${activeSection === 'mostrador' ? 'active' : ''}`}
-              onClick={() => selectSection('mostrador')}
+              className={`left-nav-btn ${isMostradorDrawerOpen ? 'active' : ''}`}
+              onClick={() => setIsMostradorDrawerOpen(true)}
             >
               Mostrador
             </button>
@@ -2220,8 +2226,40 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         )}
       </main>
 
-      {activeSection === 'mostrador' && (profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
-        <ResellerMostradorView operatorName={profile.name || profile.role} />
+      {isMostradorDrawerOpen && (profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
+        <div className="order-drawer-backdrop" onClick={() => setIsMostradorDrawerOpen(false)} role="presentation">
+          <aside
+            className="order-drawer-panel mostrador-drawer-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mostrador-drawer-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="order-drawer-head">
+              <div>
+                <h2 id="mostrador-drawer-title">Mostrador</h2>
+                <p>Recupera órdenes de revendedores para completar la venta y recibir el pago</p>
+              </div>
+              <button
+                type="button"
+                className="order-drawer-close"
+                onClick={() => setIsMostradorDrawerOpen(false)}
+                aria-label="Cerrar mostrador"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            </header>
+            <div className="order-drawer-body">
+              <ResellerMostradorView
+                operatorName={profile.name || profile.role}
+                onSaleSettled={() => {
+                  void loadSales();
+                  void loadCatalog();
+                }}
+              />
+            </div>
+          </aside>
+        </div>
       )}
 
       {activeSection === 'admin' && (profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (

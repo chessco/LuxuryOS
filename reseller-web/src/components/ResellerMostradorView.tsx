@@ -52,7 +52,10 @@ const formatMxn = (val: number): string =>
     maximumFractionDigits: 0,
   }).format(val);
 
-export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ operatorName }) => {
+export const ResellerMostradorView: React.FC<{
+  operatorName: string;
+  onSaleSettled?: () => void;
+}> = ({ operatorName, onSaleSettled }) => {
   const [mostradorMode, setMostradorMode] = useState<'reseller_orders' | 'direct_sale'>('reseller_orders');
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [sales, setSales] = useState<SaleRecord[]>([]);
@@ -220,6 +223,7 @@ export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ oper
       setClientWhatsapp('');
       setFeedback({ type: 'ok', text: `Cobro registrado por ${formatMxn(saleTotal)} (${paymentMethod}).` });
       await loadData();
+      onSaleSettled?.();
     } catch (err: any) {
       setFeedback({ type: 'err', text: err?.response?.data?.message || 'No se pudo completar el cobro en mostrador.' });
     } finally {
@@ -280,6 +284,7 @@ export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ oper
         text: `Venta completada · Folio ${selectedResellerOrder.handoffCode || selectedResellerOrder.id} cobrado por ${formatMxn(selectedOrderBalance)} (${paymentMethod}).`,
       });
       await loadData();
+      onSaleSettled?.();
     } catch (err: any) {
       setFeedback({
         type: 'err',
