@@ -970,11 +970,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 ? (profile.name ? `${profile.name} (Admin)` : 'Cuenta (Admin)')
                 : (profile.name || 'Mi cuenta')}
             </button>
-            <button type="button" className="store-bag-button" onClick={() => { setDrawerStep('bag'); setIsOrderDrawerOpen(true); }} aria-label={`Abrir Pedido con ${cartItemCount} piezas`}>
-              <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-              Pedido
-              <strong>{cartItemCount}</strong>
-            </button>
           </div>
         </header>
 
@@ -1113,24 +1108,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
         {activeSection === 'catalog' && (
           <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="Catálogo disponible">
-            <section className="storefront-hero" aria-labelledby="storefront-title">
-              <img src="/images/cared-jewelry-catalog-hero.png" alt="Selección de cadenas, anillo, dije y pulsera de joyería Cared" />
-              <div className="storefront-hero-copy">
-                <p className="eyebrow">COLECCIÓN PARA REVENDEDORES · INVENTARIO EN VIVO</p>
-                <h2 id="storefront-title">Joyería que convierte cada recomendación en una venta.</h2>
-                <p>Explora piezas {brandName} con precio para revendedor, disponibilidad actualizada y preparación inmediata para cobro en caja.</p>
-                <div className="storefront-hero-actions">
-                  <button type="button" className="storefront-primary" onClick={() => document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth' })}>
-                    Explorar catálogo
-                    <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-                  </button>
-                  <button type="button" className="storefront-secondary" onClick={() => { setDrawerStep('bag'); setIsOrderDrawerOpen(true); }}>
-                    <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-                    Ver pedido ({cartItemCount})
-                  </button>
-                </div>
-              </div>
-            </section>
             <section className="storefront-benefits" aria-label="Beneficios del canal Revendedores">
               <article><span className="material-symbols-outlined" aria-hidden="true">verified</span><div><strong>Selección {brandName}</strong><p>Piezas habilitadas para tu canal.</p></div></article>
               <article><span className="material-symbols-outlined" aria-hidden="true">inventory_2</span><div><strong>Inventario en vivo</strong><p>Disponibilidad sincronizada al momento.</p></div></article>

@@ -15,9 +15,8 @@ test('reseller catalog resolves /uploads/ media URLs against API_URL', () => {
   assert.match(appSource, /<img src=\{resolveMediaUrl\(item\.imageUrl\)\}/);
 });
 
-test('reseller header uses Pedido button that opens local add-products and Finalizar pedido drawer without shipping', () => {
-  assert.match(appSource, /className="store-bag-button" onClick=\{\(\) => \{ setDrawerStep\('bag'\); setIsOrderDrawerOpen\(true\); \}\}/);
-  assert.match(appSource, />\s*Pedido\s*<strong>\{cartItemCount\}<\/strong>/);
+test('reseller order drawer opens from addToCart and Finalizar pedido without shipping', () => {
+  assert.match(appSource, /setDrawerStep\('bag'\);\s*setIsOrderDrawerOpen\(true\);/);
   assert.match(appSource, /Finalizar pedido/);
   assert.match(appSource, /Pedido registrado/);
   assert.match(appSource, /Agregar producto al pedido/);
@@ -30,8 +29,6 @@ test('reseller catalog exposes a functional ecommerce storefront', () => {
   assert.match(appSource, /selectSection\('catalog'\)/);
   assert.match(appSource, /selectSection\('inventory'\)/);
   assert.match(appSource, /selectSection\('sales'\)/);
-  assert.match(appSource, /className="store-bag-button"/);
-  assert.match(appSource, /Joyería que convierte cada recomendación en una venta/);
   assert.match(appSource, /document\.getElementById\('catalog-products'\)/);
   assert.match(appSource, /Reserva por 30 min/);
   assert.ok(fs.statSync(heroPath).size > 100_000, 'hero image should be a real local asset');
