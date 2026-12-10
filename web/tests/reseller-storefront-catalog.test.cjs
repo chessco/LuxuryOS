@@ -25,7 +25,7 @@ test('reseller order drawer opens from addToCart and Finalizar pedido without sh
 });
 
 test('reseller catalog exposes a functional ecommerce storefront', () => {
-  assert.match(appSource, /className="store-quick-nav"/);
+  assert.match(appSource, /className="store-quick-nav/);
   assert.match(appSource, /selectSection\('catalog'\)/);
   assert.match(appSource, /selectSection\('inventory'\)/);
   assert.match(appSource, /selectSection\('sales'\)/);

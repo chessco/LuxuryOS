@@ -909,40 +909,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <p className="eyebrow">{activeTenantName.toUpperCase()}</p>
             <h1>Revendedores</h1>
           </div>
-          <nav className="store-quick-nav" aria-label="Accesos rápidos de Revendedores">
-            <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={() => selectSection('catalog')}>POS</button>
-            <button type="button" className={activeSection === 'inventory' ? 'active' : ''} onClick={() => selectSection('inventory')}>Stock</button>
-            <div className="store-nav-dropdown">
-              <button
-                type="button"
-                className={['dashboard', 'sales', 'credit', 'commissions', 'loyalty'].includes(activeSection) ? 'active' : ''}
-                aria-haspopup="menu"
-                aria-expanded={revendedorMenuOpen}
-                onClick={() => setRevendedorMenuOpen((open) => !open)}
-              >
-                Mi Perfil ▾
-              </button>
-              {revendedorMenuOpen && (
-                <div className="store-nav-dropdown-menu" role="menu" aria-label="Mi Perfil de Revendedor">
-                  <button type="button" role="menuitem" className={activeSection === 'dashboard' ? 'active' : ''} onClick={() => selectSection('dashboard')}>
-                    Panel
-                  </button>
-                  <button type="button" role="menuitem" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>
-                    Mis ventas
-                  </button>
-                  <button type="button" role="menuitem" className={activeSection === 'credit' ? 'active' : ''} onClick={() => selectSection('credit')}>
-                    Mi crédito
-                  </button>
-                  <button type="button" role="menuitem" className={activeSection === 'commissions' ? 'active' : ''} onClick={() => selectSection('commissions')}>
-                    Mis márgenes
-                  </button>
-                  <button type="button" role="menuitem" className={activeSection === 'loyalty' ? 'active' : ''} onClick={() => selectSection('loyalty')}>
-                    40 Aniversario
-                  </button>
-                </div>
-              )}
-            </div>
-          </nav>
           <div className="account">
             {profile.role === 'SYSTEM_ADMIN' && tenants.length > 0 && (
               <select
@@ -972,6 +938,63 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             </button>
           </div>
         </header>
+
+        <nav className="store-quick-nav left-button-menu" aria-label="Accesos rápidos de Revendedores">
+          <button
+            type="button"
+            className="left-nav-btn primary-action"
+            onClick={() => {
+              setDrawerStep('bag');
+              setIsOrderDrawerOpen(true);
+            }}
+          >
+            + Nueva Venta
+          </button>
+          <button
+            type="button"
+            className={`left-nav-btn ${activeSection === 'catalog' ? 'active' : ''}`}
+            onClick={() => selectSection('catalog')}
+          >
+            POS
+          </button>
+          <button
+            type="button"
+            className={`left-nav-btn ${activeSection === 'inventory' ? 'active' : ''}`}
+            onClick={() => selectSection('inventory')}
+          >
+            Stock
+          </button>
+          <div className="store-nav-dropdown left-nav-dropdown">
+            <button
+              type="button"
+              className={`left-nav-btn ${['dashboard', 'sales', 'credit', 'commissions', 'loyalty'].includes(activeSection) ? 'active' : ''}`}
+              aria-haspopup="menu"
+              aria-expanded={revendedorMenuOpen}
+              onClick={() => setRevendedorMenuOpen((open) => !open)}
+            >
+              Mi Perfil ▾
+            </button>
+            {revendedorMenuOpen && (
+              <div className="store-nav-dropdown-menu" role="menu" aria-label="Mi Perfil de Revendedor">
+                <button type="button" role="menuitem" className={activeSection === 'dashboard' ? 'active' : ''} onClick={() => selectSection('dashboard')}>
+                  Panel
+                </button>
+                <button type="button" role="menuitem" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>
+                  Mis ventas
+                </button>
+                <button type="button" role="menuitem" className={activeSection === 'credit' ? 'active' : ''} onClick={() => selectSection('credit')}>
+                  Mi crédito
+                </button>
+                <button type="button" role="menuitem" className={activeSection === 'commissions' ? 'active' : ''} onClick={() => selectSection('commissions')}>
+                  Mis márgenes
+                </button>
+                <button type="button" role="menuitem" className={activeSection === 'loyalty' ? 'active' : ''} onClick={() => selectSection('loyalty')}>
+                  40 Aniversario
+                </button>
+              </div>
+            )}
+          </div>
+        </nav>
 
         {error && <p className="form-error catalog-error" role="alert">{error}</p>}
 
@@ -1108,20 +1131,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
         {activeSection === 'catalog' && (
           <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="POS Pedidos">
-            <div id="catalog-products" className="storefront-section-heading">
-              <div className="hero-actions">
-                <button
-                  type="button"
-                  className="primary-action sicar-confirm-btn"
-                  onClick={() => {
-                    setDrawerStep('bag');
-                    setIsOrderDrawerOpen(true);
-                  }}
-                >
-                  + Nueva Venta
-                </button>
-              </div>
-            </div>
+            <div id="catalog-products" />
           </section>
         )}
 

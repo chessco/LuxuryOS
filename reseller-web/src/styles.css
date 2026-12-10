@@ -656,6 +656,49 @@ h1, h2, h3, p { margin-top: 0; }
   background: rgba(10, 10, 10, 0.12);
 }
 
+/* --- Menú vertical izquierdo con botones estilo + Nueva Venta --- */
+.left-button-menu {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 210px;
+  max-width: 100%;
+  margin: 18px 0 12px;
+}
+.left-nav-dropdown {
+  width: 100%;
+}
+.left-button-menu .left-nav-btn {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: .84rem;
+  font-weight: 800;
+  text-align: left;
+  box-shadow: none !important;
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.left-button-menu .left-nav-btn:hover {
+  border-color: var(--primary);
+}
+.left-button-menu .left-nav-btn.active,
+.left-button-menu .left-nav-btn.primary-action {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+.theme-fabiola .left-button-menu .left-nav-btn.active,
+.theme-fabiola .left-button-menu .left-nav-btn.primary-action {
+  background: #feb505;
+  color: #0a0a0a;
+  border-color: #feb505;
+}
+
 .nav-submenu-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; background: transparent; border: none; padding: 0.75rem 0.65rem 0.35rem; cursor: pointer; color: var(--muted-foreground); }
 .nav-submenu-toggle:hover { color: var(--foreground); }
 .nav-submenu-toggle .material-symbols-outlined { font-size: 18px; }
