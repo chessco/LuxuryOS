@@ -620,6 +620,37 @@ h1, h2, h3, p { margin-top: 0; }
 
 .cared-tenant-select { height: 34px; padding: 0 0.7rem; border-radius: 8px; border: 1px solid rgba(17, 17, 17, 0.16); background: #fff; font-family: inherit; font-size: .76rem; font-weight: 700; color: #111; cursor: pointer; max-width: 220px; }
 
+/* --- Theme Fabiola: botones y estados activos amarillos (#FEB505 con texto negro) --- */
+.theme-fabiola .store-bag-button,
+.theme-fabiola .nav-menu-item.active,
+.theme-fabiola .nav-rail-button.active,
+.theme-fabiola .storefront-primary,
+.theme-fabiola .add-button,
+.theme-fabiola .primary-action,
+.theme-fabiola .cared-btn-dark,
+.theme-fabiola .cared-btn-dark-sm,
+.theme-fabiola .cared-btn-primary-full,
+.theme-fabiola .cared-admin-nav-btn.active,
+.theme-fabiola .cared-inv-tabs-3 button.active,
+.theme-fabiola .cared-chip.active,
+.theme-fabiola .cared-toggle-btn.active,
+.theme-fabiola .cared-tab-pills button.active {
+  background: #feb505;
+  color: #0a0a0a;
+  border-color: #feb505;
+}
+.theme-fabiola .store-bag-button strong {
+  background: #0a0a0a;
+  color: #feb505;
+}
+.theme-fabiola .cared-inv-tabs-3 button.active small,
+.theme-fabiola .nav-menu-item.active .drawer-count {
+  color: #0a0a0a;
+}
+.theme-fabiola .nav-menu-item.active .drawer-count {
+  background: rgba(10, 10, 10, 0.12);
+}
+
 .nav-submenu-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; background: transparent; border: none; padding: 0.75rem 0.65rem 0.35rem; cursor: pointer; color: var(--muted-foreground); }
 .nav-submenu-toggle:hover { color: var(--foreground); }
 .nav-submenu-toggle .material-symbols-outlined { font-size: 18px; }

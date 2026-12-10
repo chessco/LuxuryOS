@@ -2224,7 +2224,7 @@ export const ResellerAdminView: React.FC<{
             <div className="cared-row-between">
               <div>
                 <h2>Inventario y Costos</h2>
-                <p className="cared-muted">Gestiona precios, costos unitarios, entradas por escáner SKU y carga o descarga en CSV para Excel — Cared Joyería.</p>
+                <p className="cared-muted">Gestiona precios, costos unitarios, entradas por escáner SKU y carga o descarga en CSV para Excel — {brandTitle}.</p>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="cared-btn-outline" onClick={() => exportInventoryCsv(false)}>Descargar Excel / CSV</button>
