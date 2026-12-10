@@ -12,6 +12,7 @@ import {
   getResellerCommissions,
   getResellerInventory,
   getResellerLoyalty,
+  getResellerProductKardex,
   getResellerProfile,
   getResellerSales,
   login,
@@ -30,7 +31,9 @@ import type {
   ResellerCommissions,
   ResellerCommissionStatus,
   ResellerInventoryAvailabilityStatus,
+  ResellerInventoryItem,
   ResellerInventoryResponse,
+  ResellerProductKardexResponse,
   ResellerLoyaltyResponse,
   ResellerProfile,
   ResellerSale,
@@ -522,6 +525,11 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [clientCreateError, setClientCreateError] = useState<string | null>(null);
   const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
   const [isMostradorDrawerOpen, setIsMostradorDrawerOpen] = useState(false);
+  const [kardexProduct, setKardexProduct] = useState<ResellerInventoryItem | null>(null);
+  const [kardexData, setKardexData] = useState<ResellerProductKardexResponse | null>(null);
+  const [kardexLoading, setKardexLoading] = useState(false);
+  const [kardexError, setKardexError] = useState<string | null>(null);
+  const [kardexFilter, setKardexFilter] = useState<'ALL' | 'ENTRIES' | 'EXIT' | 'ADJUSTMENT'>('ALL');
   const [revendedorMenuOpen, setRevendedorMenuOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<'bag' | 'confirmed'>('bag');
   const [drawerProductQuery, setDrawerProductQuery] = useState('');
@@ -663,6 +671,22 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       // Keep non-blocking on dashboard startup if credit endpoint is unreachable
     } finally {
       setCreditLoading(false);
+    }
+  }, []);
+
+  const openProductKardex = useCallback(async (item: ResellerInventoryItem) => {
+    setKardexProduct(item);
+    setKardexData(null);
+    setKardexError(null);
+    setKardexFilter('ALL');
+    setKardexLoading(true);
+    try {
+      const data = await getResellerProductKardex(item.id);
+      setKardexData(data);
+    } catch (err) {
+      setKardexError(errorMessage(err));
+    } finally {
+      setKardexLoading(false);
     }
   }, []);
 
@@ -1358,7 +1382,12 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 <table className="inventory-table">
                   <thead><tr><th>Pieza</th><th>Categoría</th><th>Física</th><th>Reservada</th><th>Disponible</th><th>Estado</th></tr></thead>
                   <tbody>{filteredInventory.map((item) => (
-                    <tr key={item.id}>
+                    <tr
+                      key={item.id}
+                      className="inventory-row-clickable"
+                      onClick={() => void openProductKardex(item)}
+                      title="Ver kardex del producto"
+                    >
                       <td><strong>{item.name}</strong><small>{item.sku}</small></td>
                       <td>{item.category || 'Sin categoría'}</td>
                       <td>{item.stockOnHand}</td><td>{item.reservedQuantity}</td><td>{item.availableQuantity}</td>
@@ -2257,6 +2286,160 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                   void loadCatalog();
                 }}
               />
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {kardexProduct && (
+        <div className="order-drawer-backdrop" onClick={() => setKardexProduct(null)} role="presentation">
+          <aside
+            className="order-drawer-panel kardex-drawer-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kardex-drawer-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="order-drawer-head">
+              <div>
+                <h2 id="kardex-drawer-title">Kardex del producto</h2>
+                <p>
+                  {kardexProduct.name} · {kardexProduct.sku}
+                  {kardexProduct.category ? ` · ${kardexProduct.category}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="order-drawer-close"
+                onClick={() => setKardexProduct(null)}
+                aria-label="Cerrar kardex"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            </header>
+            <div className="order-drawer-body">
+              <div className="kardex-summary-grid">
+                <article>
+                  <span>Física</span>
+                  <strong>{kardexData?.product.stockOnHand ?? kardexProduct.stockOnHand}</strong>
+                </article>
+                <article>
+                  <span>Reservada</span>
+                  <strong>{kardexData?.product.reservedQuantity ?? kardexProduct.reservedQuantity}</strong>
+                </article>
+                <article>
+                  <span>Disponible</span>
+                  <strong>{kardexData?.product.availableQuantity ?? kardexProduct.availableQuantity}</strong>
+                </article>
+                <article>
+                  <span>Entradas</span>
+                  <strong>+{kardexData?.summary.totalIn ?? 0}</strong>
+                </article>
+                <article>
+                  <span>Salidas</span>
+                  <strong>-{kardexData?.summary.totalOut ?? 0}</strong>
+                </article>
+                <article>
+                  <span>Ajustes</span>
+                  <strong>{kardexData?.summary.netAdjustments ?? 0}</strong>
+                </article>
+              </div>
+
+              <div className="notion-orders-filters" role="tablist" aria-label="Filtrar movimientos de kardex">
+                {([
+                  { id: 'ALL', label: 'Todos' },
+                  { id: 'ENTRIES', label: 'Entradas' },
+                  { id: 'EXIT', label: 'Salidas' },
+                  { id: 'ADJUSTMENT', label: 'Ajustes' },
+                ] as const).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={kardexFilter === tab.id}
+                    className={`notion-filter-chip ${kardexFilter === tab.id ? 'active' : ''}`}
+                    onClick={() => setKardexFilter(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {kardexLoading ? (
+                <p className="empty-state">Cargando movimientos del kardex…</p>
+              ) : kardexError ? (
+                <p className="form-error" role="alert">{kardexError}</p>
+              ) : (() => {
+                const movements = (kardexData?.movements || []).filter((m) => {
+                  if (kardexFilter === 'ALL') return true;
+                  if (kardexFilter === 'ENTRIES') return m.type === 'INITIAL_STOCK' || m.type === 'ENTRY';
+                  return m.type === kardexFilter;
+                });
+                if (movements.length === 0) {
+                  return (
+                    <div className="order-drawer-empty">
+                      <span className="material-symbols-outlined" aria-hidden="true">history</span>
+                      <p>No hay movimientos registrados para este producto.</p>
+                    </div>
+                  );
+                }
+                const movementTypeLabel: Record<string, string> = {
+                  INITIAL_STOCK: 'Stock inicial',
+                  ENTRY: 'Entrada',
+                  EXIT: 'Salida',
+                  ADJUSTMENT: 'Ajuste',
+                };
+                return (
+                  <div className="notion-table-wrap">
+                    <table className="notion-orders-table">
+                      <thead>
+                        <tr>
+                          <th>Fecha</th>
+                          <th>Tipo</th>
+                          <th className="num">Cant.</th>
+                          <th className="num">Saldo</th>
+                          <th>Detalle</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {movements.map((m) => (
+                          <tr key={m.id}>
+                            <td className="notion-date-cell">{formatDateTime(m.createdAt)}</td>
+                            <td>
+                              <span
+                                className={`notion-status-pill ${
+                                  m.type === 'EXIT'
+                                    ? 'cancelled'
+                                    : m.type === 'ADJUSTMENT'
+                                      ? 'pending'
+                                      : 'paid'
+                                }`}
+                              >
+                                {movementTypeLabel[m.type] || m.type}
+                              </span>
+                            </td>
+                            <td className="num notion-total-cell">
+                              {m.quantityDelta > 0 ? `+${m.quantityDelta}` : m.quantityDelta}
+                            </td>
+                            <td className="num">{m.balanceAfter ?? '—'}</td>
+                            <td>
+                              <div className="notion-client-cell">
+                                <span>{m.comments || m.supplierName || m.customerName || '—'}</span>
+                                {(m.handoffCode || m.createdByName) && (
+                                  <small>
+                                    {m.handoffCode ? `${m.handoffCode} · ` : ''}
+                                    {m.createdByName || ''}
+                                  </small>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
             </div>
           </aside>
         </div>

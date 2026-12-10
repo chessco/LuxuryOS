@@ -6,6 +6,7 @@ import type {
   ResellerClient,
   ResellerCreditResponse,
   ResellerInventoryResponse,
+  ResellerProductKardexResponse,
   ResellerProfile,
   ResellerSale,
   ResellerSaleStatus,
@@ -58,6 +59,11 @@ export async function getResellerProfile(): Promise<ResellerProfile> {
 
 export async function getResellerCatalog(): Promise<ResellerCatalogResponse> {
   const response = await api.get<ResellerCatalogResponse>('/reseller/catalog');
+  return response.data;
+}
+
+export async function getResellerProductKardex(productId: string): Promise<ResellerProductKardexResponse> {
+  const response = await api.get<ResellerProductKardexResponse>(`/reseller/inventory/${productId}/kardex`);
   return response.data;
 }
 

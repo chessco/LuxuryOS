@@ -74,6 +74,41 @@ export interface ResellerInventoryResponse {
   summary: ResellerInventorySummary;
 }
 
+export type ResellerKardexMovementType = 'INITIAL_STOCK' | 'ENTRY' | 'EXIT' | 'ADJUSTMENT';
+
+export interface ResellerProductKardexMovement {
+  id: string;
+  type: ResellerKardexMovementType;
+  quantityDelta: number;
+  balanceAfter: number | null;
+  comments: string | null;
+  supplierName: string | null;
+  handoffCode: string | null;
+  customerName: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface ResellerProductKardexResponse {
+  product: {
+    id: string;
+    sku: string;
+    name: string;
+    category: string | null;
+    imageUrl: string | null;
+    stockOnHand: number;
+    reservedQuantity: number;
+    availableQuantity: number;
+  };
+  summary: {
+    totalIn: number;
+    totalOut: number;
+    netAdjustments: number;
+    movementCount: number;
+  };
+  movements: ResellerProductKardexMovement[];
+}
+
 export type ResellerSaleStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED';
 export type ResellerPaymentStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'FAILED' | 'REFUNDED';
 

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { CommerceCommissionStatus, Prisma, Role, SalesChannel } from '@prisma/client';
+import { CommerceCommissionStatus, InventoryMovementType, Prisma, Role, SalesChannel } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { evaluateResellerPrice, priceResellerLines } from '../commerce/commerce-pricing.util';
 import {
@@ -327,5 +327,93 @@ export class ResellerPosService {
         type: true,
       },
     });
+  }
+
+  async getInventoryKardex(tenantId: string, productId: string) {
+    const product = await this.prisma.commerceProduct.findFirst({
+      where: {
+        id: productId,
+        tenantId,
+        status: 'ACTIVE',
+        availableToResellers: true,
+      },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        category: true,
+        imageUrl: true,
+        stockOnHand: true,
+        reservedQuantity: true,
+      },
+    });
+    if (!product) {
+      throw new NotFoundException('Pieza no encontrada en el catálogo.');
+    }
+
+    const movements = await this.prisma.inventoryMovement.findMany({
+      where: { tenantId, productId: product.id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        type: true,
+        quantityDelta: true,
+        balanceAfter: true,
+        comments: true,
+        createdAt: true,
+        entry: {
+          select: {
+            supplier: { select: { name: true } },
+          },
+        },
+        sale: {
+          select: {
+            handoffCode: true,
+            customerName: true,
+          },
+        },
+        createdBy: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    const summary = movements.reduce(
+      (acc, m) => {
+        acc.movementCount += 1;
+        if (m.type === InventoryMovementType.INITIAL_STOCK || m.type === InventoryMovementType.ENTRY) {
+          acc.totalIn += m.quantityDelta;
+        } else if (m.type === InventoryMovementType.EXIT) {
+          acc.totalOut += Math.abs(m.quantityDelta);
+        } else if (m.type === InventoryMovementType.ADJUSTMENT) {
+          acc.netAdjustments += m.quantityDelta;
+        }
+        return acc;
+      },
+      { totalIn: 0, totalOut: 0, netAdjustments: 0, movementCount: 0 },
+    );
+
+    return {
+      product: {
+        ...product,
+        availableQuantity: Math.max(0, product.stockOnHand - product.reservedQuantity),
+      },
+      summary,
+      movements: movements.map((m) => ({
+        id: m.id,
+        type: m.type,
+        quantityDelta: m.quantityDelta,
+        balanceAfter: m.balanceAfter ?? null,
+        comments: m.comments ?? null,
+        supplierName: m.entry?.supplier?.name ?? null,
+        handoffCode: m.sale?.handoffCode ?? null,
+        customerName: m.sale?.customerName ?? null,
+        createdByName: m.createdBy?.name || m.createdBy?.email || null,
+        createdAt: m.createdAt,
+      })),
+    };
   }
 }

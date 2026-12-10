@@ -60,8 +60,18 @@ export class ResellerPosController {
   }
 
   @Get('inventory')
+  @Roles(Role.REVENDEDOR, Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
   getInventory(@Request() req: { user: { tenantId: string } }) {
     return this.resellerPosService.getInventory(req.user.tenantId);
+  }
+
+  @Get('inventory/:id/kardex')
+  @Roles(Role.REVENDEDOR, Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
+  getInventoryKardex(
+    @Request() req: { user: { tenantId: string } },
+    @Param('id') id: string,
+  ) {
+    return this.resellerPosService.getInventoryKardex(req.user.tenantId, id);
   }
 
   @Get('credit')
