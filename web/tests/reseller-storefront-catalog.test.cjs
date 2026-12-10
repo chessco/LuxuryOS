@@ -15,9 +15,9 @@ test('reseller catalog resolves /uploads/ media URLs against API_URL', () => {
   assert.match(appSource, /<img src=\{resolveMediaUrl\(item\.imageUrl\)\}/);
 });
 
-test('reseller order drawer opens from addToCart and Finalizar pedido without shipping', () => {
+test('reseller order drawer opens from addToCart and Confirmar pedido without shipping', () => {
   assert.match(appSource, /setDrawerStep\('bag'\);\s*setIsOrderDrawerOpen\(true\);/);
-  assert.match(appSource, /Finalizar pedido/);
+  assert.match(appSource, /Confirmar pedido/);
   assert.match(appSource, /Pedido registrado/);
   assert.match(appSource, /Agregar producto al pedido/);
   assert.ok(!/Envío nacional/i.test(appSource), 'drawer must not include shipping charges');
