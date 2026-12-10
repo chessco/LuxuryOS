@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-export type ThemeVariant = 'pitaya' | 'notion' | 'cared';
+export type ThemeVariant = 'pitaya' | 'notion' | 'cared' | 'fabiola';
 export type ThemeMode = 'light' | 'dark';
 
 type ThemeContextValue = {
@@ -12,14 +12,14 @@ type ThemeContextValue = {
   toggleMode: () => void;
 };
 
-const themeVariants: ThemeVariant[] = ['pitaya', 'notion', 'cared'];
+const themeVariants: ThemeVariant[] = ['pitaya', 'notion', 'cared', 'fabiola'];
 const themeModes: ThemeMode[] = ['light', 'dark'];
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [variant, setVariant] = useState<ThemeVariant>(() => {
     const saved = localStorage.getItem('theme-variant') as ThemeVariant;
-    return themeVariants.includes(saved) ? saved : 'cared';
+    return themeVariants.includes(saved) ? saved : 'fabiola';
   });
   const [mode, setMode] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('theme-mode') as ThemeMode;
@@ -30,7 +30,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = window.document.documentElement;
     const effectiveMode = variant === 'cared' ? 'dark' : mode;
 
-    root.classList.remove('light', 'dark', 'theme-pitaya', 'theme-notion', 'theme-cared');
+    root.classList.remove('light', 'dark', 'theme-pitaya', 'theme-notion', 'theme-cared', 'theme-fabiola');
     root.classList.add(effectiveMode, `theme-${variant}`);
     localStorage.setItem('theme-variant', variant);
     localStorage.setItem('theme-mode', mode);

@@ -92,6 +92,7 @@ const themeOptions = [
   { id: 'cared', name: 'Cared', description: 'Corporativo oscuro' },
   { id: 'pitaya', name: 'Pitaya', description: 'Premium' },
   { id: 'notion', name: 'Notion', description: 'Minimalista' },
+  { id: 'fabiola', name: 'Fabiola', description: 'Estilo Fabiola' },
 ] as const;
 
 function ThemeSelector({ compact = false }: { compact?: boolean }) {
@@ -363,7 +364,7 @@ function LoginForm({ onAuthenticated }: { onAuthenticated: (profile: ResellerPro
       <div className="login-theme-control"><ThemeSelector /></div>
       <section className="login-card" aria-labelledby="login-title">
         <div className="brand-lockup">
-          <p className="eyebrow">CARED</p>
+          <p className="eyebrow">FABIOLA</p>
           <span aria-hidden="true" />
           <p className="brand-subtitle">ACCESO PROFESIONAL</p>
         </div>
@@ -539,9 +540,11 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         const alreadyInitialized = window.sessionStorage.getItem('cared_revendedores_default_applied');
         if (!alreadyInitialized) {
           window.sessionStorage.setItem('cared_revendedores_default_applied', '1');
-          const caredTenant = res.data.find((t: { id: string; name: string }) => t.name.trim().toUpperCase() === 'CARED');
-          if (caredTenant && caredTenant.id !== profile.tenantId) {
-            void handleSwitchTenant(caredTenant.id);
+          const fabiolaTenant = res.data.find((t: { id: string; name: string }) =>
+            t.name.trim().toUpperCase().includes('FABIOLA'),
+          );
+          if (fabiolaTenant && fabiolaTenant.id !== profile.tenantId) {
+            void handleSwitchTenant(fabiolaTenant.id);
           }
         }
       })
@@ -552,7 +555,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   }, [profile.role, profile.tenantId]);
 
   const activeTenantName = useMemo(
-    () => tenants.find((t) => t.id === profile.tenantId)?.name || 'CARED',
+    () => tenants.find((t) => t.id === profile.tenantId)?.name || 'FABIOLA',
     [tenants, profile.tenantId]
   );
 

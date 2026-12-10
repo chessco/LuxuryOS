@@ -21,6 +21,9 @@
 .theme-notion { --background: #fff; --foreground: #262626; --surface: #fff; --surface-raised: #fff; --muted: #f2f2f2; --muted-foreground: #595959; --border: #d9d9d9; --primary: #262626; --primary-foreground: #fff; --danger: #d91b27; }
 .theme-notion.dark { --background: #1f1f1f; --foreground: #e6e6e6; --surface: #292929; --surface-raised: #303030; --muted: #2e2e2e; --muted-foreground: #8c8c8c; --border: #383838; --primary: #e6e6e6; --primary-foreground: #1f1f1f; }
 .theme-cared, .theme-cared.dark { --background: #000000; --foreground: #ffffff; --surface: #0c0c0c; --surface-raised: #151515; --muted: #1a1a1a; --muted-foreground: #a3a3a3; --border: #303030; --primary: #e21621; --primary-foreground: #ffffff; --danger: #e21621; }
+.theme-fabiola { --background: #ffffff; --foreground: #09090b; --surface: #ffffff; --surface-raised: #ffffff; --muted: #f4f4f5; --muted-foreground: #5c5c66; --border: #e4e4e7; --primary: #feb505; --primary-foreground: #0a0a0a; --danger: #d91b27; font-family: 'Aileron', 'Archivo', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.theme-fabiola.dark { --background: #0a0a0b; --foreground: #f4ebd0; --surface: #141416; --surface-raised: #1b1b1e; --muted: #1c1c20; --muted-foreground: #aba698; --border: #322f26; --primary: #feb505; --primary-foreground: #0a0a0a; --danger: #d91b27; font-family: 'Aileron', 'Archivo', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+html.theme-fabiola ::selection { background: #feb505; color: #0a0a0a; }
 
 * { box-sizing: border-box; }
 html { min-width: 320px; background: var(--background); }
@@ -148,6 +151,7 @@ h1, h2, h3, p { margin-top: 0; }
 .theme-preview.cared { background: linear-gradient(180deg, #e21621 0 15%, #000000 15%); }
 .theme-preview.pitaya { background: linear-gradient(135deg, #fff 50%, #121214 50%); }
 .theme-preview.notion { background: linear-gradient(90deg, #f7f6f3 25%, #fff 25%); }
+.theme-preview.fabiola { background: linear-gradient(135deg, #ffffff 55%, #feb505 55%); }
 .theme-check { color: var(--primary); font-size: 18px; }
 .theme-mode-toggle { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 5px; border: 0; border-top: 1px solid var(--border); padding: 11px 9px 4px; color: var(--muted-foreground); background: transparent; font-size: .72rem; font-weight: 800; text-align: left; text-transform: uppercase; }
 .theme-mode-toggle:hover { color: var(--foreground); }
