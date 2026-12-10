@@ -3,11 +3,9 @@ import {
   api,
   cancelResellerSale,
   calculateResellerQuote,
-  createResellerClient,
   createResellerSale,
   errorMessage,
   getResellerCatalog,
-  getResellerClients,
   getResellerCredit,
   getResellerCommissions,
   getResellerInventory,
@@ -24,7 +22,6 @@ import { ResellerMostradorView } from './components/ResellerMostradorView';
 import { ResellerAdminView } from './components/ResellerAdminView';
 import type {
   ResellerCatalogItem,
-  ResellerClient,
   ResellerCreditObligationStatus,
   ResellerCreditResponse,
   ResellerCommissions,
@@ -498,15 +495,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [inventoryStatus, setInventoryStatus] = useState<'ALL' | ResellerInventoryAvailabilityStatus>('ALL');
   const [inventoryCategory, setInventoryCategory] = useState('ALL');
   const [cart, setCart] = useState<CartLine[]>(initialDraft.cart);
-  const [clients, setClients] = useState<ResellerClient[]>([]);
-  const [clientsLoading, setClientsLoading] = useState(false);
-  const [clientSearch, setClientSearch] = useState('');
-  const [selectedClientId, setSelectedClientId] = useState<string>('public');
-  const [showNewClientForm, setShowNewClientForm] = useState(false);
-  const [newClientName, setNewClientName] = useState('');
-  const [newClientPhone, setNewClientPhone] = useState('');
-  const [savingClient, setSavingClient] = useState(false);
-  const [clientFormError, setClientFormError] = useState<string | null>(null);
   const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
   const [revendedorMenuOpen, setRevendedorMenuOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
@@ -680,24 +668,12 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     }
   }, [profile.id, cart, customerName, customerPhone, orderNotes]);
 
-  const loadClients = useCallback(async () => {
-    setClientsLoading(true);
-    try {
-      const list = await getResellerClients();
-      setClients(list);
-    } catch {
-      setClients([]);
-    } finally {
-      setClientsLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    void Promise.all([loadCatalog(), loadSales(), loadCredit()]);
+  }, [loadCatalog, loadSales, loadCredit]);
 
   useEffect(() => {
-    void Promise.all([loadCatalog(), loadSales(), loadCredit(), loadClients()]);
-  }, [loadCatalog, loadSales, loadCredit, loadClients]);
-
-  useEffect(() => {
-    if ((activeSection !== 'catalog' && activeSection !== 'cart' && !isOrderDrawerOpen) || cart.length === 0) {
+    if ((activeSection !== 'cart' && !isOrderDrawerOpen) || cart.length === 0) {
       setLiveQuote(null);
       return;
     }
@@ -743,54 +719,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     (productId: string) => cart.find((line) => line.item.id === productId)?.quantity || 0,
     [cart],
   );
-
-  const selectMasterClient = useCallback((client: { id: string; name: string; phone: string | null }) => {
-    setSelectedClientId(client.id);
-    setCustomerName(client.name);
-    setCustomerPhone(client.phone || '0000000000');
-    setCheckoutError(null);
-  }, []);
-
-  const handleCreateQuickClient = async (e: FormEvent) => {
-    e.preventDefault();
-    setClientFormError(null);
-    setSavingClient(true);
-    try {
-      const created = await createResellerClient({
-        name: newClientName.trim(),
-        phone: newClientPhone.trim(),
-      });
-      setClients((prev) => [created, ...prev.filter((c) => c.id !== created.id)]);
-      selectMasterClient(created);
-      setNewClientName('');
-      setNewClientPhone('');
-      setShowNewClientForm(false);
-    } catch (err) {
-      setClientFormError(errorMessage(err));
-    } finally {
-      setSavingClient(false);
-    }
-  };
-
-  const addLineDirect = useCallback((item: ResellerCatalogItem) => {
-    if (item.availableQuantity <= 0) return;
-    if (cart.length > 0 && cart[0].item.currency !== item.currency) {
-      setCheckoutError('Las piezas de una venta deben usar la misma moneda.');
-      return;
-    }
-    setCheckoutError(null);
-    setQuoteConflict(null);
-    setLastCreatedSale(null);
-    setIdempotencyKey(createIdempotencyKey());
-    setCart((current) => {
-      const existing = current.find((line) => line.item.id === item.id);
-      if (!existing) return [...current, { item, quantity: 1 }];
-      if (existing.quantity >= item.availableQuantity) return current;
-      return current.map((line) =>
-        line.item.id === item.id ? { ...line, quantity: line.quantity + 1 } : line,
-      );
-    });
-  }, [cart]);
 
   const addToCart = useCallback((item: ResellerCatalogItem) => {
     if (cart.length > 0 && cart[0].item.currency !== item.currency) {
@@ -1179,257 +1107,50 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         )}
 
         {activeSection === 'catalog' && (
-          <section id="reseller-catalog" className="sicar-pos-shell section-view" aria-label="POS Pedidos">
-            <aside className="sicar-master-panel" aria-label="Maestro de clientes">
-              <div className="sicar-panel-head">
-                <div>
-                  <p className="eyebrow">MAESTRO</p>
-                  <h2>Clientes</h2>
-                </div>
-                <button
-                  type="button"
-                  className="sicar-btn-sm"
-                  onClick={() => {
-                    setShowNewClientForm((v) => !v);
-                    setClientFormError(null);
-                  }}
-                >
-                  {showNewClientForm ? 'Cerrar' : '+ Nuevo'}
-                </button>
+          <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="Catálogo disponible">
+            <div id="catalog-products" className="storefront-section-heading">
+              <div>
+                <p className="eyebrow">SELECCIÓN DISPONIBLE</p>
+                <h2>Piezas para tu próxima venta</h2>
               </div>
-
-              {showNewClientForm && (
-                <form onSubmit={(e) => void handleCreateQuickClient(e)} className="sicar-quick-client-form">
-                  <input
-                    required
-                    value={newClientName}
-                    onChange={(e) => setNewClientName(e.target.value)}
-                    placeholder="Nombre del cliente *"
-                  />
-                  <input
-                    required
-                    value={newClientPhone}
-                    onChange={(e) => setNewClientPhone(e.target.value)}
-                    placeholder="Teléfono (10 dígitos) *"
-                  />
-                  {clientFormError && <p className="form-error">{clientFormError}</p>}
-                  <button type="submit" className="primary-action" disabled={savingClient}>
-                    {savingClient ? 'Guardando…' : 'Guardar y seleccionar'}
-                  </button>
-                </form>
-              )}
-
-              <input
-                className="sicar-search-input"
-                value={clientSearch}
-                onChange={(e) => setClientSearch(e.target.value)}
-                placeholder="Buscar cliente o teléfono..."
-              />
-
-              <div className="sicar-client-list">
-                <button
-                  type="button"
-                  className={`sicar-client-row ${selectedClientId === 'public' ? 'active' : ''}`}
-                  onClick={() => selectMasterClient({ id: 'public', name: 'Público General', phone: '0000000000' })}
-                >
-                  <strong>Público General</strong>
-                  <span>Venta directa de mostrador</span>
-                </button>
-                {clientsLoading ? (
-                  <p className="empty-state">Cargando clientes…</p>
-                ) : (
-                  clients
-                    .filter((c) => {
-                      const needle = clientSearch.trim().toLowerCase();
-                      if (!needle) return true;
-                      return (
-                        c.name.toLowerCase().includes(needle) ||
-                        String(c.phone || '').toLowerCase().includes(needle)
-                      );
-                    })
-                    .map((client) => (
-                      <button
-                        key={client.id}
-                        type="button"
-                        className={`sicar-client-row ${selectedClientId === client.id ? 'active' : ''}`}
-                        onClick={() => selectMasterClient(client)}
-                      >
-                        <strong>{client.name}</strong>
-                        <span>{client.phone || 'Sin teléfono'}</span>
-                      </button>
-                    ))
-                )}
-              </div>
-            </aside>
-
-            <div id="catalog-products" className="sicar-detail-panel" aria-label="Detalle de artículos">
-              <div className="sicar-detail-header">
-                <div>
-                  <p className="eyebrow">DETALLE DEL PEDIDO</p>
-                  <h2>
-                    {customerName.trim() || 'Público General'}
-                    {customerPhone.trim() && customerPhone.trim() !== '0000000000' ? ` · ${customerPhone.trim()}` : ''}
-                  </h2>
-                </div>
+              <div className="hero-actions">
+                <span className="channel-badge">Canal Revendedores</span>
                 <button type="button" className="secondary refresh-catalog" onClick={() => void loadCatalog()} disabled={loading}>
                   <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
                   Actualizar
                 </button>
               </div>
-
-              <div className="sicar-sku-bar">
+            </div>
+            <div className="catalog-toolbar">
+              <label className="search-field">
+                <span>Buscar por pieza, SKU o categoría</span>
                 <input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Enter') return;
-                    e.preventDefault();
-                    const needle = query.trim().toLowerCase();
-                    if (!needle) return;
-                    const exact = items.find((i) => i.sku.toLowerCase() === needle && i.availableQuantity > 0);
-                    const target = exact || (filteredItems.length === 1 && filteredItems[0].availableQuantity > 0 ? filteredItems[0] : null);
-                    if (target) {
-                      addLineDirect(target);
-                      setQuery('');
-                    }
-                  }}
-                  placeholder="Buscar artículo por SKU, nombre o categoría (Enter para agregar)..."
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Ej. anillo, RNG-001"
                 />
-              </div>
-
-              <div className="sicar-quick-catalog" aria-label="Artículos disponibles">
-                {loading ? (
-                  <p className="empty-state">Cargando artículos…</p>
-                ) : filteredItems.length === 0 ? (
-                  <p className="empty-state">No hay artículos que coincidan con la búsqueda.</p>
-                ) : (
-                  filteredItems.slice(0, 12).map((item) => {
-                    const remaining = Math.max(0, item.availableQuantity - cartQuantity(item.id));
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="sicar-quick-item"
-                        disabled={remaining <= 0}
-                        onClick={() => addLineDirect(item)}
-                      >
-                        <div className="sicar-quick-item-main">
-                          <span className="sicar-sku-tag">{item.sku}</span>
-                          <strong>{item.name}</strong>
-                        </div>
-                        <div className="sicar-quick-item-meta">
-                          <span>Disp: {remaining}</span>
-                          <strong>{currency(item.unitPrice, item.currency)}</strong>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-
-              <div className="sicar-table-wrap">
-                <table className="sicar-detail-table">
-                  <thead>
-                    <tr>
-                      <th>SKU</th>
-                      <th>Artículo</th>
-                      <th>Disp.</th>
-                      <th>Cant.</th>
-                      <th>Precio</th>
-                      <th>Subtotal</th>
-                      <th aria-label="Quitar" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cart.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="sicar-empty-row">
-                          Selecciona un cliente a la izquierda y haz clic en un artículo arriba para armar el pedido.
-                        </td>
-                      </tr>
-                    ) : (
-                      cart.map(({ item, quantity }) => (
-                        <tr key={item.id}>
-                          <td className="sicar-mono">{item.sku}</td>
-                          <td>
-                            <strong>{item.name}</strong>
-                          </td>
-                          <td>{item.availableQuantity}</td>
-                          <td>
-                            <div className="sicar-qty-box">
-                              <button type="button" onClick={() => updateQuantity(item.id, quantity - 1)} aria-label={`Menos ${item.name}`}>-</button>
-                              <span>{quantity}</span>
-                              <button
-                                type="button"
-                                disabled={quantity >= item.availableQuantity}
-                                onClick={() => updateQuantity(item.id, quantity + 1)}
-                                aria-label={`Más ${item.name}`}
-                              >
-                                +
-                              </button>
-                            </div>
-                          </td>
-                          <td>{currency(item.unitPrice, item.currency)}</td>
-                          <td><strong>{currency(item.unitPrice * quantity, item.currency)}</strong></td>
-                          <td>
-                            <button type="button" className="sicar-remove-btn" onClick={() => updateQuantity(item.id, 0)} aria-label={`Quitar ${item.name}`}>
-                              ×
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {lastCreatedSale && (
-                <div className="sicar-confirmed-banner" role="status">
-                  <div>
-                    <strong>Pedido registrado · Folio {lastCreatedSale.handoffCode}</strong>
-                    <span>Cliente: {lastCreatedSale.customerName || 'Público General'} · Total {currency(lastCreatedSale.totalAmount, lastCreatedSale.currency)}</span>
-                  </div>
-                  <button type="button" className="secondary" onClick={() => selectSection('sales')}>
-                    Ver en Mis ventas
-                  </button>
-                </div>
-              )}
-
-              {(checkoutError || quoteError || quoteConflict) && (
-                <p className="form-error" role="alert">
-                  {checkoutError || quoteConflict || quoteError}
-                </p>
-              )}
-
-              <div className="sicar-detail-footer">
-                <input
-                  className="sicar-notes-input"
-                  value={orderNotes}
-                  onChange={(e) => setOrderNotes(e.target.value)}
-                  placeholder="Notas del pedido (medida, grabado, referencia...)"
-                />
-                <div className="sicar-total-actions">
-                  <div className="sicar-total-box">
-                    <span>Total {cartCurrency}</span>
-                    <strong>{currency(cartTotal, cartCurrency)}</strong>
-                  </div>
-                  <button
-                    type="button"
-                    className="primary-action sicar-confirm-btn"
-                    disabled={cart.length === 0 || submittingSale}
-                    onClick={() => {
-                      if (!customerName.trim()) {
-                        setCustomerName('Público General');
-                        setCustomerPhone('0000000000');
-                      }
-                      void handlePrepareOrder();
-                    }}
-                  >
-                    {submittingSale ? 'Registrando…' : `Confirmar pedido (${currency(cartTotal, cartCurrency)})`}
-                  </button>
-                </div>
-              </div>
+              </label>
+              <p>{filteredItems.length} {filteredItems.length === 1 ? 'pieza disponible' : 'piezas disponibles'}</p>
             </div>
+            {loading ? (
+              <p className="empty-state">Cargando catálogo…</p>
+            ) : items.length === 0 ? (
+              <p className="empty-state">No hay piezas habilitadas para Revendedores todavía.</p>
+            ) : filteredItems.length === 0 ? (
+              <p className="empty-state">No encontramos piezas que coincidan con tu búsqueda.</p>
+            ) : (
+              <section className="catalog-grid">
+                {filteredItems.map((item) => (
+                  <CatalogCard
+                    key={item.id}
+                    item={item}
+                    quantityInCart={cartQuantity(item.id)}
+                    clientView={clientView}
+                    onAdd={addToCart}
+                  />
+                ))}
+              </section>
+            )}
           </section>
         )}
 
