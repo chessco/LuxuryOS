@@ -533,6 +533,10 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [sales, setSales] = useState<ResellerSale[]>([]);
   const [salesLoading, setSalesLoading] = useState(false);
   const [salesFilter, setSalesFilter] = useState<'ALL' | ResellerSaleStatus>('ALL');
+  const [promoSlideIndex, setPromoSlideIndex] = useState(0);
+  const [notionOrdersQuery, setNotionOrdersQuery] = useState('');
+  const [notionOrdersStatus, setNotionOrdersStatus] = useState<'ALL' | ResellerSaleStatus>('ALL');
+  const deferredNotionOrdersQuery = useDeferredValue(notionOrdersQuery);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [creditData, setCreditData] = useState<ResellerCreditResponse | null>(null);
   const [creditLoading, setCreditLoading] = useState(false);
@@ -784,6 +788,57 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       setSavingClient(false);
     }
   };
+
+  const promoSlides = useMemo(
+    () => [
+      {
+        id: 'season-gold',
+        badge: 'PROMOCIÓN ACTIVA',
+        title: `Colección Oro 14k · ${brandName}`,
+        subtitle: 'Márgenes preferenciales para revendedores y disponibilidad inmediata en tienda.',
+        imageUrl: '/images/cared-jewelry-catalog-hero.png',
+        cta: '+ Nueva Venta',
+      },
+      {
+        id: 'anniversary-points',
+        badge: '40 ANIVERSARIO',
+        title: 'Acumula puntos en cada pedido liquidado',
+        subtitle: `Presenta tu folio en Caja ${brandName} y suma recompensas automáticas en tu cuenta.`,
+        imageUrl: '/images/cared-jewelry-catalog-hero.png',
+        cta: 'Crear pedido',
+      },
+      {
+        id: 'local-reserve',
+        badge: 'RESERVA INMEDIATA',
+        title: 'Aparta tus piezas por 30 minutos sin costo',
+        subtitle: 'Captura el cliente, agrega sus piezas y confirma al instante desde tu celular o iPad.',
+        imageUrl: '/images/cared-jewelry-catalog-hero.png',
+        cta: 'Comenzar venta',
+      },
+    ],
+    [brandName],
+  );
+
+  useEffect(() => {
+    if (activeSection !== 'catalog' || promoSlides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setPromoSlideIndex((current) => (current + 1) % promoSlides.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [activeSection, promoSlides.length]);
+
+  const filteredNotionSales = useMemo(() => {
+    const q = normalizeSearchText(deferredNotionOrdersQuery);
+    return sales.filter((sale) => {
+      if (notionOrdersStatus !== 'ALL' && sale.status !== notionOrdersStatus) return false;
+      if (!q) return true;
+      const itemsText = sale.items.map((item) => `${item.skuSnapshot} ${item.nameSnapshot}`).join(' ');
+      const blob = normalizeSearchText(
+        `${sale.handoffCode} ${sale.customerName ?? ''} ${sale.customerPhone ?? ''} ${itemsText}`,
+      );
+      return blob.includes(q);
+    });
+  }, [sales, notionOrdersStatus, deferredNotionOrdersQuery]);
 
   const availableProducts = useMemo(
     () => items.filter((candidate) => candidate.availableQuantity > 0),
@@ -1241,11 +1296,260 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </section>
         )}
 
-        {activeSection === 'catalog' && (
-          <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="POS Pedidos">
-            <div id="catalog-products" />
-          </section>
-        )}
+        {activeSection === 'catalog' && (() => {
+          const activePromo = promoSlides[promoSlideIndex % promoSlides.length] || promoSlides[0];
+          return (
+            <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="POS Pedidos">
+              <div id="catalog-products" />
+
+              <div className="promo-carousel" aria-label="Promociones vigentes">
+                <div className="promo-slide">
+                  <img src={activePromo.imageUrl} alt={activePromo.title} className="promo-slide-img" />
+                  <div className="promo-slide-scrim" aria-hidden="true" />
+                  <div className="promo-slide-content">
+                    <span className="promo-slide-badge">{activePromo.badge}</span>
+                    <h2>{activePromo.title}</h2>
+                    <p>{activePromo.subtitle}</p>
+                    <div className="promo-slide-actions">
+                      <button
+                        type="button"
+                        className="promo-slide-cta"
+                        onClick={() => {
+                          setDrawerStep('bag');
+                          setIsOrderDrawerOpen(true);
+                        }}
+                      >
+                        {activePromo.cta}
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="promo-nav-btn prev"
+                    aria-label="Promoción anterior"
+                    onClick={() => setPromoSlideIndex((current) => (current - 1 + promoSlides.length) % promoSlides.length)}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="promo-nav-btn next"
+                    aria-label="Siguiente promoción"
+                    onClick={() => setPromoSlideIndex((current) => (current + 1) % promoSlides.length)}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                  </button>
+                </div>
+                <div className="promo-dots" role="tablist" aria-label="Selector de promociones">
+                  {promoSlides.map((slide, index) => (
+                    <button
+                      key={slide.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={index === promoSlideIndex}
+                      aria-label={`Ver promoción ${index + 1}: ${slide.title}`}
+                      className={`promo-dot ${index === promoSlideIndex ? 'active' : ''}`}
+                      onClick={() => setPromoSlideIndex(index)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <section className="notion-orders-section" aria-label="Pedidos realizados">
+                <div className="notion-orders-toolbar">
+                  <div className="notion-orders-title-group">
+                    <span className="material-symbols-outlined" aria-hidden="true">table_rows</span>
+                    <h3>Pedidos realizados</h3>
+                    <span className="notion-orders-count">{filteredNotionSales.length}</span>
+                  </div>
+                  <div className="notion-orders-controls">
+                    <div className="notion-orders-search">
+                      <span className="material-symbols-outlined" aria-hidden="true">search</span>
+                      <input
+                        type="search"
+                        value={notionOrdersQuery}
+                        onChange={(event) => setNotionOrdersQuery(event.target.value)}
+                        placeholder="Buscar folio, cliente o pieza…"
+                        aria-label="Buscar pedidos realizados"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="notion-refresh-btn"
+                      onClick={() => void loadSales()}
+                      disabled={salesLoading}
+                      aria-label="Actualizar pedidos"
+                    >
+                      <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
+                      <span>Actualizar</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="notion-orders-filters" role="tablist" aria-label="Filtrar pedidos por estado">
+                  {[
+                    { id: 'ALL' as const, label: 'Todos' },
+                    { id: 'PENDING_PAYMENT' as const, label: 'Pendiente de cobro' },
+                    { id: 'PAID' as const, label: 'Pagados' },
+                    { id: 'CANCELLED' as const, label: 'Cancelados' },
+                    { id: 'EXPIRED' as const, label: 'Expirados' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={notionOrdersStatus === tab.id}
+                      className={`notion-filter-chip ${notionOrdersStatus === tab.id ? 'active' : ''}`}
+                      onClick={() => setNotionOrdersStatus(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {salesLoading && sales.length === 0 ? (
+                  <p className="notion-empty">Cargando pedidos…</p>
+                ) : filteredNotionSales.length === 0 ? (
+                  <div className="notion-empty">
+                    <span className="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                    <p>No hay pedidos que coincidan con el filtro actual.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="notion-table-wrap">
+                      <table className="notion-orders-table">
+                        <thead>
+                          <tr>
+                            <th>Folio</th>
+                            <th>Cliente</th>
+                            <th>Piezas</th>
+                            <th>Estado</th>
+                            <th>Fecha</th>
+                            <th className="num">Total</th>
+                            <th>Acción</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredNotionSales.map((sale) => {
+                            const meta = saleStatusMeta[sale.status] || { label: sale.status, tone: 'neutral' };
+                            const firstItem = sale.items[0];
+                            const totalPieces = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+                            return (
+                              <tr key={sale.id}>
+                                <td>
+                                  <code className="notion-folio">{sale.handoffCode}</code>
+                                </td>
+                                <td>
+                                  <div className="notion-client-cell">
+                                    <strong>{sale.customerName || 'Sin cliente'}</strong>
+                                    {sale.customerPhone && <small>{sale.customerPhone}</small>}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div className="notion-items-cell">
+                                    <span>
+                                      {firstItem
+                                        ? `${firstItem.quantity}× ${firstItem.nameSnapshot}`
+                                        : 'Sin artículos'}
+                                    </span>
+                                    {sale.items.length > 1 && (
+                                      <small>+{sale.items.length - 1} más ({totalPieces} pzas)</small>
+                                    )}
+                                  </div>
+                                </td>
+                                <td>
+                                  <span className={`notion-status-pill ${meta.tone}`}>
+                                    {meta.label}
+                                  </span>
+                                </td>
+                                <td className="notion-date-cell">{formatDateTime(sale.createdAt)}</td>
+                                <td className="num notion-total-cell">
+                                  {currency(sale.totalAmount, sale.currency)}
+                                </td>
+                                <td>
+                                  <div className="notion-row-actions">
+                                    <button
+                                      type="button"
+                                      className="notion-action-btn"
+                                      onClick={() => copyHandoffCode(sale.handoffCode)}
+                                      title="Copiar folio"
+                                    >
+                                      {copiedCode === sale.handoffCode ? 'Copiado' : 'Copiar'}
+                                    </button>
+                                    {sale.status === 'PENDING_PAYMENT' && (
+                                      <button
+                                        type="button"
+                                        className="notion-action-btn danger"
+                                        disabled={cancellingId === sale.id}
+                                        onClick={() => void handleCancelSale(sale.id)}
+                                      >
+                                        {cancellingId === sale.id ? '…' : 'Cancelar'}
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="notion-mobile-cards" aria-label="Lista de pedidos móvil">
+                      {filteredNotionSales.map((sale) => {
+                        const meta = saleStatusMeta[sale.status] || { label: sale.status, tone: 'neutral' };
+                        const totalPieces = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+                        return (
+                          <article key={sale.id} className="notion-mobile-card">
+                            <div className="notion-mobile-card-top">
+                              <code className="notion-folio">{sale.handoffCode}</code>
+                              <span className={`notion-status-pill ${meta.tone}`}>{meta.label}</span>
+                            </div>
+                            <div className="notion-mobile-card-client">
+                              <strong>{sale.customerName || 'Sin cliente'}</strong>
+                              {sale.customerPhone && <span>{sale.customerPhone}</span>}
+                            </div>
+                            <div className="notion-mobile-card-items">
+                              {sale.items.slice(0, 2).map((item) => (
+                                <span key={item.id}>{item.quantity}× {item.nameSnapshot}</span>
+                              ))}
+                              {sale.items.length > 2 && <small>+{sale.items.length - 2} más ({totalPieces} pzas)</small>}
+                            </div>
+                            <div className="notion-mobile-card-foot">
+                              <div>
+                                <small>{formatDateTime(sale.createdAt)}</small>
+                                <strong>{currency(sale.totalAmount, sale.currency)}</strong>
+                              </div>
+                              <div className="notion-row-actions">
+                                <button
+                                  type="button"
+                                  className="notion-action-btn"
+                                  onClick={() => copyHandoffCode(sale.handoffCode)}
+                                >
+                                  {copiedCode === sale.handoffCode ? 'Copiado' : 'Copiar'}
+                                </button>
+                                {sale.status === 'PENDING_PAYMENT' && (
+                                  <button
+                                    type="button"
+                                    className="notion-action-btn danger"
+                                    disabled={cancellingId === sale.id}
+                                    onClick={() => void handleCancelSale(sale.id)}
+                                  >
+                                    {cancellingId === sale.id ? '…' : 'Cancelar'}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </section>
+            </section>
+          );
+        })()}
 
         {activeSection === 'cart' && (
           <section id="reseller-cart" className="cart-workspace section-view" aria-label="Venta en preparación">
