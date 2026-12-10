@@ -664,17 +664,29 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     return () => window.clearTimeout(timer);
   }, [activeSection, loading]);
 
+  const isMostradorOperator =
+    profile.role === 'VENDEDOR' ||
+    profile.role === 'TENANT_ADMIN' ||
+    profile.role === 'SYSTEM_ADMIN';
+
   const loadSales = useCallback(async () => {
     setSalesLoading(true);
     try {
-      const list = await getResellerSales();
-      setSales(Array.isArray(list) ? list : []);
+      if (isMostradorOperator) {
+        const res = await api.get<ResellerSale[]>('/commerce/sales', {
+          params: { channel: 'RESELLER_POS' },
+        });
+        setSales(Array.isArray(res.data) ? res.data : []);
+      } else {
+        const list = await getResellerSales();
+        setSales(Array.isArray(list) ? list : []);
+      }
     } catch (requestError) {
       setError(errorMessage(requestError));
     } finally {
       setSalesLoading(false);
     }
-  }, []);
+  }, [isMostradorOperator]);
 
   const loadCredit = useCallback(async () => {
     setCreditLoading(true);
@@ -1590,6 +1602,18 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                                 </td>
                                 <td>
                                   <div className="notion-row-actions">
+                                    {isMostradorOperator && sale.status === 'PENDING_PAYMENT' && (
+                                      <button
+                                        type="button"
+                                        className="notion-action-btn pay"
+                                        onClick={() => {
+                                          setMostradorQrCode(sale.handoffCode || sale.id);
+                                          setIsMostradorDrawerOpen(true);
+                                        }}
+                                      >
+                                        Pagar
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className="notion-action-btn"
@@ -1643,6 +1667,18 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                                 <strong>{currency(sale.totalAmount, sale.currency)}</strong>
                               </div>
                               <div className="notion-row-actions">
+                                {isMostradorOperator && sale.status === 'PENDING_PAYMENT' && (
+                                  <button
+                                    type="button"
+                                    className="notion-action-btn pay"
+                                    onClick={() => {
+                                      setMostradorQrCode(sale.handoffCode || sale.id);
+                                      setIsMostradorDrawerOpen(true);
+                                    }}
+                                  >
+                                    Pagar
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className="notion-action-btn"
@@ -2003,6 +2039,18 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                                 </td>
                                 <td>
                                   <div className="notion-row-actions">
+                                    {isMostradorOperator && sale.status === 'PENDING_PAYMENT' && (
+                                      <button
+                                        type="button"
+                                        className="notion-action-btn pay"
+                                        onClick={() => {
+                                          setMostradorQrCode(sale.handoffCode || sale.id);
+                                          setIsMostradorDrawerOpen(true);
+                                        }}
+                                      >
+                                        Pagar
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className="notion-action-btn"
@@ -2053,6 +2101,18 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                                 <strong>{currency(sale.totalAmount, sale.currency)}</strong>
                               </div>
                               <div className="notion-row-actions">
+                                {isMostradorOperator && sale.status === 'PENDING_PAYMENT' && (
+                                  <button
+                                    type="button"
+                                    className="notion-action-btn pay"
+                                    onClick={() => {
+                                      setMostradorQrCode(sale.handoffCode || sale.id);
+                                      setIsMostradorDrawerOpen(true);
+                                    }}
+                                  >
+                                    Pagar
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className="notion-action-btn"

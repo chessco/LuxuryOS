@@ -858,6 +858,8 @@ h1, h2, h3, p { margin-top: 0; }
 .notion-status-pill.neutral { background: var(--muted); color: var(--muted-foreground); }
 .notion-row-actions { display: inline-flex; align-items: center; gap: 6px; }
 .notion-action-btn { border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: var(--surface); color: var(--foreground); font-size: .72rem; font-weight: 700; cursor: pointer; }
+.notion-action-btn.pay { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.theme-fabiola .notion-action-btn.pay { background: #feb505; color: #0a0a0a; border-color: #feb505; }
 .notion-action-btn.danger { color: #b91c1c; border-color: rgba(185, 28, 28, .3); }
 .notion-empty { padding: 28px 14px; text-align: center; color: var(--muted-foreground); font-size: .82rem; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 

@@ -12,7 +12,7 @@ import { LoyaltyService } from '../commerce/loyalty.service';
 
 @Controller('reseller')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.REVENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
+@Roles(Role.REVENDEDOR, Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
 export class ResellerPosController {
   constructor(
     private readonly resellerPosService: ResellerPosService,
