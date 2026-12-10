@@ -179,7 +179,7 @@ const NAV_SECTIONS: ReadonlyArray<{
   { id: 'catalog', label: 'Catálogo', icon: 'menu_book', hash: '#catalogo' },
   { id: 'sales', label: 'Mis ventas', icon: 'receipt_long', hash: '#mis-ventas' },
   { id: 'credit', label: 'Mi crédito', icon: 'credit_score', hash: '#credito' },
-  { id: 'commissions', label: 'Mis márgenes', icon: 'payments', hash: '#comisiones' },
+  { id: 'commissions', label: 'Mis ganancias', icon: 'payments', hash: '#comisiones' },
   { id: 'loyalty', label: '40 Aniversario', icon: 'workspace_premium', hash: '#40-aniversario' },
   { id: 'mostrador', label: 'Mostrador', icon: 'storefront', hash: '#mostrador', adminOnly: true },
   { id: 'cart', label: 'Orden de venta', icon: 'shopping_bag', hash: '#venta' },
@@ -1311,7 +1311,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                   Mi crédito
                 </button>
                 <button type="button" role="menuitem" className={activeSection === 'commissions' ? 'active' : ''} onClick={() => selectSection('commissions')}>
-                  Mis márgenes
+                  Mis ganancias
                 </button>
                 <button type="button" role="menuitem" className={activeSection === 'loyalty' ? 'active' : ''} onClick={() => selectSection('loyalty')}>
                   40 Aniversario
@@ -2284,7 +2284,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <div className="inventory-heading">
               <div>
                 <p className="eyebrow">REVENDEDORES</p>
-                <h2 id="commissions-title">Mis márgenes</h2>
+                <h2 id="commissions-title">Mis ganancias</h2>
                 <p>El margen se gana cuando Cared cobra la venta y se liquida todo el crédito.</p>
               </div>
             </div>
