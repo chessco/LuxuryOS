@@ -14,14 +14,29 @@ type ThemeContextValue = {
 
 const themeVariants: ThemeVariant[] = ['pitaya', 'notion', 'cared', 'fabiola'];
 const themeModes: ThemeMode[] = ['light', 'dark'];
+const DEFAULT_MIGRATION_KEY = 'reseller-theme-fabiola-default-v1';
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
+
+function ensureDefaultFabiolaMigration() {
+  try {
+    if (!localStorage.getItem(DEFAULT_MIGRATION_KEY)) {
+      localStorage.setItem('theme-variant', 'fabiola');
+      localStorage.setItem('theme-mode', 'light');
+      localStorage.setItem(DEFAULT_MIGRATION_KEY, '1');
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [variant, setVariant] = useState<ThemeVariant>(() => {
+    ensureDefaultFabiolaMigration();
     const saved = localStorage.getItem('theme-variant') as ThemeVariant;
     return themeVariants.includes(saved) ? saved : 'fabiola';
   });
   const [mode, setMode] = useState<ThemeMode>(() => {
+    ensureDefaultFabiolaMigration();
     const saved = localStorage.getItem('theme-mode') as ThemeMode;
     return themeModes.includes(saved) ? saved : 'light';
   });

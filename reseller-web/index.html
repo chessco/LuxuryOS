@@ -9,6 +9,12 @@
     <title>Revendedores | Fabiola</title>
     <script>
       try {
+        const defaultFlag = 'reseller-theme-fabiola-default-v1';
+        if (!localStorage.getItem(defaultFlag)) {
+          localStorage.setItem('theme-variant', 'fabiola');
+          localStorage.setItem('theme-mode', 'light');
+          localStorage.setItem(defaultFlag, '1');
+        }
         const variant = localStorage.getItem('theme-variant');
         const mode = localStorage.getItem('theme-mode');
         const supported = ['pitaya', 'notion', 'cared', 'fabiola'];
