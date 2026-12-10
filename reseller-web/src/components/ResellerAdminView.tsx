@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../services/api';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, resolveMediaUrl } from '../services/api';
 
 type AdminTab = 'reports' | 'loyalty' | 'promos' | 'commissions' | 'mostrador' | 'inventory' | 'banners';
 type CommissionSubTab = 'resellers' | 'employees' | 'byCode' | 'byOrder';
@@ -221,7 +221,22 @@ export const ResellerAdminView: React.FC<{
   const [csvRows, setCsvRows] = useState<Array<Record<string, string>>>([]);
   const [importingCsv, setImportingCsv] = useState(false);
   const [showNewProd, setShowNewProd] = useState(false);
-  const [newProd, setNewProd] = useState({ sku: '', name: '', category: 'Joyería', unitPrice: '', unitCost: '', resellerPrice: '', stockOnHand: '1' });
+  const newProdFileRef = useRef<HTMLInputElement | null>(null);
+  const [newProd, setNewProd] = useState({
+    sku: '',
+    name: '',
+    description: '',
+    category: 'Joyería',
+    unitPrice: '',
+    unitCost: '',
+    resellerPrice: '',
+    wholesalePrice: '',
+    currency: 'MXN',
+    stockOnHand: '1',
+    status: 'ACTIVE',
+    availableToResellers: true,
+    imageUrl: '',
+  });
 
   // Promo form
   const [editingPromoId, setEditingPromoId] = useState<string | null>(null);
@@ -1031,22 +1046,53 @@ export const ResellerAdminView: React.FC<{
     setFeedback({ type: 'ok', text: `+${qty} unidades agregadas a ${found.sku}.` });
   };
 
+  const handleNewProdImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setNewProd((c) => ({ ...c, imageUrl: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const createProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await api.post('/commerce/products', {
       sku: newProd.sku.trim().toUpperCase(),
       name: newProd.name.trim(),
+      ...(newProd.description.trim() ? { description: newProd.description.trim() } : {}),
       category: newProd.category.trim() || 'Joyería',
       unitPrice: Number(newProd.unitPrice || 0),
       ...(newProd.unitCost ? { unitCost: Number(newProd.unitCost) } : {}),
       ...(newProd.resellerPrice ? { resellerPrice: Number(newProd.resellerPrice) } : {}),
+      ...(newProd.wholesalePrice ? { wholesalePrice: Number(newProd.wholesalePrice) } : {}),
+      currency: newProd.currency || 'MXN',
       stockOnHand: Math.max(0, parseInt(newProd.stockOnHand || '0', 10) || 0),
-      availableToResellers: true,
-      status: 'ACTIVE',
+      availableToResellers: newProd.availableToResellers,
+      status: newProd.status || 'ACTIVE',
+      ...(newProd.imageUrl.trim() ? { imageUrl: newProd.imageUrl.trim() } : {}),
     });
     setProducts((prev) => [res.data, ...prev]);
     setShowNewProd(false);
-    setNewProd({ sku: '', name: '', category: 'Joyería', unitPrice: '', unitCost: '', resellerPrice: '', stockOnHand: '1' });
+    setNewProd({
+      sku: '',
+      name: '',
+      description: '',
+      category: 'Joyería',
+      unitPrice: '',
+      unitCost: '',
+      resellerPrice: '',
+      wholesalePrice: '',
+      currency: 'MXN',
+      stockOnHand: '1',
+      status: 'ACTIVE',
+      availableToResellers: true,
+      imageUrl: '',
+    });
     setFeedback({ type: 'ok', text: 'Producto creado.' });
   };
 
@@ -2353,15 +2399,121 @@ export const ResellerAdminView: React.FC<{
 
             {showNewProd && (
               <div className="cared-modal-backdrop" onClick={() => setShowNewProd(false)}>
-                <form onSubmit={createProduct} className="cared-modal" onClick={(e) => e.stopPropagation()}>
-                  <div className="cared-modal-head"><h3>Nuevo producto {brandTitle}</h3><button type="button" onClick={() => setShowNewProd(false)}>✕</button></div>
-                  <input required value={newProd.sku} onChange={(e) => setNewProd({ ...newProd, sku: e.target.value })} placeholder="SKU" className="cared-input" />
-                  <input required value={newProd.name} onChange={(e) => setNewProd({ ...newProd, name: e.target.value })} placeholder="Nombre de pieza" className="cared-input" />
-                  <input value={newProd.category} onChange={(e) => setNewProd({ ...newProd, category: e.target.value })} placeholder="Categoría" className="cared-input" />
-                  <input required type="number" value={newProd.unitPrice} onChange={(e) => setNewProd({ ...newProd, unitPrice: e.target.value })} placeholder="Precio público" className="cared-input" />
-                  <input type="number" value={newProd.unitCost} onChange={(e) => setNewProd({ ...newProd, unitCost: e.target.value })} placeholder="Costo unitario" className="cared-input" />
-                  <input type="number" value={newProd.resellerPrice} onChange={(e) => setNewProd({ ...newProd, resellerPrice: e.target.value })} placeholder="Precio revendedor" className="cared-input" />
-                  <input type="number" value={newProd.stockOnHand} onChange={(e) => setNewProd({ ...newProd, stockOnHand: e.target.value })} placeholder="Stock inicial" className="cared-input" />
+                <form onSubmit={createProduct} className="cared-modal cared-modal-wide" onClick={(e) => e.stopPropagation()}>
+                  <div className="cared-modal-head">
+                    <div>
+                      <p className="cared-eyebrow-red">NUEVO CATÁLOGO</p>
+                      <h3>Nuevo producto {brandTitle}</h3>
+                    </div>
+                    <button type="button" onClick={() => setShowNewProd(false)}>✕</button>
+                  </div>
+
+                  <div className="cared-form-grid-2">
+                    <label className="cared-field">
+                      <span>SKU *</span>
+                      <input required value={newProd.sku} onChange={(e) => setNewProd({ ...newProd, sku: e.target.value })} placeholder="Ej. CADE14" className="cared-input" />
+                    </label>
+                    <label className="cared-field">
+                      <span>CATEGORÍA</span>
+                      <input value={newProd.category} onChange={(e) => setNewProd({ ...newProd, category: e.target.value })} placeholder="Ej. Joyería, Cadena" className="cared-input" />
+                    </label>
+                  </div>
+
+                  <label className="cared-field">
+                    <span>NOMBRE DEL ARTÍCULO *</span>
+                    <input required value={newProd.name} onChange={(e) => setNewProd({ ...newProd, name: e.target.value })} placeholder="Ej. Cadena de 14K" className="cared-input" />
+                  </label>
+
+                  <label className="cared-field">
+                    <span>DESCRIPCIÓN</span>
+                    <textarea rows={2} value={newProd.description} onChange={(e) => setNewProd({ ...newProd, description: e.target.value })} placeholder="Especificaciones, kilates, peso, medidas..." className="cared-input" />
+                  </label>
+
+                  <div className="cared-price-box">
+                    <div className="cared-row-between">
+                      <strong>COSTOS Y LISTA DE PRECIOS</strong>
+                      {newProd.unitCost.trim() !== '' && Number(newProd.unitCost) > 0 && Number(newProd.unitPrice) > 0 && (
+                        <span className="cared-margin-pill">
+                          Margen Precio 1: {(((Number(newProd.unitPrice) - Number(newProd.unitCost)) / Number(newProd.unitPrice)) * 100).toFixed(1)}%
+                        </span>
+                      )}
+                    </div>
+                    <div className="cared-form-grid-4">
+                      <label className="cared-field">
+                        <span>COSTO UNITARIO</span>
+                        <input type="number" min="0" step="0.01" value={newProd.unitCost} onChange={(e) => setNewProd({ ...newProd, unitCost: e.target.value })} placeholder="Opcional" className="cared-input" />
+                      </label>
+                      <label className="cared-field">
+                        <span>PRECIO 1 (VENTAS) *</span>
+                        <input required type="number" min="0" step="0.01" value={newProd.unitPrice} onChange={(e) => setNewProd({ ...newProd, unitPrice: e.target.value })} placeholder="0.00" className="cared-input" />
+                      </label>
+                      <label className="cared-field">
+                        <span>PRECIO 2 (REVENDEDOR)</span>
+                        <input type="number" min="0" step="0.01" value={newProd.resellerPrice} onChange={(e) => setNewProd({ ...newProd, resellerPrice: e.target.value })} placeholder="Opcional" className="cared-input" />
+                      </label>
+                      <label className="cared-field">
+                        <span>PRECIO 3 (MAYORISTA)</span>
+                        <input type="number" min="0" step="0.01" value={newProd.wholesalePrice} onChange={(e) => setNewProd({ ...newProd, wholesalePrice: e.target.value })} placeholder="Opcional" className="cared-input" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="cared-form-grid-2">
+                    <label className="cared-field">
+                      <span>MONEDA</span>
+                      <select value={newProd.currency} onChange={(e) => setNewProd({ ...newProd, currency: e.target.value })} className="cared-input">
+                        <option value="MXN">MXN</option>
+                        <option value="USD">USD</option>
+                      </select>
+                    </label>
+                    <label className="cared-field">
+                      <span>STOCK INICIAL</span>
+                      <input type="number" min="0" value={newProd.stockOnHand} onChange={(e) => setNewProd({ ...newProd, stockOnHand: e.target.value })} placeholder="1" className="cared-input" />
+                    </label>
+                  </div>
+
+                  <div className="cared-form-grid-2">
+                    <label className="cared-field">
+                      <span>ESTADO</span>
+                      <select value={newProd.status} onChange={(e) => setNewProd({ ...newProd, status: e.target.value })} className="cared-input">
+                        <option value="ACTIVE">Activo</option>
+                        <option value="INACTIVE">Inactivo</option>
+                      </select>
+                    </label>
+                    <label className="cared-perm-check-item cared-reseller-check">
+                      <input type="checkbox" checked={newProd.availableToResellers} onChange={(e) => setNewProd({ ...newProd, availableToResellers: e.target.checked })} />
+                      <span>Visible en POS de revendedores</span>
+                    </label>
+                  </div>
+
+                  <div className="cared-field">
+                    <span>FOTOGRAFÍA DEL ARTÍCULO</span>
+                    <div className="cared-photo-row">
+                      <div className="cared-photo-thumb">
+                        {newProd.imageUrl ? (
+                          <img src={resolveMediaUrl(newProd.imageUrl)} alt="Vista previa" />
+                        ) : (
+                          <span className="material-symbols-outlined">image</span>
+                        )}
+                      </div>
+                      <div className="cared-photo-controls">
+                        <div className="cared-photo-actions">
+                          <input ref={newProdFileRef} type="file" accept="image/*" onChange={handleNewProdImage} style={{ display: 'none' }} />
+                          <button type="button" className="cared-btn-outline" onClick={() => newProdFileRef.current?.click()}>Subir imagen</button>
+                          {newProd.imageUrl && (
+                            <button type="button" className="cared-btn-outline" onClick={() => setNewProd({ ...newProd, imageUrl: '' })}>Quitar imagen</button>
+                          )}
+                        </div>
+                        <input
+                          value={newProd.imageUrl.startsWith('data:') ? '' : newProd.imageUrl}
+                          onChange={(e) => setNewProd({ ...newProd, imageUrl: e.target.value })}
+                          placeholder={newProd.imageUrl.startsWith('data:') ? 'Imagen local lista para guardar' : 'O pega una URL de imagen (https://... o /uploads/...)'}
+                          className="cared-input"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <button type="submit" className="cared-btn-dark">Crear producto</button>
                 </form>
               </div>
