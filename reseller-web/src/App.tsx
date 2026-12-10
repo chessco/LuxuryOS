@@ -909,7 +909,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </div>
           <nav className="store-quick-nav" aria-label="Accesos rápidos de Revendedores">
             <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={() => selectSection('catalog')}>POS</button>
-            <button type="button" className={activeSection === 'inventory' ? 'active' : ''} onClick={() => selectSection('inventory')}>Disponibilidad</button>
+            <button type="button" className={activeSection === 'inventory' ? 'active' : ''} onClick={() => selectSection('inventory')}>Stock</button>
             <button type="button" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>Mis ventas</button>
             {(profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
               <>
