@@ -699,6 +699,33 @@ h1, h2, h3, p { margin-top: 0; }
   border-color: #feb505;
 }
 
+/* --- Bloque Información del Cliente en Pedido (estilo Órdenes de Reparación) --- */
+.order-client-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.order-client-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.order-client-title { display: inline-flex; align-items: center; gap: 7px; font-size: .72rem; font-weight: 850; letter-spacing: .08em; color: var(--foreground); }
+.order-client-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
+.order-client-new-btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--primary); font-size: .72rem; font-weight: 850; text-transform: uppercase; letter-spacing: .04em; padding: 4px 6px; }
+.order-client-new-btn .material-symbols-outlined { font-size: 16px; }
+.order-client-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--muted); }
+.order-client-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); font-size: .72rem; font-weight: 800; text-transform: uppercase; }
+.order-client-tabs button .material-symbols-outlined { font-size: 15px; }
+.order-client-tabs button.active { background: var(--surface); color: var(--foreground); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.order-client-search-wrap { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--background); }
+.order-client-search-wrap .material-symbols-outlined { font-size: 18px; color: var(--muted-foreground); }
+.order-client-search-wrap input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--foreground); font-size: .82rem; }
+.order-client-results { display: flex; flex-direction: column; gap: 4px; max-height: 170px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 4px; background: var(--background); }
+.order-client-result-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; border-radius: 7px; padding: 8px 10px; background: transparent; color: var(--foreground); text-align: left; }
+.order-client-result-row:hover { background: var(--muted); }
+.order-client-result-row strong { font-size: .82rem; }
+.order-client-result-row span { font-size: .74rem; color: var(--muted-foreground); }
+.order-client-create-inline { border: 0; border-radius: 7px; padding: 9px 10px; background: color-mix(in srgb, var(--primary) 16%, var(--background)); color: var(--foreground); font-size: .78rem; font-weight: 700; text-align: left; }
+.order-client-selected { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border: 1px solid var(--primary); border-radius: 10px; background: color-mix(in srgb, var(--primary) 12%, var(--background)); }
+.order-client-selected strong { display: block; font-size: .84rem; }
+.order-client-selected span { font-size: .74rem; color: var(--muted-foreground); }
+.order-client-change-btn { border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--foreground); padding: 5px 10px; font-size: .72rem; font-weight: 700; }
+.order-client-new-form { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); }
+.order-client-new-form input { min-height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--surface); color: var(--foreground); font-size: .8rem; }
+
 .nav-submenu-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; background: transparent; border: none; padding: 0.75rem 0.65rem 0.35rem; cursor: pointer; color: var(--muted-foreground); }
 .nav-submenu-toggle:hover { color: var(--foreground); }
 .nav-submenu-toggle .material-symbols-outlined { font-size: 18px; }

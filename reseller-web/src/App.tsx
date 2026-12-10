@@ -3,9 +3,11 @@ import {
   api,
   cancelResellerSale,
   calculateResellerQuote,
+  createResellerClient,
   createResellerSale,
   errorMessage,
   getResellerCatalog,
+  getResellerClients,
   getResellerCredit,
   getResellerCommissions,
   getResellerInventory,
@@ -22,6 +24,7 @@ import { ResellerMostradorView } from './components/ResellerMostradorView';
 import { ResellerAdminView } from './components/ResellerAdminView';
 import type {
   ResellerCatalogItem,
+  ResellerClient,
   ResellerCreditObligationStatus,
   ResellerCreditResponse,
   ResellerCommissions,
@@ -495,6 +498,16 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [inventoryStatus, setInventoryStatus] = useState<'ALL' | ResellerInventoryAvailabilityStatus>('ALL');
   const [inventoryCategory, setInventoryCategory] = useState('ALL');
   const [cart, setCart] = useState<CartLine[]>(initialDraft.cart);
+  const [clients, setClients] = useState<ResellerClient[]>([]);
+  const [clientsLoading, setClientsLoading] = useState(false);
+  const [clientSearchMode, setClientSearchMode] = useState<'name' | 'phone'>('name');
+  const [clientSearchQuery, setClientSearchQuery] = useState('');
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [showNewClientBox, setShowNewClientBox] = useState(false);
+  const [newClientName, setNewClientName] = useState('');
+  const [newClientPhone, setNewClientPhone] = useState('');
+  const [savingClient, setSavingClient] = useState(false);
+  const [clientCreateError, setClientCreateError] = useState<string | null>(null);
   const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
   const [revendedorMenuOpen, setRevendedorMenuOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
@@ -668,9 +681,21 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     }
   }, [profile.id, cart, customerName, customerPhone, orderNotes]);
 
+  const loadClients = useCallback(async () => {
+    setClientsLoading(true);
+    try {
+      const list = await getResellerClients();
+      setClients(list);
+    } catch {
+      setClients([]);
+    } finally {
+      setClientsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    void Promise.all([loadCatalog(), loadSales(), loadCredit()]);
-  }, [loadCatalog, loadSales, loadCredit]);
+    void Promise.all([loadCatalog(), loadSales(), loadCredit(), loadClients()]);
+  }, [loadCatalog, loadSales, loadCredit, loadClients]);
 
   useEffect(() => {
     if ((activeSection !== 'cart' && !isOrderDrawerOpen) || cart.length === 0) {
@@ -719,6 +744,36 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     (productId: string) => cart.find((line) => line.item.id === productId)?.quantity || 0,
     [cart],
   );
+
+  const handleSelectOrderClient = useCallback((client: ResellerClient) => {
+    setSelectedClientId(client.id);
+    setCustomerName(client.name);
+    setCustomerPhone(client.phone || '');
+    setClientSearchQuery('');
+    setShowNewClientBox(false);
+    setClientCreateError(null);
+    setCheckoutError(null);
+  }, []);
+
+  const handleQuickCreateOrderClient = async (e: FormEvent) => {
+    e.preventDefault();
+    setClientCreateError(null);
+    setSavingClient(true);
+    try {
+      const created = await createResellerClient({
+        name: newClientName.trim(),
+        phone: newClientPhone.trim(),
+      });
+      setClients((prev) => [created, ...prev.filter((c) => c.id !== created.id)]);
+      handleSelectOrderClient(created);
+      setNewClientName('');
+      setNewClientPhone('');
+    } catch (err) {
+      setClientCreateError(errorMessage(err));
+    } finally {
+      setSavingClient(false);
+    }
+  };
 
   const addToCart = useCallback((item: ResellerCatalogItem) => {
     if (cart.length > 0 && cart[0].item.currency !== item.currency) {
@@ -1758,6 +1813,158 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <div className="order-drawer-body">
               {drawerStep === 'bag' && (
                 <>
+                  <div className="order-client-box">
+                    <div className="order-client-head">
+                      <span className="order-client-title">
+                        <span className="order-client-dot" aria-hidden="true" />
+                        INFORMACIÓN DEL CLIENTE
+                      </span>
+                      <button
+                        type="button"
+                        className="order-client-new-btn"
+                        onClick={() => {
+                          setShowNewClientBox((v) => !v);
+                          setClientCreateError(null);
+                        }}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true">person_add</span>
+                        {showNewClientBox ? 'Cerrar' : 'Nuevo cliente'}
+                      </button>
+                    </div>
+
+                    {selectedClientId && customerName.trim() ? (
+                      <div className="order-client-selected">
+                        <div>
+                          <strong>{customerName}</strong>
+                          <span>{customerPhone || 'Sin teléfono'}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="order-client-change-btn"
+                          onClick={() => {
+                            setSelectedClientId(null);
+                            setCustomerName('');
+                            setCustomerPhone('');
+                          }}
+                        >
+                          Cambiar
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="order-client-tabs" role="tablist" aria-label="Modo de búsqueda de cliente">
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={clientSearchMode === 'name'}
+                            className={clientSearchMode === 'name' ? 'active' : ''}
+                            onClick={() => setClientSearchMode('name')}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">person</span>
+                            Nombre
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={clientSearchMode === 'phone'}
+                            className={clientSearchMode === 'phone' ? 'active' : ''}
+                            onClick={() => setClientSearchMode('phone')}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">call</span>
+                            Teléfono
+                          </button>
+                        </div>
+
+                        <div className="order-client-search-wrap">
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            {clientSearchMode === 'name' ? 'person' : 'call'}
+                          </span>
+                          <input
+                            value={clientSearchQuery}
+                            onChange={(e) => setClientSearchQuery(e.target.value)}
+                            placeholder={
+                              clientSearchMode === 'name'
+                                ? 'Buscar o crear cliente por nombre...'
+                                : 'Buscar cliente por teléfono...'
+                            }
+                          />
+                        </div>
+
+                        {clientSearchQuery.trim() && (
+                          <div className="order-client-results">
+                            {clientsLoading ? (
+                              <p className="order-drawer-hint">Buscando clientes…</p>
+                            ) : (
+                              (() => {
+                                const needle = clientSearchQuery.trim().toLowerCase();
+                                const digitsNeedle = clientSearchQuery.replace(/\D/g, '');
+                                const matches = clients.filter((c) => {
+                                  if (clientSearchMode === 'phone') {
+                                    const phoneDigits = String(c.phone || '').replace(/\D/g, '');
+                                    return digitsNeedle
+                                      ? phoneDigits.includes(digitsNeedle)
+                                      : String(c.phone || '').toLowerCase().includes(needle);
+                                  }
+                                  return c.name.toLowerCase().includes(needle);
+                                });
+                                if (matches.length === 0) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      className="order-client-create-inline"
+                                      onClick={() => {
+                                        setShowNewClientBox(true);
+                                        if (clientSearchMode === 'name') {
+                                          setNewClientName(clientSearchQuery.trim());
+                                        } else {
+                                          setNewClientPhone(clientSearchQuery.trim());
+                                        }
+                                      }}
+                                    >
+                                      + Crear "{clientSearchQuery.trim()}" como nuevo cliente
+                                    </button>
+                                  );
+                                }
+                                return matches.slice(0, 8).map((client) => (
+                                  <button
+                                    key={client.id}
+                                    type="button"
+                                    className="order-client-result-row"
+                                    onClick={() => handleSelectOrderClient(client)}
+                                  >
+                                    <strong>{client.name}</strong>
+                                    <span>{client.phone || 'Sin teléfono'}</span>
+                                  </button>
+                                ));
+                              })()
+                            )}
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {showNewClientBox && (
+                      <form onSubmit={(e) => void handleQuickCreateOrderClient(e)} className="order-client-new-form">
+                        <input
+                          required
+                          value={newClientName}
+                          onChange={(e) => setNewClientName(e.target.value)}
+                          placeholder="Nombre del cliente *"
+                        />
+                        <input
+                          required
+                          value={newClientPhone}
+                          onChange={(e) => setNewClientPhone(e.target.value)}
+                          placeholder="Teléfono WhatsApp (10 dígitos) *"
+                        />
+                        {clientCreateError && <p className="form-error">{clientCreateError}</p>}
+                        <button type="submit" className="order-drawer-add-btn" disabled={savingClient}>
+                          {savingClient ? 'Guardando…' : 'Guardar y seleccionar'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+
                   <div className="order-drawer-local-note">
                     <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
                     <span>Entrega local en ciudad · Todas las ventas son presenciales en {brandName} (sin envío).</span>

@@ -46,6 +46,19 @@ export class ResellerPosController {
     return this.resellerPosService.getCatalog(req.user.tenantId);
   }
 
+  @Get('clients')
+  listClients(@Request() req: { user: { tenantId: string } }, @Query('q') q?: string) {
+    return this.resellerPosService.listClients(req.user.tenantId, q);
+  }
+
+  @Post('clients')
+  createQuickClient(
+    @Request() req: { user: { tenantId: string } },
+    @Body() body: { name: string; phone: string; email?: string },
+  ) {
+    return this.resellerPosService.createQuickClient(req.user.tenantId, body);
+  }
+
   @Get('inventory')
   getInventory(@Request() req: { user: { tenantId: string } }) {
     return this.resellerPosService.getInventory(req.user.tenantId);
