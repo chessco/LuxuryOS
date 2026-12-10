@@ -720,6 +720,27 @@ h1, h2, h3, p { margin-top: 0; }
   color: #0a0a0a;
   border-color: #feb505;
 }
+.topbar-qr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: .78rem;
+  font-weight: 850;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.topbar-qr-btn .material-symbols-outlined { font-size: 18px; }
+.theme-fabiola .topbar-qr-btn {
+  background: #feb505;
+  color: #0a0a0a;
+}
 
 /* --- Bloque Información del Cliente en Pedido (estilo Órdenes de Reparación) --- */
 .order-client-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

@@ -1176,6 +1176,17 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <h1>Revendedores</h1>
           </div>
           <div className="account">
+            {(profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
+              <button
+                type="button"
+                className="topbar-qr-btn"
+                onClick={() => setIsQrScannerOpen(true)}
+                aria-label="Abrir lector QR"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+                <span>LECTOR QR</span>
+              </button>
+            )}
             {profile.role === 'SYSTEM_ADMIN' && tenants.length > 0 && (
               <select
                 aria-label="Cambiar tenant de trabajo"
@@ -1225,22 +1236,13 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             Stock
           </button>
           {(profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
-            <>
-              <button
-                type="button"
-                className={`left-nav-btn ${isMostradorDrawerOpen ? 'active' : ''}`}
-                onClick={() => setIsMostradorDrawerOpen(true)}
-              >
-                Mostrador
-              </button>
-              <button
-                type="button"
-                className={`left-nav-btn ${isQrScannerOpen ? 'active' : ''}`}
-                onClick={() => setIsQrScannerOpen(true)}
-              >
-                Escanear QR
-              </button>
-            </>
+            <button
+              type="button"
+              className={`left-nav-btn ${isMostradorDrawerOpen ? 'active' : ''}`}
+              onClick={() => setIsMostradorDrawerOpen(true)}
+            >
+              Mostrador
+            </button>
           )}
           <div className="store-nav-dropdown left-nav-dropdown">
             <button
