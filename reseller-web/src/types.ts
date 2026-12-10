@@ -2,7 +2,7 @@
  * These types are derived from docs/contracts/reseller-pos.openapi.yaml.
  * The OpenAPI document remains the authoritative cross-application contract.
  */
-export type ResellerPortalRole = 'REVENDEDOR' | 'TENANT_ADMIN' | 'SYSTEM_ADMIN';
+export type ResellerPortalRole = 'REVENDEDOR' | 'VENDEDOR' | 'TENANT_ADMIN' | 'SYSTEM_ADMIN';
 
 export interface LoginResponse {
   access_token: string;

@@ -22,10 +22,26 @@ interface TicketLine {
 
 interface SaleRecord {
   id: string;
+  handoffCode?: string;
+  resellerName?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  salesChannel?: string;
   status: string;
   totalAmount?: number | string;
   total?: number | string;
+  paidAmount?: number | string;
+  balanceDue?: number | string;
+  expiresAt?: string | null;
   createdAt: string;
+  items?: Array<{
+    id: string;
+    skuSnapshot?: string;
+    nameSnapshot?: string;
+    quantity: number;
+    unitPrice?: number | string;
+    lineTotal?: number | string;
+  }>;
   payments?: Array<{ method?: string; amount?: number | string }>;
 }
 
@@ -37,8 +53,12 @@ const formatMxn = (val: number): string =>
   }).format(val);
 
 export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ operatorName }) => {
+  const [mostradorMode, setMostradorMode] = useState<'reseller_orders' | 'direct_sale'>('reseller_orders');
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [sales, setSales] = useState<SaleRecord[]>([]);
+  const [resellerOrderQuery, setResellerOrderQuery] = useState('');
+  const [selectedResellerOrderId, setSelectedResellerOrderId] = useState<string | null>(null);
+  const [paymentReference, setPaymentReference] = useState('');
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todas');
@@ -57,14 +77,19 @@ export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ oper
     setLoading(true);
     try {
       const [prodRes, salesRes] = await Promise.all([
-        api.get('/commerce/products'),
+        api.get('/commerce/products').catch(() => api.get('/commerce/catalog')),
         api.get('/commerce/sales'),
       ]);
-      const list: ProductItem[] = Array.isArray(prodRes.data) ? prodRes.data : [];
+      const rawProducts = Array.isArray(prodRes.data)
+        ? prodRes.data
+        : Array.isArray(prodRes.data?.items)
+          ? prodRes.data.items
+          : [];
+      const list: ProductItem[] = rawProducts;
       setProducts(list.filter((p) => p.status !== 'ARCHIVED' && p.status !== 'INACTIVE'));
       setSales(Array.isArray(salesRes.data) ? salesRes.data : []);
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err?.response?.data?.message || 'No se pudo cargar el catálogo de mostrador.' });
+      setFeedback({ type: 'err', text: err?.response?.data?.message || 'No se pudo cargar el mostrador.' });
     } finally {
       setLoading(false);
     }
@@ -202,16 +227,98 @@ export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ oper
     }
   };
 
+  const pendingResellerOrders = useMemo(() => {
+    const q = resellerOrderQuery.trim().toLowerCase();
+    return sales
+      .filter((s) => s.salesChannel === 'RESELLER_POS' && s.status === 'PENDING_PAYMENT')
+      .filter((s) => {
+        if (!q) return true;
+        const itemsText = (s.items || []).map((i) => `${i.skuSnapshot || ''} ${i.nameSnapshot || ''}`).join(' ');
+        const blob = `${s.handoffCode || ''} ${s.resellerName || ''} ${s.customerName || ''} ${s.customerPhone || ''} ${itemsText}`.toLowerCase();
+        return blob.includes(q);
+      });
+  }, [sales, resellerOrderQuery]);
+
+  const selectedResellerOrder = useMemo(
+    () => pendingResellerOrders.find((o) => o.id === selectedResellerOrderId) || pendingResellerOrders[0] || null,
+    [pendingResellerOrders, selectedResellerOrderId],
+  );
+
+  const selectedOrderBalance = useMemo(() => {
+    if (!selectedResellerOrder) return 0;
+    const balance = Number(selectedResellerOrder.balanceDue ?? selectedResellerOrder.totalAmount ?? selectedResellerOrder.total ?? 0);
+    return Number.isFinite(balance) ? Math.max(0, balance) : 0;
+  }, [selectedResellerOrder]);
+
+  const handleSettleResellerOrder = async () => {
+    if (!selectedResellerOrder || selectedOrderBalance <= 0) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `mostrador-reseller-${selectedResellerOrder.id}-${Date.now()}`;
+      await api.post(
+        `/commerce/sales/${selectedResellerOrder.id}/settle`,
+        {
+          payments: [
+            {
+              method: paymentMethod,
+              amount: selectedOrderBalance,
+              ...(paymentReference.trim() ? { reference: paymentReference.trim() } : {}),
+            },
+          ],
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      );
+      setPaymentReference('');
+      setCashReceived('');
+      setSelectedResellerOrderId(null);
+      setFeedback({
+        type: 'ok',
+        text: `Venta completada · Folio ${selectedResellerOrder.handoffCode || selectedResellerOrder.id} cobrado por ${formatMxn(selectedOrderBalance)} (${paymentMethod}).`,
+      });
+      await loadData();
+    } catch (err: any) {
+      setFeedback({
+        type: 'err',
+        text: err?.response?.data?.message || 'No se pudo completar el cobro de la orden.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const changeDue = paymentMethod === 'EFECTIVO' && cashReceived ? Math.max(0, Number(cashReceived) - total) : 0;
+  const orderChangeDue =
+    paymentMethod === 'EFECTIVO' && cashReceived ? Math.max(0, Number(cashReceived) - selectedOrderBalance) : 0;
 
   return (
-    <section className="cared-pos-shell" aria-label="Mostrador Touch Cared">
+    <section className="cared-pos-shell" aria-label="Mostrador">
       <div className="cared-pos-banner">
         <div>
-          <strong>Mostrador Touch Cared Joyería</strong>
+          <strong>Mostrador · Cobro y Ventas</strong>
           <span>Operador: {operatorName}</span>
         </div>
         <div className="cared-pos-banner-actions">
+          <button
+            type="button"
+            className={mostradorMode === 'reseller_orders' ? 'cared-btn-dark-sm' : 'cared-btn-outline'}
+            onClick={() => setMostradorMode('reseller_orders')}
+          >
+            Órdenes de revendedores ({pendingResellerOrders.length})
+          </button>
+          <button
+            type="button"
+            className={mostradorMode === 'direct_sale' ? 'cared-btn-dark-sm' : 'cared-btn-outline'}
+            onClick={() => setMostradorMode('direct_sale')}
+          >
+            Venta directa
+          </button>
+          <button type="button" className="cared-btn-outline" onClick={() => void loadData()} disabled={loading}>
+            Actualizar
+          </button>
           <button type="button" className="cared-btn-outline" onClick={() => setShowCutModal(true)}>
             Corte Diario ({formatMxn(dailyCut.totalDay)})
           </button>
@@ -222,6 +329,198 @@ export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ oper
         <div className={`cared-feedback ${feedback.type === 'ok' ? 'ok' : 'err'}`}>{feedback.text}</div>
       )}
 
+      {mostradorMode === 'reseller_orders' ? (
+        <div className="cared-mostrador-grid">
+          <div className="cared-mostrador-catalog">
+            <div className="cared-mostrador-filters">
+              <input
+                type="search"
+                value={resellerOrderQuery}
+                onChange={(e) => setResellerOrderQuery(e.target.value)}
+                placeholder="Buscar por folio ORD-, revendedor, cliente o teléfono..."
+                className="cared-input"
+              />
+            </div>
+
+            {loading ? (
+              <p className="empty-state">Cargando órdenes pendientes de revendedores…</p>
+            ) : pendingResellerOrders.length === 0 ? (
+              <div className="order-drawer-empty">
+                <span className="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                <p>No hay órdenes de revendedores pendientes de cobro.</p>
+              </div>
+            ) : (
+              <div className="notion-table-wrap">
+                <table className="notion-orders-table">
+                  <thead>
+                    <tr>
+                      <th>Folio</th>
+                      <th>Revendedor / Cliente</th>
+                      <th>Piezas</th>
+                      <th className="num">Por cobrar</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingResellerOrders.map((order) => {
+                      const isSelected = selectedResellerOrder?.id === order.id;
+                      const balance = Number(order.balanceDue ?? order.totalAmount ?? order.total ?? 0);
+                      const firstItem = order.items?.[0];
+                      return (
+                        <tr
+                          key={order.id}
+                          style={isSelected ? { background: 'color-mix(in srgb, var(--primary) 14%, transparent)' } : undefined}
+                        >
+                          <td>
+                            <code className="notion-folio">{order.handoffCode || order.id.slice(0, 8)}</code>
+                          </td>
+                          <td>
+                            <div className="notion-client-cell">
+                              <strong>{order.customerName || 'Sin cliente'}</strong>
+                              <small>
+                                {order.resellerName ? `Rev: ${order.resellerName}` : 'Revendedor'}
+                                {order.customerPhone ? ` · ${order.customerPhone}` : ''}
+                              </small>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="notion-items-cell">
+                              <span>
+                                {firstItem
+                                  ? `${firstItem.quantity} × ${firstItem.nameSnapshot || firstItem.skuSnapshot}`
+                                  : 'Sin artículos'}
+                              </span>
+                              {(order.items?.length || 0) > 1 && (
+                                <small>+{(order.items?.length || 0) - 1} más</small>
+                              )}
+                            </div>
+                          </td>
+                          <td className="num notion-total-cell">{formatMxn(balance)}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="cared-btn-dark-sm"
+                              onClick={() => {
+                                setSelectedResellerOrderId(order.id);
+                                setCashReceived('');
+                              }}
+                            >
+                              {isSelected ? 'Seleccionada' : 'Cobrar'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <aside className="cared-mostrador-ticket">
+            <div className="cared-ticket-header">
+              <div>
+                <h3>Cobrar orden</h3>
+                <small>
+                  {selectedResellerOrder
+                    ? `Folio ${selectedResellerOrder.handoffCode || selectedResellerOrder.id}`
+                    : 'Selecciona una orden pendiente'}
+                </small>
+              </div>
+            </div>
+
+            {!selectedResellerOrder ? (
+              <p className="cared-muted-center">
+                Selecciona una orden de revendedor de la lista para completar la venta y recibir el pago.
+              </p>
+            ) : (
+              <>
+                <div className="cared-ticket-section">
+                  <div className="notion-client-cell">
+                    <strong>Cliente: {selectedResellerOrder.customerName || 'Sin especificar'}</strong>
+                    {selectedResellerOrder.customerPhone && <small>Tel: {selectedResellerOrder.customerPhone}</small>}
+                    {selectedResellerOrder.resellerName && <small>Revendedor: {selectedResellerOrder.resellerName}</small>}
+                  </div>
+                </div>
+
+                <div className="cared-ticket-lines">
+                  {(selectedResellerOrder.items || []).map((item) => (
+                    <div key={item.id} className="cared-ticket-line">
+                      <div>
+                        <strong>{item.nameSnapshot || item.skuSnapshot}</strong>
+                        <small>{item.skuSnapshot} · {item.quantity} pza(s)</small>
+                      </div>
+                      <strong>{formatMxn(Number(item.lineTotal ?? Number(item.unitPrice || 0) * item.quantity))}</strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="cared-ticket-section">
+                  <span className="cared-section-label">Método de pago</span>
+                  <div className="cared-btn-group-3">
+                    {([
+                      { id: 'TARJETA', label: 'Tarjeta / Pinpad' },
+                      { id: 'EFECTIVO', label: 'Efectivo' },
+                      { id: 'TRANSFERENCIA', label: 'SPEI' },
+                    ] as const).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(m.id)}
+                        className={`cared-toggle-btn ${paymentMethod === m.id ? 'active' : ''}`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {paymentMethod === 'EFECTIVO' ? (
+                  <div className="cared-ticket-section">
+                    <label className="cared-section-label">Efectivo recibido (MXN)</label>
+                    <input
+                      type="number"
+                      value={cashReceived}
+                      onChange={(e) => setCashReceived(e.target.value)}
+                      placeholder={String(selectedOrderBalance)}
+                      className="cared-input"
+                    />
+                    {orderChangeDue > 0 && <small className="cared-change-hint">Cambio: {formatMxn(orderChangeDue)}</small>}
+                  </div>
+                ) : (
+                  <div className="cared-ticket-section">
+                    <input
+                      type="text"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      placeholder="Referencia / últimos 4 dígitos (opcional)"
+                      className="cared-input"
+                    />
+                  </div>
+                )}
+
+                <div className="cared-ticket-totals">
+                  <div className="total">
+                    <span>Total a cobrar</span>
+                    <strong>{formatMxn(selectedOrderBalance)}</strong>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={submitting || selectedOrderBalance <= 0}
+                  onClick={() => void handleSettleResellerOrder()}
+                  className="cared-btn-primary-full"
+                >
+                  {submitting
+                    ? 'Registrando cobro…'
+                    : `Completar venta y recibir pago (${formatMxn(selectedOrderBalance)})`}
+                </button>
+              </>
+            )}
+          </aside>
+        </div>
+      ) : (
       <div className="cared-mostrador-grid">
         {/* Left catalog */}
         <div className="cared-mostrador-catalog">
@@ -418,6 +717,7 @@ export const ResellerMostradorView: React.FC<{ operatorName: string }> = ({ oper
           </button>
         </aside>
       </div>
+      )}
 
       {showCutModal && (
         <div className="cared-modal-backdrop" onClick={() => setShowCutModal(false)}>

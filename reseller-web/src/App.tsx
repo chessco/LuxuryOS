@@ -198,7 +198,11 @@ function ResellerNavigation({
   onSignOut: () => void;
 }) {
   const isAdminOperator = profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN';
-  const visibleSections = NAV_SECTIONS.filter((section) => !section.adminOnly || isAdminOperator);
+  const isMostradorOperator = profile.role === 'VENDEDOR' || isAdminOperator;
+  const visibleSections = NAV_SECTIONS.filter((section) => {
+    if (section.id === 'mostrador') return isMostradorOperator;
+    return !section.adminOnly || isAdminOperator;
+  });
   const [isOpen, setIsOpen] = useState(false);
   const [isOperationsOpen, setIsOperationsOpen] = useState(false);
   const operationIds = new Set<ResellerSection>(['inventory', 'sales', 'credit']);
@@ -1132,6 +1136,15 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           >
             Stock
           </button>
+          {(profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
+            <button
+              type="button"
+              className={`left-nav-btn ${activeSection === 'mostrador' ? 'active' : ''}`}
+              onClick={() => selectSection('mostrador')}
+            >
+              Mostrador
+            </button>
+          )}
           <div className="store-nav-dropdown left-nav-dropdown">
             <button
               type="button"
@@ -2207,7 +2220,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         )}
       </main>
 
-      {activeSection === 'mostrador' && (profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
+      {activeSection === 'mostrador' && (profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
         <ResellerMostradorView operatorName={profile.name || profile.role} />
       )}
 
