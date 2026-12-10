@@ -24,6 +24,7 @@ import {
 import { useTheme } from './context/ThemeContext';
 import { ResellerMostradorView } from './components/ResellerMostradorView';
 import { ResellerAdminView } from './components/ResellerAdminView';
+import { ResellerQRScannerModal } from './components/ResellerQRScannerModal';
 import type {
   ResellerCatalogItem,
   ResellerClient,
@@ -526,6 +527,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [clientCreateError, setClientCreateError] = useState<string | null>(null);
   const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
   const [isMostradorDrawerOpen, setIsMostradorDrawerOpen] = useState(false);
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+  const [mostradorQrCode, setMostradorQrCode] = useState<string | null>(null);
   const [kardexProduct, setKardexProduct] = useState<ResellerInventoryItem | null>(null);
   const [kardexData, setKardexData] = useState<ResellerProductKardexResponse | null>(null);
   const [kardexLoading, setKardexLoading] = useState(false);
@@ -1222,13 +1225,22 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             Stock
           </button>
           {(profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
-            <button
-              type="button"
-              className={`left-nav-btn ${isMostradorDrawerOpen ? 'active' : ''}`}
-              onClick={() => setIsMostradorDrawerOpen(true)}
-            >
-              Mostrador
-            </button>
+            <>
+              <button
+                type="button"
+                className={`left-nav-btn ${isMostradorDrawerOpen ? 'active' : ''}`}
+                onClick={() => setIsMostradorDrawerOpen(true)}
+              >
+                Mostrador
+              </button>
+              <button
+                type="button"
+                className={`left-nav-btn ${isQrScannerOpen ? 'active' : ''}`}
+                onClick={() => setIsQrScannerOpen(true)}
+              >
+                Escanear QR
+              </button>
+            </>
           )}
           <div className="store-nav-dropdown left-nav-dropdown">
             <button
@@ -2336,6 +2348,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <div className="order-drawer-body">
               <ResellerMostradorView
                 operatorName={profile.name || profile.role}
+                initialOrderCode={mostradorQrCode}
+                onOpenQrScanner={() => setIsQrScannerOpen(true)}
                 onSaleSettled={() => {
                   void loadSales();
                   void loadCatalog();
@@ -3097,6 +3111,14 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </aside>
         </div>
       )}
+      <ResellerQRScannerModal
+        isOpen={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        onDetected={(code) => {
+          setMostradorQrCode(code);
+          setIsMostradorDrawerOpen(true);
+        }}
+      />
     </div>
   );
 }

@@ -54,8 +54,10 @@ const formatMxn = (val: number): string =>
 
 export const ResellerMostradorView: React.FC<{
   operatorName: string;
+  initialOrderCode?: string | null;
+  onOpenQrScanner?: () => void;
   onSaleSettled?: () => void;
-}> = ({ operatorName, onSaleSettled }) => {
+}> = ({ operatorName, initialOrderCode, onOpenQrScanner, onSaleSettled }) => {
   const [mostradorMode, setMostradorMode] = useState<'reseller_orders' | 'direct_sale'>('reseller_orders');
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [sales, setSales] = useState<SaleRecord[]>([]);
@@ -101,6 +103,29 @@ export const ResellerMostradorView: React.FC<{
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const code = (initialOrderCode || '').trim();
+    if (!code) return;
+    setMostradorMode('reseller_orders');
+    setResellerOrderQuery(code);
+    const upper = code.toUpperCase();
+    const match = sales.find(
+      (s) =>
+        s.salesChannel === 'RESELLER_POS' &&
+        s.status === 'PENDING_PAYMENT' &&
+        (String(s.handoffCode || '').toUpperCase() === upper || s.id.toUpperCase() === upper),
+    );
+    if (match) {
+      setSelectedResellerOrderId(match.id);
+      setFeedback({ type: 'ok', text: `Orden ${match.handoffCode || code} cargada desde QR.` });
+    } else if (!loading) {
+      setFeedback({
+        type: 'err',
+        text: `No se encontró una orden pendiente de cobro con el código "${code}".`,
+      });
+    }
+  }, [initialOrderCode, sales, loading]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -337,14 +362,20 @@ export const ResellerMostradorView: React.FC<{
       {mostradorMode === 'reseller_orders' ? (
         <div className="cared-mostrador-grid">
           <div className="cared-mostrador-catalog">
-            <div className="cared-mostrador-filters">
+            <div className="cared-mostrador-filters" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input
                 type="search"
                 value={resellerOrderQuery}
                 onChange={(e) => setResellerOrderQuery(e.target.value)}
                 placeholder="Buscar por folio (REV1-001), revendedor, cliente o teléfono..."
                 className="cared-input"
+                style={{ flex: 1 }}
               />
+              {onOpenQrScanner && (
+                <button type="button" className="cared-btn-pill active" onClick={onOpenQrScanner}>
+                  Escanear QR
+                </button>
+              )}
             </div>
 
             {loading ? (
