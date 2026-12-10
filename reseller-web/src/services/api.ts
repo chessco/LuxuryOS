@@ -3,6 +3,7 @@ import type {
   CreateResellerSaleInput,
   LoginResponse,
   ResellerCatalogResponse,
+  ResellerClient,
   ResellerCreditResponse,
   ResellerInventoryResponse,
   ResellerProfile,
@@ -57,6 +58,22 @@ export async function getResellerProfile(): Promise<ResellerProfile> {
 
 export async function getResellerCatalog(): Promise<ResellerCatalogResponse> {
   const response = await api.get<ResellerCatalogResponse>('/reseller/catalog');
+  return response.data;
+}
+
+export async function getResellerClients(q?: string): Promise<ResellerClient[]> {
+  const response = await api.get<ResellerClient[]>('/reseller/clients', {
+    params: q?.trim() ? { q: q.trim() } : undefined,
+  });
+  return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function createResellerClient(payload: {
+  name: string;
+  phone: string;
+  email?: string;
+}): Promise<ResellerClient> {
+  const response = await api.post<ResellerClient>('/reseller/clients', payload);
   return response.data;
 }
 

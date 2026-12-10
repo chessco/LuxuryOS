@@ -77,6 +77,14 @@ export interface ResellerInventoryResponse {
 export type ResellerSaleStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED';
 export type ResellerPaymentStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'FAILED' | 'REFUNDED';
 
+export interface ResellerClient {
+  id: string;
+  name: string;
+  phone: string | null;
+  email?: string | null;
+  type?: string;
+}
+
 export interface ResellerSaleItem {
   id: string;
   productId: string;
