@@ -820,12 +820,12 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   );
 
   useEffect(() => {
-    if (activeSection !== 'catalog' || promoSlides.length <= 1) return;
+    if (promoSlides.length <= 1) return;
     const timer = window.setInterval(() => {
       setPromoSlideIndex((current) => (current + 1) % promoSlides.length);
     }, 5500);
     return () => window.clearInterval(timer);
-  }, [activeSection, promoSlides.length]);
+  }, [promoSlides.length]);
 
   const filteredNotionSales = useMemo(() => {
     const q = normalizeSearchText(deferredNotionOrdersQuery);
@@ -1113,6 +1113,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </div>
         </header>
 
+        <div className="top-hero-row">
         <nav className="store-quick-nav left-button-menu" aria-label="Accesos rápidos de Revendedores">
           <button
             type="button"
@@ -1162,6 +1163,65 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             )}
           </div>
         </nav>
+
+        {(() => {
+          const activePromo = promoSlides[promoSlideIndex % promoSlides.length] || promoSlides[0];
+          return (
+            <div className="promo-carousel" aria-label="Promociones vigentes">
+              <div className="promo-slide">
+                <img src={activePromo.imageUrl} alt={activePromo.title} className="promo-slide-img" />
+                <div className="promo-slide-scrim" aria-hidden="true" />
+                <div className="promo-slide-content">
+                  <span className="promo-slide-badge">{activePromo.badge}</span>
+                  <h2>{activePromo.title}</h2>
+                  <p>{activePromo.subtitle}</p>
+                  <div className="promo-slide-actions">
+                    <button
+                      type="button"
+                      className="promo-slide-cta"
+                      onClick={() => {
+                        setDrawerStep('bag');
+                        setIsOrderDrawerOpen(true);
+                      }}
+                    >
+                      {activePromo.cta}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="promo-nav-btn prev"
+                  aria-label="Promoción anterior"
+                  onClick={() => setPromoSlideIndex((current) => (current - 1 + promoSlides.length) % promoSlides.length)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                </button>
+                <button
+                  type="button"
+                  className="promo-nav-btn next"
+                  aria-label="Siguiente promoción"
+                  onClick={() => setPromoSlideIndex((current) => (current + 1) % promoSlides.length)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                </button>
+              </div>
+              <div className="promo-dots" role="tablist" aria-label="Selector de promociones">
+                {promoSlides.map((slide, index) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === promoSlideIndex}
+                    aria-label={`Ver promoción ${index + 1}: ${slide.title}`}
+                    className={`promo-dot ${index === promoSlideIndex ? 'active' : ''}`}
+                    onClick={() => setPromoSlideIndex(index)}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+        </div>
 
         {error && <p className="form-error catalog-error" role="alert">{error}</p>}
 
@@ -1296,64 +1356,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </section>
         )}
 
-        {activeSection === 'catalog' && (() => {
-          const activePromo = promoSlides[promoSlideIndex % promoSlides.length] || promoSlides[0];
-          return (
+        {activeSection === 'catalog' && (
             <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="POS Pedidos">
               <div id="catalog-products" />
-
-              <div className="promo-carousel" aria-label="Promociones vigentes">
-                <div className="promo-slide">
-                  <img src={activePromo.imageUrl} alt={activePromo.title} className="promo-slide-img" />
-                  <div className="promo-slide-scrim" aria-hidden="true" />
-                  <div className="promo-slide-content">
-                    <span className="promo-slide-badge">{activePromo.badge}</span>
-                    <h2>{activePromo.title}</h2>
-                    <p>{activePromo.subtitle}</p>
-                    <div className="promo-slide-actions">
-                      <button
-                        type="button"
-                        className="promo-slide-cta"
-                        onClick={() => {
-                          setDrawerStep('bag');
-                          setIsOrderDrawerOpen(true);
-                        }}
-                      >
-                        {activePromo.cta}
-                      </button>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="promo-nav-btn prev"
-                    aria-label="Promoción anterior"
-                    onClick={() => setPromoSlideIndex((current) => (current - 1 + promoSlides.length) % promoSlides.length)}
-                  >
-                    <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="promo-nav-btn next"
-                    aria-label="Siguiente promoción"
-                    onClick={() => setPromoSlideIndex((current) => (current + 1) % promoSlides.length)}
-                  >
-                    <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-                  </button>
-                </div>
-                <div className="promo-dots" role="tablist" aria-label="Selector de promociones">
-                  {promoSlides.map((slide, index) => (
-                    <button
-                      key={slide.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={index === promoSlideIndex}
-                      aria-label={`Ver promoción ${index + 1}: ${slide.title}`}
-                      className={`promo-dot ${index === promoSlideIndex ? 'active' : ''}`}
-                      onClick={() => setPromoSlideIndex(index)}
-                    />
-                  ))}
-                </div>
-              </div>
 
               <section className="notion-orders-section" aria-label="Pedidos realizados">
                 <div className="notion-orders-toolbar">
@@ -1548,8 +1553,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 )}
               </section>
             </section>
-          );
-        })()}
+        )}
 
         {activeSection === 'cart' && (
           <section id="reseller-cart" className="cart-workspace section-view" aria-label="Venta en preparación">
