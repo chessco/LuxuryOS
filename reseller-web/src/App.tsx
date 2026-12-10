@@ -915,29 +915,33 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <div className="store-nav-dropdown">
               <button
                 type="button"
-                className={activeSection === 'sales' ? 'active' : ''}
+                className={['dashboard', 'sales', 'credit', 'commissions', 'loyalty'].includes(activeSection) ? 'active' : ''}
                 aria-haspopup="menu"
                 aria-expanded={revendedorMenuOpen}
                 onClick={() => setRevendedorMenuOpen((open) => !open)}
               >
-                Revendedor ▾
+                Mi Perfil ▾
               </button>
               {revendedorMenuOpen && (
-                <div className="store-nav-dropdown-menu" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={activeSection === 'sales' ? 'active' : ''}
-                    onClick={() => selectSection('sales')}
-                  >
+                <div className="store-nav-dropdown-menu" role="menu" aria-label="Mi Perfil de Revendedor">
+                  <button type="button" role="menuitem" className={activeSection === 'dashboard' ? 'active' : ''} onClick={() => selectSection('dashboard')}>
+                    Panel
+                  </button>
+                  <button type="button" role="menuitem" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>
                     Mis ventas
+                  </button>
+                  <button type="button" role="menuitem" className={activeSection === 'credit' ? 'active' : ''} onClick={() => selectSection('credit')}>
+                    Mi crédito
+                  </button>
+                  <button type="button" role="menuitem" className={activeSection === 'commissions' ? 'active' : ''} onClick={() => selectSection('commissions')}>
+                    Mis márgenes
+                  </button>
+                  <button type="button" role="menuitem" className={activeSection === 'loyalty' ? 'active' : ''} onClick={() => selectSection('loyalty')}>
+                    40 Aniversario
                   </button>
                 </div>
               )}
             </div>
-            {(profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
-              <button type="button" className={activeSection === 'admin' ? 'active' : ''} onClick={() => selectSection('admin')}>Admin</button>
-            )}
           </nav>
           <div className="account">
             {profile.role === 'SYSTEM_ADMIN' && tenants.length > 0 && (
