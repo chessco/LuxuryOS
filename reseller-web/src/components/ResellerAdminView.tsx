@@ -168,10 +168,18 @@ const parseJson = <T,>(raw: unknown, fallback: T): T => {
   }
 };
 
-export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAdmin: () => void }> = ({
+export const ResellerAdminView: React.FC<{
+  tenantName?: string;
+  onOpenMostrador: () => void;
+  onExitAdmin: () => void;
+}> = ({
+  tenantName,
   onOpenMostrador,
   onExitAdmin,
 }) => {
+  const brandTitle = String(tenantName || 'Fabiola').trim().toUpperCase().includes('FABIOLA')
+    ? 'Fabiola'
+    : String(tenantName || 'Cared').trim();
   const [tab, setTab] = useState<AdminTab>('reports');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1144,7 +1152,7 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
     <section className="cared-admin-shell" aria-label="Panel Admin Cared">
       <aside className="cared-admin-sidebar">
         <div className="cared-admin-brand">
-          <strong>ADMIN CARED</strong>
+          <strong>ADMIN {brandTitle.toUpperCase()}</strong>
           <small>Sincronización en vivo</small>
         </div>
         <nav className="cared-admin-nav">
@@ -1185,7 +1193,7 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
             <div className="cared-row-between">
               <div>
                 <h2>Reportes de ventas y ganancias</h2>
-                <p className="cared-muted">Ingresos, costo de mercancía (COGS), margen bruto y utilidad neta sincronizados en vivo para Cared Joyería.</p>
+                <p className="cared-muted">Ingresos, costo de mercancía (COGS), margen bruto y utilidad neta sincronizados en vivo para {brandTitle}.</p>
               </div>
               <button type="button" className="cared-btn-outline" onClick={exportReportsCsv}>
                 Descargar CSV
@@ -2346,7 +2354,7 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
             {showNewProd && (
               <div className="cared-modal-backdrop" onClick={() => setShowNewProd(false)}>
                 <form onSubmit={createProduct} className="cared-modal" onClick={(e) => e.stopPropagation()}>
-                  <div className="cared-modal-head"><h3>Nuevo producto Cared</h3><button type="button" onClick={() => setShowNewProd(false)}>✕</button></div>
+                  <div className="cared-modal-head"><h3>Nuevo producto {brandTitle}</h3><button type="button" onClick={() => setShowNewProd(false)}>✕</button></div>
                   <input required value={newProd.sku} onChange={(e) => setNewProd({ ...newProd, sku: e.target.value })} placeholder="SKU" className="cared-input" />
                   <input required value={newProd.name} onChange={(e) => setNewProd({ ...newProd, name: e.target.value })} placeholder="Nombre de pieza" className="cared-input" />
                   <input value={newProd.category} onChange={(e) => setNewProd({ ...newProd, category: e.target.value })} placeholder="Categoría" className="cared-input" />
@@ -2365,7 +2373,7 @@ export const ResellerAdminView: React.FC<{ onOpenMostrador: () => void; onExitAd
           <div className="cared-admin-panel">
             <div>
               <h2>Portada, banners y promociones</h2>
-              <p className="cared-muted">Personaliza la cintilla superior, lanza ofertas masivas por categoría en 1 clic, administra banners y consulta cupones para Cared Joyería.</p>
+              <p className="cared-muted">Personaliza la cintilla superior, lanza ofertas masivas por categoría en 1 clic, administra banners y consulta cupones para {brandTitle}.</p>
             </div>
 
             <div className="cared-card">

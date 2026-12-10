@@ -558,6 +558,10 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     () => tenants.find((t) => t.id === profile.tenantId)?.name || 'FABIOLA',
     [tenants, profile.tenantId]
   );
+  const brandName = useMemo(
+    () => (activeTenantName.trim().toUpperCase().includes('FABIOLA') ? 'Fabiola' : activeTenantName),
+    [activeTenantName]
+  );
 
   const handleSwitchTenant = async (targetTenantId: string) => {
     if (!targetTenantId || targetTenantId === profile.tenantId || switchingTenant) return;
@@ -590,6 +594,14 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  useEffect(() => {
+    if (activeSection !== 'catalog' || loading) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [activeSection, loading]);
 
   const loadSales = useCallback(async () => {
     setSalesLoading(true);
@@ -1065,7 +1077,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               <div className="storefront-hero-copy">
                 <p className="eyebrow">COLECCIÓN PARA REVENDEDORES · INVENTARIO EN VIVO</p>
                 <h2 id="storefront-title">Joyería que convierte cada recomendación en una venta.</h2>
-                <p>Explora piezas Cared con precio para revendedor, disponibilidad actualizada y preparación inmediata para cobro en caja.</p>
+                <p>Explora piezas {brandName} con precio para revendedor, disponibilidad actualizada y preparación inmediata para cobro en caja.</p>
                 <div className="storefront-hero-actions">
                   <button type="button" className="storefront-primary" onClick={() => document.getElementById('catalog-products')?.scrollIntoView({ behavior: 'smooth' })}>
                     Explorar catálogo
@@ -1079,9 +1091,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               </div>
             </section>
             <section className="storefront-benefits" aria-label="Beneficios del canal Revendedores">
-              <article><span className="material-symbols-outlined" aria-hidden="true">verified</span><div><strong>Selección Cared</strong><p>Piezas habilitadas para tu canal.</p></div></article>
+              <article><span className="material-symbols-outlined" aria-hidden="true">verified</span><div><strong>Selección {brandName}</strong><p>Piezas habilitadas para tu canal.</p></div></article>
               <article><span className="material-symbols-outlined" aria-hidden="true">inventory_2</span><div><strong>Inventario en vivo</strong><p>Disponibilidad sincronizada al momento.</p></div></article>
-              <article><span className="material-symbols-outlined" aria-hidden="true">lock_clock</span><div><strong>Reserva por 30 min</strong><p>Tiempo protegido para cobrar en Cared.</p></div></article>
+              <article><span className="material-symbols-outlined" aria-hidden="true">lock_clock</span><div><strong>Reserva por 30 min</strong><p>Tiempo protegido para cobrar en {brandName}.</p></div></article>
               <article><span className="material-symbols-outlined" aria-hidden="true">credit_score</span><div><strong>Crédito disponible</strong><p>Consulta tus líneas desde el portal.</p></div></article>
             </section>
             <div id="catalog-products" className="storefront-section-heading">
@@ -1135,8 +1147,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <div className="hero">
               <div>
                 <p className="eyebrow">VENTA EN PREPARACIÓN</p>
-                <h2>Orden para Caja Cared</h2>
-                <p>Prepara las piezas y genera una orden reservada por 30 minutos para cobrarla en Cared.</p>
+                <h2>Orden para Caja {brandName}</h2>
+                <p>Prepara las piezas y genera una orden reservada por 30 minutos para cobrarla en {brandName}.</p>
               </div>
               <div className="hero-actions">
                 <button type="button" className="secondary" onClick={() => selectSection('catalog')}>
@@ -1150,9 +1162,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               <section className="handoff-card" aria-live="polite">
                 <div className="handoff-head">
                   <div>
-                    <p className="eyebrow">ORDEN LISTA PARA COBRO EN CARED</p>
+                    <p className="eyebrow">ORDEN LISTA PARA COBRO EN {brandName.toUpperCase()}</p>
                     <h3>Folio {lastCreatedSale.handoffCode}</h3>
-                    <p>Presenta este folio en caja de Cared para liquidar y liberar la entrega.</p>
+                    <p>Presenta este folio en caja de {brandName} para liquidar y liberar la entrega.</p>
                   </div>
                   <span className={`sale-status ${saleStatusMeta[lastCreatedSale.status]?.tone || 'pending'}`}>
                     {saleStatusMeta[lastCreatedSale.status]?.label || lastCreatedSale.status}
@@ -1343,9 +1355,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 onClick={() => void handlePrepareOrder()}
               >
                 <span className="material-symbols-outlined" aria-hidden="true">payments</span>
-                {submittingSale ? 'Reservando inventario…' : 'Preparar cobro con Cared'}
+                {submittingSale ? 'Reservando inventario…' : `Preparar cobro con ${brandName}`}
               </button>}
-              <p className="cart-disclaimer">Al confirmar, el inventario queda reservado 30 minutos para que Cared realice el cobro en POS.</p>
+              <p className="cart-disclaimer">Al confirmar, el inventario queda reservado 30 minutos para que {brandName} realice el cobro en POS.</p>
             </aside>
           </section>
         )}
@@ -1715,6 +1727,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
       {activeSection === 'admin' && (profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
         <ResellerAdminView
+          tenantName={activeTenantName}
           onOpenMostrador={() => selectSection('mostrador')}
           onExitAdmin={() => selectSection('catalog')}
         />
