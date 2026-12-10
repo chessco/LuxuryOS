@@ -736,6 +736,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         line.item.id === item.id ? { ...line, quantity: line.quantity + 1 } : line,
       );
     });
+    setDrawerStep('bag');
+    setIsOrderDrawerOpen(true);
   }, [cart, selectSection]);
 
   const updateQuantity = useCallback((productId: string, nextQuantity: number) => {
