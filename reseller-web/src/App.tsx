@@ -1777,7 +1777,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               <div>
                 <p className="eyebrow">OPERACIÓN</p>
                 <h2 id="sales-title">Mis órdenes de venta</h2>
-                <p>Seguimiento en vivo de órdenes enviadas a caja de Cared, reservas activas y ventas liquidadas.</p>
+                <p>Seguimiento en vivo de órdenes enviadas a caja de {brandName}, reservas activas y ventas liquidadas.</p>
               </div>
               <div className="hero-actions">
                 <button type="button" className="secondary" onClick={() => selectSection('catalog')}>
@@ -1823,66 +1823,139 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                   return <p className="empty-state">No hay órdenes registradas con ese filtro.</p>;
                 }
                 return (
-                  <div className="sales-list">
-                    {visibleSales.map((sale) => {
-                      const meta = saleStatusMeta[sale.status] || { label: sale.status, tone: 'neutral' };
-                      return (
-                        <article key={sale.id} className="sale-card">
-                          <div className="sale-card-head">
-                            <div>
-                              <p className="sku">{sale.handoffCode} · {formatDateTime(sale.createdAt)}</p>
-                              <h3>{sale.customerName || 'Cliente mostrador revendedor'}</h3>
-                              {sale.customerPhone && <small className="sale-sub">{sale.customerPhone}</small>}
+                  <>
+                    <div className="notion-table-wrap" style={{ marginTop: 16 }}>
+                      <table className="notion-orders-table">
+                        <thead>
+                          <tr>
+                            <th>Folio</th>
+                            <th>Cliente</th>
+                            <th>Piezas</th>
+                            <th>Estado</th>
+                            <th>Fecha / Vence</th>
+                            <th className="num">Total</th>
+                            <th>Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleSales.map((sale) => {
+                            const meta = saleStatusMeta[sale.status] || { label: sale.status, tone: 'neutral' };
+                            const firstItem = sale.items[0];
+                            const totalPieces = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+                            return (
+                              <tr key={sale.id}>
+                                <td>
+                                  <code className="notion-folio">{sale.handoffCode}</code>
+                                </td>
+                                <td>
+                                  <div className="notion-client-cell">
+                                    <strong>{sale.customerName || 'Cliente mostrador revendedor'}</strong>
+                                    {sale.customerPhone && <small>{sale.customerPhone}</small>}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div className="notion-items-cell">
+                                    <span>
+                                      {firstItem
+                                        ? `${firstItem.quantity} × ${firstItem.nameSnapshot} (${firstItem.skuSnapshot})`
+                                        : 'Sin artículos'}
+                                    </span>
+                                    {sale.items.length > 1 && (
+                                      <small>+{sale.items.length - 1} más ({totalPieces} pzas)</small>
+                                    )}
+                                  </div>
+                                </td>
+                                <td>
+                                  <span className={`notion-status-pill ${meta.tone}`}>{meta.label}</span>
+                                </td>
+                                <td className="notion-date-cell">
+                                  <div>{formatDateTime(sale.createdAt)}</div>
+                                  {sale.status === 'PENDING_PAYMENT' && sale.expiresAt && (
+                                    <small className="sale-expiry">Vence: {formatDateTime(sale.expiresAt)}</small>
+                                  )}
+                                </td>
+                                <td className="num notion-total-cell">
+                                  <div>{currency(sale.totalAmount, sale.currency)}</div>
+                                  {sale.paidAmount > 0 && (
+                                    <small className="notion-date-cell">Pagado: {currency(sale.paidAmount, sale.currency)}</small>
+                                  )}
+                                </td>
+                                <td>
+                                  <div className="notion-row-actions">
+                                    <button
+                                      type="button"
+                                      className="notion-action-btn"
+                                      onClick={() => copyHandoffCode(sale.handoffCode)}
+                                    >
+                                      {copiedCode === sale.handoffCode ? 'Copiado' : 'Copiar folio'}
+                                    </button>
+                                    {sale.status === 'PENDING_PAYMENT' && sale.paidAmount === 0 && (
+                                      <button
+                                        type="button"
+                                        className="notion-action-btn danger"
+                                        disabled={cancellingId === sale.id}
+                                        onClick={() => void handleCancelSale(sale.id)}
+                                      >
+                                        {cancellingId === sale.id ? 'Cancelando…' : 'Cancelar'}
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="notion-mobile-cards" style={{ marginTop: 14 }} aria-label="Órdenes de venta móvil">
+                      {visibleSales.map((sale) => {
+                        const meta = saleStatusMeta[sale.status] || { label: sale.status, tone: 'neutral' };
+                        return (
+                          <article key={sale.id} className="notion-mobile-card">
+                            <div className="notion-mobile-card-top">
+                              <code className="notion-folio">{sale.handoffCode}</code>
+                              <span className={`notion-status-pill ${meta.tone}`}>{meta.label}</span>
                             </div>
-                            <span className={`sale-status ${meta.tone}`}>{meta.label}</span>
-                          </div>
-                          <ul className="sale-items-list">
-                            {sale.items.map((item) => (
-                              <li key={item.id}>
-                                <span>{item.quantity} × {item.nameSnapshot} ({item.skuSnapshot})</span>
-                                <strong>{currency(item.lineTotal, sale.currency)}</strong>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="sale-card-foot">
-                            <div className="sale-amounts">
-                              <span>Total: <strong>{currency(sale.totalAmount, sale.currency)}</strong></span>
-                              {sale.paidAmount > 0 && (
-                                <span>Pagado: <strong>{currency(sale.paidAmount, sale.currency)}</strong></span>
-                              )}
-                              {(sale.creditedAmount || 0) > 0 && (
-                                <span>A crédito (30d): <strong>{currency(sale.creditedAmount || 0, sale.currency)}</strong></span>
-                              )}
-                              {sale.status === 'PENDING_PAYMENT' && sale.expiresAt && (
-                                <span className="sale-expiry">Vence: {formatDateTime(sale.expiresAt)}</span>
-                              )}
+                            <div className="notion-mobile-card-client">
+                              <strong>{sale.customerName || 'Cliente mostrador revendedor'}</strong>
+                              {sale.customerPhone && <span>{sale.customerPhone}</span>}
                             </div>
-                            <div className="hero-actions">
-                              <button
-                                type="button"
-                                className="secondary"
-                                onClick={() => copyHandoffCode(sale.handoffCode)}
-                              >
-                                <span className="material-symbols-outlined" aria-hidden="true">content_copy</span>
-                                {copiedCode === sale.handoffCode ? 'Copiado' : 'Copiar folio'}
-                              </button>
-                              {sale.status === 'PENDING_PAYMENT' && sale.paidAmount === 0 && (
+                            <div className="notion-mobile-card-items">
+                              {sale.items.map((item) => (
+                                <span key={item.id}>{item.quantity} × {item.nameSnapshot} ({item.skuSnapshot})</span>
+                              ))}
+                            </div>
+                            <div className="notion-mobile-card-foot">
+                              <div>
+                                <small>{formatDateTime(sale.createdAt)}</small>
+                                <strong>{currency(sale.totalAmount, sale.currency)}</strong>
+                              </div>
+                              <div className="notion-row-actions">
                                 <button
                                   type="button"
-                                  className="secondary sign-out"
-                                  disabled={cancellingId === sale.id}
-                                  onClick={() => void handleCancelSale(sale.id)}
+                                  className="notion-action-btn"
+                                  onClick={() => copyHandoffCode(sale.handoffCode)}
                                 >
-                                  <span className="material-symbols-outlined" aria-hidden="true">cancel</span>
-                                  {cancellingId === sale.id ? 'Cancelando…' : 'Cancelar reserva'}
+                                  {copiedCode === sale.handoffCode ? 'Copiado' : 'Copiar'}
                                 </button>
-                              )}
+                                {sale.status === 'PENDING_PAYMENT' && sale.paidAmount === 0 && (
+                                  <button
+                                    type="button"
+                                    className="notion-action-btn danger"
+                                    disabled={cancellingId === sale.id}
+                                    onClick={() => void handleCancelSale(sale.id)}
+                                  >
+                                    {cancellingId === sale.id ? '…' : 'Cancelar'}
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </>
                 );
               })()
             )}
