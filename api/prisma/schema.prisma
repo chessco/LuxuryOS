@@ -544,6 +544,7 @@ model CommerceSale {
   linkedOrderId      String?               @unique
   linkedOrder        Order?                @relation("CommerceSaleOrder", fields: [linkedOrderId], references: [id], onDelete: SetNull)
   salesChannel       SalesChannel          @default(RESELLER_POS)
+  handoffCode        String?               @db.VarChar(64)
   status             CommerceSaleStatus    @default(DRAFT)
   paymentStatus      CommercePaymentStatus @default(PENDING)
   currency           String                @default("MXN") @db.VarChar(3)

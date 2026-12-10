@@ -664,8 +664,31 @@ export class CommerceService {
     creditObligations: { orderBy: { issuedAt: 'asc' as const } },
   };
 
-  private formatHandoffCode(saleId: string) {
-    return `ORD-${saleId.slice(0, 8).toUpperCase()}`;
+  private formatHandoffCode(saleId: string, handoffCode?: string | null) {
+    return handoffCode || `ORD-${saleId.slice(0, 8).toUpperCase()}`;
+  }
+
+  private async nextResellerHandoffCode(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    resellerId: string,
+  ): Promise<string | undefined> {
+    const userModel = (tx as any).user;
+    const saleModel = (tx as any).commerceSale;
+    if (typeof userModel?.findMany !== 'function' || typeof saleModel?.count !== 'function') {
+      return undefined;
+    }
+    const resellers = await userModel.findMany({
+      where: { tenantId, role: Role.REVENDEDOR },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    const idx = Array.isArray(resellers) ? resellers.findIndex((u: any) => u.id === resellerId) : -1;
+    const resellerNumber = idx >= 0 ? idx + 1 : 1;
+    const existingCount = await saleModel.count({
+      where: { tenantId, salesChannel: SalesChannel.RESELLER_POS, resellerId },
+    });
+    return `REV${resellerNumber}-${String(Number(existingCount || 0) + 1).padStart(3, '0')}`;
   }
 
   private toSaleResponse(sale: any, actorRole: Role) {
@@ -683,7 +706,7 @@ export class CommerceService {
 
     return {
       id: sale.id,
-      handoffCode: this.formatHandoffCode(sale.id),
+      handoffCode: this.formatHandoffCode(sale.id, sale.handoffCode),
       tenantId: sale.tenantId,
       resellerId: sale.resellerId,
       resellerName: sale.reseller?.name || sale.reseller?.email || null,
@@ -1007,8 +1030,13 @@ export class CommerceService {
           throw new BadRequestException('Al aplicar crédito, el enganche más el crédito deben cubrir el 100% de la orden');
         }
         const fullyPaid = totalCovered === subtotal;
+        const generatedHandoffCode =
+          channel === SalesChannel.RESELLER_POS
+            ? await this.nextResellerHandoffCode(tx, session.tenantId, session.id)
+            : undefined;
         const sale = await tx.commerceSale.create({ data: {
           tenantId: session.tenantId, resellerId: session.id, salesChannel: channel,
+          ...(generatedHandoffCode ? { handoffCode: generatedHandoffCode } : {}),
           status: fullyPaid ? CommerceSaleStatus.PAID : CommerceSaleStatus.PENDING_PAYMENT,
           paymentStatus: fullyPaid ? CommercePaymentStatus.PAID : paid > 0 ? CommercePaymentStatus.PARTIAL : CommercePaymentStatus.PENDING,
           currency: lines[0]?.product.currency || 'MXN', clientId, customerName: input.customerName?.trim() || null, customerPhone: input.customerPhone?.trim() || null,
@@ -1032,7 +1060,7 @@ export class CommerceService {
                 quantityDelta: -line.quantity,
                 balanceAfter: product.stockOnHand - line.quantity,
                 currency: sale.currency,
-                comments: `Salida por venta (${channel}) · ${this.formatHandoffCode(sale.id)}`,
+                comments: `Salida por venta (${channel}) · ${this.formatHandoffCode(sale.id, (sale as any).handoffCode)}`,
                 createdById: session.id,
               },
             });
@@ -1047,13 +1075,13 @@ export class CommerceService {
             actorId: session.id,
             actorRole: session.role,
             saleId: sale.id,
-            saleHandoffCode: this.formatHandoffCode(sale.id),
+            saleHandoffCode: this.formatHandoffCode(sale.id, (sale as any).handoffCode),
             currency: sale.currency,
             subjectType: CreditSubjectType.CLIENT,
             clientId,
             drawdowns: creditDrawdowns.map((drawdown) => ({
               ...drawdown,
-              title: drawdown.title?.trim() || `${itemLabel} · ${this.formatHandoffCode(sale.id)}`,
+              title: drawdown.title?.trim() || `${itemLabel} · ${this.formatHandoffCode(sale.id, (sale as any).handoffCode)}`,
             })),
             allowOverdueOverride: Boolean((input as CreateSaleDto).allowOverdueOverride),
           });
@@ -1418,7 +1446,7 @@ export class CommerceService {
                 quantityDelta: -quantity,
                 balanceAfter: nextStock,
                 currency: sale.currency,
-                comments: `Liquidación POS (${sale.salesChannel}) · ${this.formatHandoffCode(sale.id)}`,
+                comments: `Liquidación POS (${sale.salesChannel}) · ${this.formatHandoffCode(sale.id, (sale as any).handoffCode)}`,
                 createdById: session.id,
               },
             });
@@ -1442,7 +1470,7 @@ export class CommerceService {
               actorId: session.id,
               actorRole: session.role,
               saleId: sale.id,
-              saleHandoffCode: this.formatHandoffCode(sale.id),
+              saleHandoffCode: this.formatHandoffCode(sale.id, (sale as any).handoffCode),
               currency: sale.currency,
               subjectType: creditSubjectType,
               resellerId: creditSubjectType === CreditSubjectType.RESELLER ? sale.resellerId : null,
@@ -1451,7 +1479,7 @@ export class CommerceService {
                 ...drawdown,
                 title:
                   drawdown.title?.trim() ||
-                  `${itemLabel || 'Orden POS'} · ${this.formatHandoffCode(sale.id)}`,
+                  `${itemLabel || 'Orden POS'} · ${this.formatHandoffCode(sale.id, (sale as any).handoffCode)}`,
               })),
               allowOverdueOverride: Boolean(input.allowOverdueOverride),
               idempotencyKey: key,
@@ -1485,7 +1513,7 @@ export class CommerceService {
             entityId: sale.id,
             action: fullyPaid ? 'SALE_SETTLED' : 'SALE_PARTIAL_PAYMENT',
             payload: {
-              handoffCode: this.formatHandoffCode(sale.id),
+              handoffCode: this.formatHandoffCode(sale.id, (sale as any).handoffCode),
               idempotencyKey: key,
               incomingPaid,
               incomingCredited,
@@ -1628,7 +1656,7 @@ export class CommerceService {
           entityType: 'SALE',
           entityId: sale.id,
           action: 'SALE_CANCELLED',
-          payload: { reason, handoffCode: this.formatHandoffCode(sale.id) },
+          payload: { reason, handoffCode: this.formatHandoffCode(sale.id, (sale as any).handoffCode) },
         },
       });
 

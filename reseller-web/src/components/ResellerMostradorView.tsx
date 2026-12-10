@@ -309,14 +309,14 @@ export const ResellerMostradorView: React.FC<{
         <div className="cared-pos-banner-actions">
           <button
             type="button"
-            className={mostradorMode === 'reseller_orders' ? 'cared-btn-dark-sm' : 'cared-btn-outline'}
+            className={`cared-btn-pill ${mostradorMode === 'reseller_orders' ? 'active' : ''}`}
             onClick={() => setMostradorMode('reseller_orders')}
           >
             Órdenes de revendedores ({pendingResellerOrders.length})
           </button>
           <button
             type="button"
-            className={mostradorMode === 'direct_sale' ? 'cared-btn-dark-sm' : 'cared-btn-outline'}
+            className={`cared-btn-pill ${mostradorMode === 'direct_sale' ? 'active' : ''}`}
             onClick={() => setMostradorMode('direct_sale')}
           >
             Venta directa
@@ -342,7 +342,7 @@ export const ResellerMostradorView: React.FC<{
                 type="search"
                 value={resellerOrderQuery}
                 onChange={(e) => setResellerOrderQuery(e.target.value)}
-                placeholder="Buscar por folio ORD-, revendedor, cliente o teléfono..."
+                placeholder="Buscar por folio (REV1-001), revendedor, cliente o teléfono..."
                 className="cared-input"
               />
             </div>
@@ -404,7 +404,7 @@ export const ResellerMostradorView: React.FC<{
                           <td>
                             <button
                               type="button"
-                              className="cared-btn-dark-sm"
+                              className="cared-btn-action-sm"
                               onClick={() => {
                                 setSelectedResellerOrderId(order.id);
                                 setCashReceived('');
