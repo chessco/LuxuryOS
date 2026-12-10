@@ -30,7 +30,6 @@ test('reseller catalog exposes a functional ecommerce storefront', () => {
   assert.match(appSource, /selectSection\('inventory'\)/);
   assert.match(appSource, /selectSection\('sales'\)/);
   assert.match(appSource, /document\.getElementById\('catalog-products'\)/);
-  assert.match(appSource, /Reserva por 30 min/);
   assert.ok(fs.statSync(heroPath).size > 100_000, 'hero image should be a real local asset');
 });
 

@@ -1108,12 +1108,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
         {activeSection === 'catalog' && (
           <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="Catálogo disponible">
-            <section className="storefront-benefits" aria-label="Beneficios del canal Revendedores">
-              <article><span className="material-symbols-outlined" aria-hidden="true">verified</span><div><strong>Selección {brandName}</strong><p>Piezas habilitadas para tu canal.</p></div></article>
-              <article><span className="material-symbols-outlined" aria-hidden="true">inventory_2</span><div><strong>Inventario en vivo</strong><p>Disponibilidad sincronizada al momento.</p></div></article>
-              <article><span className="material-symbols-outlined" aria-hidden="true">lock_clock</span><div><strong>Reserva por 30 min</strong><p>Tiempo protegido para cobrar en {brandName}.</p></div></article>
-              <article><span className="material-symbols-outlined" aria-hidden="true">credit_score</span><div><strong>Crédito disponible</strong><p>Consulta tus líneas desde el portal.</p></div></article>
-            </section>
             <div id="catalog-products" className="storefront-section-heading">
               <div>
                 <p className="eyebrow">SELECCIÓN DISPONIBLE</p>
