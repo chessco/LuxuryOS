@@ -952,13 +952,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </button>
           <button
             type="button"
-            className={`left-nav-btn ${activeSection === 'catalog' ? 'active' : ''}`}
-            onClick={() => selectSection('catalog')}
-          >
-            POS
-          </button>
-          <button
-            type="button"
             className={`left-nav-btn ${activeSection === 'inventory' ? 'active' : ''}`}
             onClick={() => selectSection('inventory')}
           >
