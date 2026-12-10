@@ -1109,10 +1109,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         {activeSection === 'catalog' && (
           <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="POS Pedidos">
             <div id="catalog-products" className="storefront-section-heading">
-              <div>
-                <p className="eyebrow">SELECCIÓN DISPONIBLE</p>
-                <h2>Piezas para tu próxima venta</h2>
-              </div>
               <div className="hero-actions">
                 <button
                   type="button"
@@ -1124,6 +1120,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 >
                   + Nueva Venta
                 </button>
+              </div>
+              <div className="hero-actions">
                 <span className="channel-badge">Canal Revendedores</span>
                 <button type="button" className="secondary refresh-catalog" onClick={() => void loadCatalog()} disabled={loading}>
                   <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
