@@ -1107,13 +1107,23 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         )}
 
         {activeSection === 'catalog' && (
-          <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="Catálogo disponible">
+          <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="POS Pedidos">
             <div id="catalog-products" className="storefront-section-heading">
               <div>
                 <p className="eyebrow">SELECCIÓN DISPONIBLE</p>
                 <h2>Piezas para tu próxima venta</h2>
               </div>
               <div className="hero-actions">
+                <button
+                  type="button"
+                  className="primary-action sicar-confirm-btn"
+                  onClick={() => {
+                    setDrawerStep('bag');
+                    setIsOrderDrawerOpen(true);
+                  }}
+                >
+                  + Nueva Venta
+                </button>
                 <span className="channel-badge">Canal Revendedores</span>
                 <button type="button" className="secondary refresh-catalog" onClick={() => void loadCatalog()} disabled={loading}>
                   <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
@@ -1121,36 +1131,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 </button>
               </div>
             </div>
-            <div className="catalog-toolbar">
-              <label className="search-field">
-                <span>Buscar por pieza, SKU o categoría</span>
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Ej. anillo, RNG-001"
-                />
-              </label>
-              <p>{filteredItems.length} {filteredItems.length === 1 ? 'pieza disponible' : 'piezas disponibles'}</p>
+            <div className="empty-state">
+              <p>Pulsa <strong>+ Nueva Venta</strong> para abrir el pedido y seleccionar los artículos.</p>
             </div>
-            {loading ? (
-              <p className="empty-state">Cargando catálogo…</p>
-            ) : items.length === 0 ? (
-              <p className="empty-state">No hay piezas habilitadas para Revendedores todavía.</p>
-            ) : filteredItems.length === 0 ? (
-              <p className="empty-state">No encontramos piezas que coincidan con tu búsqueda.</p>
-            ) : (
-              <section className="catalog-grid">
-                {filteredItems.map((item) => (
-                  <CatalogCard
-                    key={item.id}
-                    item={item}
-                    quantityInCart={cartQuantity(item.id)}
-                    clientView={clientView}
-                    onAdd={addToCart}
-                  />
-                ))}
-              </section>
-            )}
           </section>
         )}
 
@@ -1786,7 +1769,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 <>
                   <div className="order-drawer-local-note">
                     <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
-                    <span>Entrega local en ciudad · Todas las ventas son presenciales en Cared (sin envío).</span>
+                    <span>Entrega local en ciudad · Todas las ventas son presenciales en {brandName} (sin envío).</span>
                   </div>
 
                   <div className="order-drawer-add-box">
@@ -1971,7 +1954,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                     <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>
                     <strong>Pedido {lastCreatedSale.handoffCode} registrado</strong>
                   </div>
-                  <p>Presenta este folio en Caja Cared para liquidar y entregar las piezas.</p>
+                  <p>Presenta este folio en Caja {brandName} para liquidar y entregar las piezas.</p>
                   <div className="order-drawer-confirm-grid">
                     <div>
                       <small>Folio</small>
