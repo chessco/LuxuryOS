@@ -664,10 +664,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     return () => window.clearTimeout(timer);
   }, [activeSection, loading]);
 
-  const isMostradorOperator =
-    profile.role === 'VENDEDOR' ||
-    profile.role === 'TENANT_ADMIN' ||
-    profile.role === 'SYSTEM_ADMIN';
+  const isMostradorOperator = ['VENDEDOR', 'TENANT_ADMIN', 'SYSTEM_ADMIN', 'SUPER_ADMIN'].includes(
+    String(profile.role || '').toUpperCase().trim(),
+  );
 
   const loadSales = useCallback(async () => {
     setSalesLoading(true);
@@ -1571,8 +1570,21 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                             const meta = saleStatusMeta[sale.status] || { label: sale.status, tone: 'neutral' };
                             const firstItem = sale.items[0];
                             const totalPieces = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+                            const canSendToMostrador = isMostradorOperator && sale.status === 'PENDING_PAYMENT';
                             return (
-                              <tr key={sale.id}>
+                              <tr
+                                key={sale.id}
+                                className={canSendToMostrador ? 'inventory-row-clickable' : undefined}
+                                onClick={
+                                  canSendToMostrador
+                                    ? () => {
+                                        setMostradorQrCode(sale.handoffCode || sale.id);
+                                        setIsMostradorDrawerOpen(true);
+                                      }
+                                    : undefined
+                                }
+                                title={canSendToMostrador ? 'Clic para pasar a Mostrador y cobrar' : undefined}
+                              >
                                 <td>
                                   <code className="notion-folio">{sale.handoffCode}</code>
                                 </td>
@@ -1609,18 +1621,22 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                                       <button
                                         type="button"
                                         className="notion-action-btn pay"
-                                        onClick={() => {
+                                        onClick={(e) => {
+                                          e.stopPropagation();
                                           setMostradorQrCode(sale.handoffCode || sale.id);
                                           setIsMostradorDrawerOpen(true);
                                         }}
                                       >
-                                        Pagar
+                                        Pasar a Mostrador
                                       </button>
                                     )}
                                     <button
                                       type="button"
                                       className="notion-action-btn"
-                                      onClick={() => copyHandoffCode(sale.handoffCode)}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        copyHandoffCode(sale.handoffCode);
+                                      }}
                                       title="Copiar folio"
                                     >
                                       {copiedCode === sale.handoffCode ? 'Copiado' : 'Copiar'}
@@ -1630,7 +1646,10 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                                         type="button"
                                         className="notion-action-btn danger"
                                         disabled={cancellingId === sale.id}
-                                        onClick={() => void handleCancelSale(sale.id)}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void handleCancelSale(sale.id);
+                                        }}
                                       >
                                         {cancellingId === sale.id ? '…' : 'Cancelar'}
                                       </button>
@@ -2002,8 +2021,21 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                             const meta = saleStatusMeta[sale.status] || { label: sale.status, tone: 'neutral' };
                             const firstItem = sale.items[0];
                             const totalPieces = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+                            const canSendToMostrador = isMostradorOperator && sale.status === 'PENDING_PAYMENT';
                             return (
-                              <tr key={sale.id}>
+                              <tr
+                                key={sale.id}
+                                className={canSendToMostrador ? 'inventory-row-clickable' : undefined}
+                                onClick={
+                                  canSendToMostrador
+                                    ? () => {
+                                        setMostradorQrCode(sale.handoffCode || sale.id);
+                                        setIsMostradorDrawerOpen(true);
+                                      }
+                                    : undefined
+                                }
+                                title={canSendToMostrador ? 'Clic para pasar a Mostrador y cobrar' : undefined}
+                              >
                                 <td>
                                   <code className="notion-folio">{sale.handoffCode}</code>
                                 </td>
