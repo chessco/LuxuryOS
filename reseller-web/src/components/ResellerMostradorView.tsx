@@ -362,17 +362,25 @@ export const ResellerMostradorView: React.FC<{
       {mostradorMode === 'reseller_orders' ? (
         <div className="cared-mostrador-grid">
           <div className="cared-mostrador-catalog">
-            <div className="cared-mostrador-filters" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div
+              className="cared-mostrador-filters"
+              style={{ display: 'flex', flexDirection: 'row', flexWrap: 'nowrap', gap: 8, alignItems: 'center' }}
+            >
               <input
                 type="search"
                 value={resellerOrderQuery}
                 onChange={(e) => setResellerOrderQuery(e.target.value)}
                 placeholder="Buscar por folio (REV1-001), revendedor, cliente o teléfono..."
                 className="cared-input"
-                style={{ flex: 1 }}
+                style={{ flex: 1, minWidth: 0 }}
               />
               {onOpenQrScanner && (
-                <button type="button" className="cared-btn-pill active" onClick={onOpenQrScanner}>
+                <button
+                  type="button"
+                  className="cared-btn-pill active"
+                  style={{ flexShrink: 0 }}
+                  onClick={onOpenQrScanner}
+                >
                   Escanear QR
                 </button>
               )}

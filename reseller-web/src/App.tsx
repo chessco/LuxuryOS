@@ -1251,7 +1251,10 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <button
               type="button"
               className={`left-nav-btn ${isMostradorDrawerOpen ? 'active' : ''}`}
-              onClick={() => setIsMostradorDrawerOpen(true)}
+              onClick={() => {
+                setMostradorQrCode(null);
+                setIsMostradorDrawerOpen(true);
+              }}
             >
               Mostrador
             </button>
@@ -2385,7 +2388,14 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       </main>
 
       {isMostradorDrawerOpen && (profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
-        <div className="order-drawer-backdrop" onClick={() => setIsMostradorDrawerOpen(false)} role="presentation">
+        <div
+          className="order-drawer-backdrop"
+          onClick={() => {
+            setIsMostradorDrawerOpen(false);
+            setMostradorQrCode(null);
+          }}
+          role="presentation"
+        >
           <aside
             className="order-drawer-panel mostrador-drawer-panel"
             role="dialog"
@@ -2401,7 +2411,10 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               <button
                 type="button"
                 className="order-drawer-close"
-                onClick={() => setIsMostradorDrawerOpen(false)}
+                onClick={() => {
+                  setIsMostradorDrawerOpen(false);
+                  setMostradorQrCode(null);
+                }}
                 aria-label="Cerrar mostrador"
               >
                 <span className="material-symbols-outlined" aria-hidden="true">close</span>
