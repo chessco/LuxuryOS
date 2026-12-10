@@ -1121,16 +1121,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                   + Nueva Venta
                 </button>
               </div>
-              <div className="hero-actions">
-                <span className="channel-badge">Canal Revendedores</span>
-                <button type="button" className="secondary refresh-catalog" onClick={() => void loadCatalog()} disabled={loading}>
-                  <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
-                  Actualizar
-                </button>
-              </div>
-            </div>
-            <div className="empty-state">
-              <p>Pulsa <strong>+ Nueva Venta</strong> para abrir el pedido y seleccionar los artículos.</p>
             </div>
           </section>
         )}
