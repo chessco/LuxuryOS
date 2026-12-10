@@ -2935,11 +2935,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                     )}
                   </div>
 
-                  <div className="order-drawer-local-note">
-                    <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
-                    <span>Entrega local en ciudad · Todas las ventas son presenciales en {brandName} (sin envío).</span>
-                  </div>
-
                   <div className="order-drawer-add-box">
                     <div className="order-product-head">
                       <label htmlFor="drawer-product-search">Agregar producto al pedido</label>
