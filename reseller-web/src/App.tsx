@@ -164,7 +164,7 @@ function ThemeSelector({ compact = false }: { compact?: boolean }) {
   );
 }
 
-type ResellerSection = 'dashboard' | 'inventory' | 'catalog' | 'cart' | 'sales' | 'credit' | 'commissions' | 'loyalty' | 'mostrador' | 'admin';
+type ResellerSection = 'home' | 'dashboard' | 'inventory' | 'catalog' | 'cart' | 'sales' | 'credit' | 'commissions' | 'loyalty' | 'mostrador' | 'admin';
 
 const NAV_SECTIONS: ReadonlyArray<{
   id: ResellerSection;
@@ -173,9 +173,10 @@ const NAV_SECTIONS: ReadonlyArray<{
   hash: string;
   adminOnly?: boolean;
 }> = [
+  { id: 'home', label: 'Inicio', icon: 'home', hash: '#home' },
   { id: 'dashboard', label: 'Panel', icon: 'dashboard', hash: '#panel' },
   { id: 'inventory', label: 'Inventario', icon: 'inventory_2', hash: '#inventario' },
-  { id: 'catalog', label: 'POS', icon: 'menu_book', hash: '#catalogo' },
+  { id: 'catalog', label: 'Catálogo', icon: 'menu_book', hash: '#catalogo' },
   { id: 'sales', label: 'Mis ventas', icon: 'receipt_long', hash: '#mis-ventas' },
   { id: 'credit', label: 'Mi crédito', icon: 'credit_score', hash: '#credito' },
   { id: 'commissions', label: 'Mis márgenes', icon: 'payments', hash: '#comisiones' },
@@ -187,7 +188,7 @@ const NAV_SECTIONS: ReadonlyArray<{
 
 function sectionFromHash(hash: string): ResellerSection {
   const match = NAV_SECTIONS.find((section) => section.hash === hash.toLowerCase());
-  return match ? match.id : 'catalog';
+  return match ? match.id : 'home';
 }
 
 function ResellerNavigation({
@@ -651,7 +652,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
   useEffect(() => {
     if (!NAV_SECTIONS.some((section) => section.hash === window.location.hash.toLowerCase())) {
-      window.history.replaceState(null, '', '#catalogo');
+      window.history.replaceState(null, '', '#home');
     }
     const onHashChange = () => setActiveSection(sectionFromHash(window.location.hash));
     window.addEventListener('hashchange', onHashChange);
@@ -1219,7 +1220,12 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       />
       <main className="app-shell">
         <header className="topbar">
-          <div className="topbar-brand">
+          <div
+            className="topbar-brand"
+            style={{ cursor: 'pointer' }}
+            onClick={() => selectSection('home')}
+            title="Ir al inicio"
+          >
             <p className="eyebrow">{activeTenantName.toUpperCase()}</p>
             <h1>Revendedores</h1>
           </div>
@@ -1275,6 +1281,20 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             }}
           >
             + Nueva Venta
+          </button>
+          <button
+            type="button"
+            className={`left-nav-btn ${activeSection === 'home' ? 'active' : ''}`}
+            onClick={() => selectSection('home')}
+          >
+            Inicio
+          </button>
+          <button
+            type="button"
+            className={`left-nav-btn ${activeSection === 'catalog' ? 'active' : ''}`}
+            onClick={() => selectSection('catalog')}
+          >
+            Catálogo
           </button>
           <button
             type="button"
@@ -1524,10 +1544,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </section>
         )}
 
-        {activeSection === 'catalog' && (
-            <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="POS Pedidos">
-              <div id="catalog-products" />
-
+        {activeSection === 'home' && (
+            <section id="reseller-home" className="catalog-workspace section-view" aria-label="Inicio Revendedores">
               <section className="notion-orders-section" aria-label="Pedidos realizados">
                 <div className="notion-orders-toolbar">
                   <div className="notion-orders-title-group">
@@ -1776,6 +1794,55 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 )}
               </section>
             </section>
+        )}
+
+        {activeSection === 'catalog' && (
+          <section id="reseller-catalog" className="catalog-workspace section-view" aria-label="Catálogo de productos">
+            <div id="catalog-products" />
+            <div className="inventory-heading" style={{ marginBottom: 14 }}>
+              <div>
+                <p className="eyebrow">CATÁLOGO DE PRODUCTOS</p>
+                <h2>Piezas disponibles</h2>
+                <p>Explora el catálogo completo de {brandName} por SKU, nombre o categoría y agrega piezas a tu pedido.</p>
+              </div>
+              <div className="hero-actions">
+                <button type="button" className="secondary" onClick={() => void loadCatalog()} disabled={loading}>
+                  <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
+                  Actualizar
+                </button>
+              </div>
+            </div>
+
+            <div className="inventory-toolbar" style={{ marginBottom: 16 }}>
+              <label className="search-field" style={{ flex: 1 }}>
+                <span>Buscar en catálogo</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Ej. anillo, FAB-ANI-001, Cadenas…"
+                />
+              </label>
+            </div>
+
+            {loading ? (
+              <p className="empty-state">Cargando catálogo…</p>
+            ) : filteredItems.length === 0 ? (
+              <p className="empty-state">No hay piezas que coincidan con tu búsqueda.</p>
+            ) : (
+              <div className="catalog-grid">
+                {filteredItems.map((item) => (
+                  <CatalogCard
+                    key={item.id}
+                    item={item}
+                    quantityInCart={cartQtyByProductId.get(item.id) ?? 0}
+                    clientView={clientView}
+                    onAdd={addToCart}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
         {activeSection === 'cart' && (
@@ -3413,7 +3480,7 @@ export default function App() {
 
   const signOut = () => {
     resellerSession.clear();
-    window.history.replaceState(null, '', '#catalogo');
+    window.history.replaceState(null, '', '#home');
     setProfile(null);
   };
 
@@ -3428,7 +3495,7 @@ export default function App() {
   ) : (
     <LoginForm
       onAuthenticated={(nextProfile) => {
-        window.history.replaceState(null, '', '#catalogo');
+        window.history.replaceState(null, '', '#home');
         setProfile(nextProfile);
       }}
     />
