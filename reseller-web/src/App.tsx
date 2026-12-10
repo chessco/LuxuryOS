@@ -1035,7 +1035,13 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     const trimmedName = customerName.trim();
     const trimmedPhone = customerPhone.trim();
     if (!trimmedName || !trimmedPhone) {
-      setCheckoutError(`Ingresa el nombre y teléfono del cliente para identificar la orden en Caja ${brandName}.`);
+      setCheckoutError(`Selecciona o crea un cliente (nombre y teléfono) para confirmar la orden en ${brandName}.`);
+      const clientSection = document.getElementById('order-client-section');
+      clientSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const clientInput = document.getElementById('order-client-search');
+      if (clientInput instanceof HTMLInputElement) {
+        clientInput.focus();
+      }
       return;
     }
     setCheckoutError(null);
@@ -2756,7 +2762,15 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <div className="order-drawer-body">
               {drawerStep === 'bag' && (
                 <>
-                  <div className="order-client-box">
+                  <div
+                    id="order-client-section"
+                    className="order-client-box"
+                    style={
+                      checkoutError && (!customerName.trim() || !customerPhone.trim())
+                        ? { borderColor: '#dc2626', boxShadow: '0 0 0 2px rgba(220, 38, 38, 0.16)' }
+                        : undefined
+                    }
+                  >
                     <div className="order-client-head">
                       <span className="order-client-title">
                         <span className="order-client-dot" aria-hidden="true" />
@@ -3160,6 +3174,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <footer className="order-drawer-foot">
               {drawerStep !== 'confirmed' && (
                 <>
+                  {quoteError && <p className="form-error" role="alert" style={{ margin: '0 0 4px' }}>{quoteError}</p>}
+                  {quoteConflict && <p className="form-error" role="alert" style={{ margin: '0 0 4px' }}>{quoteConflict}</p>}
+                  {checkoutError && <p className="form-error" role="alert" style={{ margin: '0 0 4px' }}>{checkoutError}</p>}
                   <div className="order-drawer-summary-row">
                     <span>Subtotal</span>
                     <span>{currency(cartTotal, cartCurrency)}</span>
