@@ -1,4 +1,4 @@
-import { Component, FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { Component, FormEvent, ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   api,
   cancelResellerSale,
@@ -37,6 +37,14 @@ import type {
   ResellerSaleStatus,
   ResellerQuote,
 } from './types';
+
+function normalizeSearchText(value: string | null | undefined): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 const currency = (amount: number, code: string) => {
   const numericAmount = Number.isFinite(Number(amount)) ? Number(amount) : 0;
@@ -511,7 +519,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
   const [revendedorMenuOpen, setRevendedorMenuOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
-  const [drawerQuickProductId, setDrawerQuickProductId] = useState('');
+  const [drawerProductQuery, setDrawerProductQuery] = useState('');
+  const [drawerProductCategory, setDrawerProductCategory] = useState<string>('ALL');
+  const deferredDrawerProductQuery = useDeferredValue(drawerProductQuery);
   const [customerName, setCustomerName] = useState(initialDraft.customerName);
   const [customerPhone, setCustomerPhone] = useState(initialDraft.customerPhone);
   const [orderNotes, setOrderNotes] = useState(initialDraft.orderNotes);
@@ -774,6 +784,59 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       setSavingClient(false);
     }
   };
+
+  const availableProducts = useMemo(
+    () => items.filter((candidate) => candidate.availableQuantity > 0),
+    [items],
+  );
+
+  const drawerProductCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const product of availableProducts) {
+      const cat = (product.category ?? '').trim();
+      if (!cat) continue;
+      counts.set(cat, (counts.get(cat) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [availableProducts]);
+
+  const searchableAvailableProducts = useMemo(
+    () =>
+      availableProducts.map((product) => ({
+        item: product,
+        category: (product.category ?? '').trim(),
+        searchBlob: normalizeSearchText(
+          `${product.sku} ${product.name} ${product.description ?? ''} ${product.category ?? ''}`,
+        ),
+      })),
+    [availableProducts],
+  );
+
+  const filteredDrawerProducts = useMemo(() => {
+    const normalizedQuery = normalizeSearchText(deferredDrawerProductQuery);
+    const tokens = normalizedQuery ? normalizedQuery.split(/\s+/).filter(Boolean) : [];
+    const matches = searchableAvailableProducts.filter((entry) => {
+      if (drawerProductCategory !== 'ALL' && entry.category !== drawerProductCategory) {
+        return false;
+      }
+      if (tokens.length === 0) return true;
+      return tokens.every((token) => entry.searchBlob.includes(token));
+    });
+    return {
+      total: matches.length,
+      visible: matches.slice(0, 40).map((entry) => entry.item),
+    };
+  }, [searchableAvailableProducts, drawerProductCategory, deferredDrawerProductQuery]);
+
+  const cartQtyByProductId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const line of cart) {
+      map.set(line.item.id, line.quantity);
+    }
+    return map;
+  }, [cart]);
 
   const addToCart = useCallback((item: ResellerCatalogItem) => {
     if (cart.length > 0 && cart[0].item.currency !== item.currency) {
@@ -1971,36 +2034,117 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                   </div>
 
                   <div className="order-drawer-add-box">
-                    <label htmlFor="drawer-quick-product">Agregar producto al pedido</label>
-                    <div className="order-drawer-add-row">
-                      <select
-                        id="drawer-quick-product"
-                        value={drawerQuickProductId}
-                        onChange={(event) => setDrawerQuickProductId(event.target.value)}
-                      >
-                        <option value="">Selecciona una pieza disponible…</option>
-                        {items
-                          .filter((candidate) => candidate.availableQuantity > 0)
-                          .map((candidate) => (
-                            <option key={candidate.id} value={candidate.id}>
-                              {candidate.sku} · {candidate.name} ({currency(candidate.unitPrice, candidate.currency)})
-                            </option>
-                          ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="order-drawer-add-btn"
-                        disabled={!drawerQuickProductId}
-                        onClick={() => {
-                          const picked = items.find((candidate) => candidate.id === drawerQuickProductId);
-                          if (!picked) return;
-                          addToCart(picked);
-                          setDrawerQuickProductId('');
-                        }}
-                      >
-                        Agregar
-                      </button>
+                    <div className="order-product-head">
+                      <label htmlFor="drawer-product-search">Agregar producto al pedido</label>
+                      <span className="order-product-count">
+                        {filteredDrawerProducts.total} {filteredDrawerProducts.total === 1 ? 'disponible' : 'disponibles'}
+                      </span>
                     </div>
+
+                    <div className="order-client-search-wrap">
+                      <span className="material-symbols-outlined" aria-hidden="true">search</span>
+                      <input
+                        id="drawer-product-search"
+                        type="search"
+                        value={drawerProductQuery}
+                        onChange={(event) => setDrawerProductQuery(event.target.value)}
+                        placeholder="Buscar por SKU, descripción o categoría…"
+                        autoComplete="off"
+                      />
+                      {drawerProductQuery && (
+                        <button
+                          type="button"
+                          className="order-product-clear-btn"
+                          onClick={() => setDrawerProductQuery('')}
+                          aria-label="Limpiar búsqueda de producto"
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {drawerProductCategories.length > 0 && (
+                      <div className="order-product-categories" role="tablist" aria-label="Categorías de productos">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={drawerProductCategory === 'ALL'}
+                          className={`order-product-cat-pill ${drawerProductCategory === 'ALL' ? 'active' : ''}`}
+                          onClick={() => setDrawerProductCategory('ALL')}
+                        >
+                          Todas ({availableProducts.length})
+                        </button>
+                        {drawerProductCategories.map((cat) => (
+                          <button
+                            key={cat.name}
+                            type="button"
+                            role="tab"
+                            aria-selected={drawerProductCategory === cat.name}
+                            className={`order-product-cat-pill ${drawerProductCategory === cat.name ? 'active' : ''}`}
+                            onClick={() => setDrawerProductCategory(cat.name)}
+                          >
+                            {cat.name} ({cat.count})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {filteredDrawerProducts.visible.length === 0 ? (
+                      <div className="order-product-empty">
+                        No se encontraron piezas disponibles con ese criterio.
+                      </div>
+                    ) : (
+                      <div className="order-product-results">
+                        {filteredDrawerProducts.visible.map((candidate) => {
+                          const inCartQty = cartQtyByProductId.get(candidate.id) ?? 0;
+                          const atLimit = inCartQty >= candidate.availableQuantity;
+                          return (
+                            <div key={candidate.id} className="order-product-row">
+                              <div className="order-product-thumb" aria-hidden="true">
+                                {candidate.imageUrl ? (
+                                  <img src={resolveMediaUrl(candidate.imageUrl)} alt="" />
+                                ) : (
+                                  <span className="material-symbols-outlined">diamond</span>
+                                )}
+                              </div>
+                              <div className="order-product-info">
+                                <strong>{candidate.name}</strong>
+                                <small>
+                                  {candidate.sku}
+                                  {candidate.category ? ` · ${candidate.category}` : ''}
+                                  {` · Disp: ${candidate.availableQuantity}`}
+                                </small>
+                                {candidate.description && candidate.description.trim() !== candidate.name.trim() && (
+                                  <p className="order-product-desc">{candidate.description}</p>
+                                )}
+                              </div>
+                              <div className="order-product-actions">
+                                <span className="order-product-price">
+                                  {currency(candidate.unitPrice, candidate.currency)}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="order-drawer-add-btn order-product-add-btn"
+                                  disabled={atLimit}
+                                  onClick={() => addToCart(candidate)}
+                                >
+                                  {atLimit
+                                    ? `Máx (${inCartQty})`
+                                    : inCartQty > 0
+                                      ? `+ (${inCartQty})`
+                                      : '+ Agregar'}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {filteredDrawerProducts.total > filteredDrawerProducts.visible.length && (
+                          <div className="order-product-more-hint">
+                            Mostrando {filteredDrawerProducts.visible.length} de {filteredDrawerProducts.total} piezas. Refina tu búsqueda para ver más.
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {cart.length === 0 ? (
