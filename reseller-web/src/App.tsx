@@ -671,7 +671,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   }, [loadCatalog, loadSales, loadCredit]);
 
   useEffect(() => {
-    if (activeSection !== 'cart' || cart.length === 0) {
+    if ((activeSection !== 'cart' && !isOrderDrawerOpen) || cart.length === 0) {
       setLiveQuote(null);
       return;
     }
@@ -684,9 +684,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
         .then(quote => { if (!cancelled) setLiveQuote(quote); })
         .catch(requestError => { if (!cancelled) setQuoteError(errorMessage(requestError)); })
         .finally(() => { if (!cancelled) setQuoteLoading(false); });
-    }, 300);
+    }, 150);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [activeSection, cart]);
+  }, [activeSection, isOrderDrawerOpen, cart]);
 
   useEffect(() => {
     if (activeSection !== 'commissions') return;
@@ -754,23 +754,37 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
   const handlePrepareOrder = async () => {
     if (cart.length === 0 || submittingSale) return;
-    if (!liveQuote || quoteLoading || !liveQuote.allItemsAvailable) {
-      setCheckoutError('Revisa la cotización y la disponibilidad antes de preparar el cobro.');
-      return;
-    }
     const trimmedName = customerName.trim();
     const trimmedPhone = customerPhone.trim();
     if (!trimmedName || !trimmedPhone) {
-      setCheckoutError('Ingresa el nombre y teléfono del cliente para identificar la orden en Caja Cared.');
+      setCheckoutError(`Ingresa el nombre y teléfono del cliente para identificar la orden en Caja ${brandName}.`);
       return;
     }
     setCheckoutError(null);
     setSubmittingSale(true);
+    let activeQuote = liveQuote;
+    if (!activeQuote) {
+      try {
+        activeQuote = await calculateResellerQuote(
+          cart.map((line) => ({ productId: line.item.id, quantity: line.quantity })),
+        );
+        setLiveQuote(activeQuote);
+      } catch (quoteErr) {
+        setCheckoutError(errorMessage(quoteErr));
+        setSubmittingSale(false);
+        return;
+      }
+    }
+    if (!activeQuote || !activeQuote.allItemsAvailable) {
+      setCheckoutError('Revisa la cotización y la disponibilidad antes de preparar el cobro.');
+      setSubmittingSale(false);
+      return;
+    }
     try {
       const sale = await createResellerSale(
         {
           items: cart.map((line) => ({ productId: line.item.id, quantity: line.quantity })),
-          expectedQuoteFingerprint: liveQuote.quoteFingerprint,
+          expectedQuoteFingerprint: activeQuote.quoteFingerprint,
           customerName: trimmedName,
           customerPhone: trimmedPhone,
           ...(orderNotes.trim() ? { notes: orderNotes.trim() } : {}),

@@ -622,6 +622,7 @@ h1, h2, h3, p { margin-top: 0; }
 
 /* --- Theme Fabiola: botones y estados activos amarillos (#FEB505 con texto negro) --- */
 .theme-fabiola .store-bag-button,
+.theme-fabiola .order-drawer-submit,
 .theme-fabiola .nav-menu-item.active,
 .theme-fabiola .nav-rail-button.active,
 .theme-fabiola .storefront-primary,
