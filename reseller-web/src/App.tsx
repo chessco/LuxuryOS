@@ -1,4 +1,5 @@
 import { Component, FormEvent, ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   api,
   cancelResellerSale,
@@ -529,6 +530,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [isMostradorDrawerOpen, setIsMostradorDrawerOpen] = useState(false);
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const [mostradorQrCode, setMostradorQrCode] = useState<string | null>(null);
+  const [qrOrderToShow, setQrOrderToShow] = useState<ResellerSale | null>(null);
   const [kardexProduct, setKardexProduct] = useState<ResellerInventoryItem | null>(null);
   const [kardexData, setKardexData] = useState<ResellerProductKardexResponse | null>(null);
   const [kardexLoading, setKardexLoading] = useState(false);
@@ -1636,6 +1638,17 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                                         Pasar a Mostrador
                                       </button>
                                     )}
+                                    <button
+                                      type="button"
+                                      className="notion-action-btn"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setQrOrderToShow(sale);
+                                      }}
+                                      title="Ver código QR del pedido"
+                                    >
+                                      QR
+                                    </button>
                                     <button
                                       type="button"
                                       className="notion-action-btn"
@@ -3129,45 +3142,72 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               )}
 
               {drawerStep === 'confirmed' && lastCreatedSale && (
-                <div className="order-drawer-card order-drawer-confirmed">
-                  <div className="order-drawer-card-head">
-                    <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>
-                    <strong>Pedido {lastCreatedSale.handoffCode} registrado</strong>
+                <>
+                  <div className="order-drawer-card order-drawer-confirmed">
+                    <div className="order-drawer-card-head">
+                      <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                      <strong>Pedido {lastCreatedSale.handoffCode} registrado</strong>
+                    </div>
+                    <p>Presenta este folio en Caja {brandName} para liquidar y entregar las piezas.</p>
+                    <div className="order-drawer-confirm-grid">
+                      <div>
+                        <small>Folio</small>
+                        <strong>{lastCreatedSale.handoffCode}</strong>
+                      </div>
+                      <div>
+                        <small>Total a pagar</small>
+                        <strong>{currency(lastCreatedSale.totalAmount, lastCreatedSale.currency)}</strong>
+                      </div>
+                      <div>
+                        <small>Cliente</small>
+                        <strong>{lastCreatedSale.customerName || 'Sin especificar'}</strong>
+                      </div>
+                      <div>
+                        <small>Modalidad</small>
+                        <strong>Entrega local en ciudad</strong>
+                      </div>
+                      <div>
+                        <small>Reserva vigente hasta</small>
+                        <strong>{formatDateTime(lastCreatedSale.expiresAt)}</strong>
+                      </div>
+                    </div>
+                    <div className="order-drawer-confirm-actions">
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => copyHandoffCode(lastCreatedSale.handoffCode)}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true">content_copy</span>
+                        {copiedCode === lastCreatedSale.handoffCode ? 'Folio copiado' : `Copiar ${lastCreatedSale.handoffCode}`}
+                      </button>
+                    </div>
                   </div>
-                  <p>Presenta este folio en Caja {brandName} para liquidar y entregar las piezas.</p>
-                  <div className="order-drawer-confirm-grid">
-                    <div>
-                      <small>Folio</small>
-                      <strong>{lastCreatedSale.handoffCode}</strong>
-                    </div>
-                    <div>
-                      <small>Total a pagar</small>
-                      <strong>{currency(lastCreatedSale.totalAmount, lastCreatedSale.currency)}</strong>
-                    </div>
-                    <div>
-                      <small>Cliente</small>
-                      <strong>{lastCreatedSale.customerName || 'Sin especificar'}</strong>
-                    </div>
-                    <div>
-                      <small>Modalidad</small>
-                      <strong>Entrega local en ciudad</strong>
-                    </div>
-                    <div>
-                      <small>Reserva vigente hasta</small>
-                      <strong>{formatDateTime(lastCreatedSale.expiresAt)}</strong>
-                    </div>
-                  </div>
-                  <div className="order-drawer-confirm-actions">
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => copyHandoffCode(lastCreatedSale.handoffCode)}
+
+                  <div
+                    className="order-drawer-card"
+                    style={{ alignItems: 'center', textAlign: 'center', gap: 10 }}
+                  >
+                    <strong style={{ fontSize: '.88rem' }}>Código QR del pedido</strong>
+                    <div
+                      style={{
+                        padding: 14,
+                        background: '#ffffff',
+                        borderRadius: 12,
+                        border: '1px solid var(--border)',
+                        display: 'inline-flex',
+                      }}
                     >
-                      <span className="material-symbols-outlined" aria-hidden="true">content_copy</span>
-                      {copiedCode === lastCreatedSale.handoffCode ? 'Folio copiado' : `Copiar ${lastCreatedSale.handoffCode}`}
-                    </button>
+                      <QRCodeSVG
+                        value={lastCreatedSale.handoffCode}
+                        size={176}
+                        level="M"
+                      />
+                    </div>
+                    <small style={{ color: 'var(--muted-foreground)', fontSize: '.76rem' }}>
+                      Escanea este QR en <strong>Mostrador</strong> para cargar la orden <strong>{lastCreatedSale.handoffCode}</strong>
+                    </small>
                   </div>
-                </div>
+                </>
               )}
             </div>
 
@@ -3235,6 +3275,41 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           </aside>
         </div>
       )}
+      {qrOrderToShow && (
+        <div className="cared-modal-backdrop" onClick={() => setQrOrderToShow(null)} role="presentation">
+          <div
+            className="cared-modal"
+            style={{ width: 'min(360px, 92vw)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-qr-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="cared-modal-head" style={{ width: '100%' }}>
+              <h3 id="order-qr-modal-title">QR · {qrOrderToShow.handoffCode}</h3>
+              <button type="button" onClick={() => setQrOrderToShow(null)} aria-label="Cerrar QR">✕</button>
+            </div>
+            <div
+              style={{
+                padding: 14,
+                background: '#ffffff',
+                borderRadius: 12,
+                border: '1px solid var(--border)',
+                display: 'inline-flex',
+              }}
+            >
+              <QRCodeSVG value={qrOrderToShow.handoffCode} size={190} level="M" />
+            </div>
+            <p style={{ margin: 0, fontSize: '.82rem' }}>
+              <strong>{qrOrderToShow.customerName || 'Cliente'}</strong> · {currency(qrOrderToShow.totalAmount, qrOrderToShow.currency)}
+            </p>
+            <small className="cared-sub">
+              Escanea este código en Mostrador para cobrar el pedido.
+            </small>
+          </div>
+        </div>
+      )}
+
       <ResellerQRScannerModal
         isOpen={isQrScannerOpen}
         onClose={() => setIsQrScannerOpen(false)}
