@@ -496,6 +496,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [inventoryCategory, setInventoryCategory] = useState('ALL');
   const [cart, setCart] = useState<CartLine[]>(initialDraft.cart);
   const [isOrderDrawerOpen, setIsOrderDrawerOpen] = useState(false);
+  const [revendedorMenuOpen, setRevendedorMenuOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
   const [drawerQuickProductId, setDrawerQuickProductId] = useState('');
   const [customerName, setCustomerName] = useState(initialDraft.customerName);
@@ -579,6 +580,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
 
   const selectSection = useCallback((section: ResellerSection) => {
     setActiveSection(section);
+    setRevendedorMenuOpen(false);
     const targetHash = NAV_SECTIONS.find((item) => item.id === section)?.hash || '#panel';
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash);
@@ -910,12 +912,31 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           <nav className="store-quick-nav" aria-label="Accesos rápidos de Revendedores">
             <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={() => selectSection('catalog')}>POS</button>
             <button type="button" className={activeSection === 'inventory' ? 'active' : ''} onClick={() => selectSection('inventory')}>Stock</button>
-            <button type="button" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>Mis ventas</button>
+            <div className="store-nav-dropdown">
+              <button
+                type="button"
+                className={activeSection === 'sales' ? 'active' : ''}
+                aria-haspopup="menu"
+                aria-expanded={revendedorMenuOpen}
+                onClick={() => setRevendedorMenuOpen((open) => !open)}
+              >
+                Revendedor ▾
+              </button>
+              {revendedorMenuOpen && (
+                <div className="store-nav-dropdown-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={activeSection === 'sales' ? 'active' : ''}
+                    onClick={() => selectSection('sales')}
+                  >
+                    Mis ventas
+                  </button>
+                </div>
+              )}
+            </div>
             {(profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
-              <>
-                <button type="button" className={activeSection === 'mostrador' ? 'active' : ''} onClick={() => selectSection('mostrador')}>Mostrador</button>
-                <button type="button" className={activeSection === 'admin' ? 'active' : ''} onClick={() => selectSection('admin')}>Admin</button>
-              </>
+              <button type="button" className={activeSection === 'admin' ? 'active' : ''} onClick={() => selectSection('admin')}>Admin</button>
             )}
           </nav>
           <div className="account">
