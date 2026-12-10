@@ -82,6 +82,7 @@ export interface ResellerProductKardexMovement {
   quantityDelta: number;
   balanceAfter: number | null;
   comments: string | null;
+  saleId?: string | null;
   supplierName: string | null;
   handoffCode: string | null;
   customerName: string | null;

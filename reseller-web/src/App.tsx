@@ -531,6 +531,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [kardexLoading, setKardexLoading] = useState(false);
   const [kardexError, setKardexError] = useState<string | null>(null);
   const [kardexFilter, setKardexFilter] = useState<'ALL' | 'ENTRIES' | 'EXIT' | 'ADJUSTMENT'>('ALL');
+  const [kardexSelectedSale, setKardexSelectedSale] = useState<ResellerSale | null>(null);
+  const [kardexSaleLoading, setKardexSaleLoading] = useState(false);
+  const [kardexSaleError, setKardexSaleError] = useState<string | null>(null);
   const [rbacPermissions, setRbacPermissions] = useState<{
     view_inventory_kardex: boolean;
     view_client_kardex: boolean;
@@ -687,6 +690,8 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     setKardexProduct(item);
     setKardexData(null);
     setKardexError(null);
+    setKardexSelectedSale(null);
+    setKardexSaleError(null);
     setKardexFilter('ALL');
     setKardexLoading(true);
     try {
@@ -698,6 +703,28 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       setKardexLoading(false);
     }
   }, [rbacPermissions.view_inventory_kardex]);
+
+  const openKardexExitOrder = useCallback(async (saleId?: string | null, handoffCode?: string | null) => {
+    if (!saleId && !handoffCode) return;
+    setKardexSaleError(null);
+    const localMatch = sales.find(
+      (s) => (saleId && s.id === saleId) || (handoffCode && s.handoffCode === handoffCode),
+    );
+    if (localMatch) {
+      setKardexSelectedSale(localMatch);
+      return;
+    }
+    if (!saleId) return;
+    setKardexSaleLoading(true);
+    try {
+      const res = await api.get<ResellerSale>(`/commerce/sales/${saleId}`);
+      setKardexSelectedSale(res.data);
+    } catch (err) {
+      setKardexSaleError(errorMessage(err));
+    } finally {
+      setKardexSaleLoading(false);
+    }
+  }, [sales]);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -2393,7 +2420,93 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                 ))}
               </div>
 
-              {kardexLoading ? (
+              {kardexSaleLoading && <p className="empty-state">Cargando orden de salida…</p>}
+              {kardexSaleError && <p className="form-error" role="alert">{kardexSaleError}</p>}
+
+              {kardexSelectedSale ? (
+                <div className="order-drawer-card">
+                  <div className="order-drawer-card-row">
+                    <div>
+                      <strong style={{ fontSize: '1rem' }}>
+                        Orden de salida · {kardexSelectedSale.handoffCode || kardexSelectedSale.id.slice(0, 8)}
+                      </strong>
+                      <small style={{ display: 'block', color: 'var(--muted-foreground)' }}>
+                        {formatDateTime(kardexSelectedSale.createdAt)}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="notion-action-btn"
+                      onClick={() => {
+                        setKardexSelectedSale(null);
+                        setKardexSaleError(null);
+                      }}
+                    >
+                      ← Volver al Kardex
+                    </button>
+                  </div>
+
+                  <div className="handoff-meta" style={{ marginTop: 10 }}>
+                    <div>
+                      <small>Cliente</small>
+                      <strong>
+                        {kardexSelectedSale.customerName || 'Sin especificar'}
+                        {kardexSelectedSale.customerPhone ? ` · ${kardexSelectedSale.customerPhone}` : ''}
+                      </strong>
+                    </div>
+                    <div>
+                      <small>Revendedor</small>
+                      <strong>{kardexSelectedSale.resellerName || 'Directo'}</strong>
+                    </div>
+                    <div>
+                      <small>Estado</small>
+                      <strong>{saleStatusMeta[kardexSelectedSale.status]?.label || kardexSelectedSale.status}</strong>
+                    </div>
+                    <div>
+                      <small>Total</small>
+                      <strong>{currency(kardexSelectedSale.totalAmount, kardexSelectedSale.currency)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="notion-table-wrap" style={{ marginTop: 10 }}>
+                    <table className="notion-orders-table">
+                      <thead>
+                        <tr>
+                          <th>Pieza</th>
+                          <th className="num">Cant.</th>
+                          <th className="num">Importe</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {kardexSelectedSale.items.map((item) => (
+                          <tr key={item.id}>
+                            <td>
+                              <strong>{item.nameSnapshot}</strong>
+                              <small style={{ display: 'block', color: 'var(--muted-foreground)' }}>{item.skuSnapshot}</small>
+                            </td>
+                            <td className="num">{item.quantity}</td>
+                            <td className="num">{currency(item.lineTotal, kardexSelectedSale.currency)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {kardexSelectedSale.payments?.length > 0 && (
+                    <div style={{ marginTop: 10 }}>
+                      <strong style={{ fontSize: '.78rem' }}>Pagos registrados</strong>
+                      <ul className="sale-items-list" style={{ marginTop: 6 }}>
+                        {kardexSelectedSale.payments.map((p) => (
+                          <li key={p.id}>
+                            <span>{p.method}{p.reference ? ` (${p.reference})` : ''} · {formatDateTime(p.recordedAt)}</span>
+                            <strong>{currency(p.amount, kardexSelectedSale.currency)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : kardexLoading ? (
                 <p className="empty-state">Cargando movimientos del kardex…</p>
               ) : kardexError ? (
                 <p className="form-error" role="alert">{kardexError}</p>
@@ -2453,10 +2566,18 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                             <td>
                               <div className="notion-client-cell">
                                 <span>{m.comments || m.supplierName || m.customerName || '—'}</span>
-                                {(m.handoffCode || m.createdByName) && (
-                                  <small>
-                                    {m.handoffCode ? `${m.handoffCode} · ` : ''}
-                                    {m.createdByName || ''}
+                                {(m.handoffCode || m.createdByName || m.saleId) && (
+                                  <small style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                                    {(m.saleId || m.handoffCode) && (
+                                      <button
+                                        type="button"
+                                        className="notion-action-btn"
+                                        onClick={() => void openKardexExitOrder(m.saleId, m.handoffCode)}
+                                      >
+                                        Ver orden {m.handoffCode || ''}
+                                      </button>
+                                    )}
+                                    {m.createdByName && <span>{m.createdByName}</span>}
                                   </small>
                                 )}
                               </div>

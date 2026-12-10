@@ -402,6 +402,7 @@ export class ResellerPosService {
         quantityDelta: true,
         balanceAfter: true,
         comments: true,
+        saleId: true,
         createdAt: true,
         entry: {
           select: {
@@ -450,6 +451,7 @@ export class ResellerPosService {
         quantityDelta: m.quantityDelta,
         balanceAfter: m.balanceAfter ?? null,
         comments: m.comments ?? null,
+        saleId: m.saleId ?? null,
         supplierName: m.entry?.supplier?.name ?? null,
         handoffCode: m.sale?.handoffCode ?? null,
         customerName: m.sale?.customerName ?? null,
