@@ -158,7 +158,7 @@ const NAV_SECTIONS: ReadonlyArray<{
 }> = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard', hash: '#panel' },
   { id: 'inventory', label: 'Inventario', icon: 'inventory_2', hash: '#inventario' },
-  { id: 'catalog', label: 'Catálogo', icon: 'menu_book', hash: '#catalogo' },
+  { id: 'catalog', label: 'POS', icon: 'menu_book', hash: '#catalogo' },
   { id: 'sales', label: 'Mis ventas', icon: 'receipt_long', hash: '#mis-ventas' },
   { id: 'credit', label: 'Mi crédito', icon: 'credit_score', hash: '#credito' },
   { id: 'commissions', label: 'Mis márgenes', icon: 'payments', hash: '#comisiones' },
@@ -908,7 +908,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             <h1>Revendedores</h1>
           </div>
           <nav className="store-quick-nav" aria-label="Accesos rápidos de Revendedores">
-            <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={() => selectSection('catalog')}>Catálogo</button>
+            <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={() => selectSection('catalog')}>POS</button>
             <button type="button" className={activeSection === 'inventory' ? 'active' : ''} onClick={() => selectSection('inventory')}>Disponibilidad</button>
             <button type="button" className={activeSection === 'sales' ? 'active' : ''} onClick={() => selectSection('sales')}>Mis ventas</button>
             {(profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (

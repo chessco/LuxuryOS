@@ -14,7 +14,7 @@ test('Revendedores opens Catálogo by default and places Orden de venta between 
     appSource,
     /id:\s*'mostrador'[\s\S]*id:\s*'cart',\s*label:\s*'Orden de venta'[\s\S]*id:\s*'admin'/,
   );
-  assert.match(appSource, /id:\s*'catalog',\s*label:\s*'Catálogo',\s*icon:\s*'menu_book'/);
+  assert.match(appSource, /id:\s*'catalog',\s*label:\s*'POS',\s*icon:\s*'menu_book'/);
 });
 
 test('closed reseller menu does not reserve a sidebar column', () => {
