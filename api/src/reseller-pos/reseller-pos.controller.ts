@@ -59,6 +59,16 @@ export class ResellerPosController {
     return this.resellerPosService.createQuickClient(req.user.tenantId, body);
   }
 
+  @Get('rbac')
+  @Roles(Role.REVENDEDOR, Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
+  async getRbac(@Request() req: { user: { tenantId: string; role: Role } }) {
+    const permissions = await this.resellerPosService.getRbacPermissions(
+      req.user.tenantId,
+      req.user.role,
+    );
+    return { role: req.user.role, permissions };
+  }
+
   @Get('inventory')
   @Roles(Role.REVENDEDOR, Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
   getInventory(@Request() req: { user: { tenantId: string } }) {
@@ -68,10 +78,14 @@ export class ResellerPosController {
   @Get('inventory/:id/kardex')
   @Roles(Role.REVENDEDOR, Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
   getInventoryKardex(
-    @Request() req: { user: { tenantId: string } },
+    @Request() req: { user: { tenantId: string; role: Role } },
     @Param('id') id: string,
   ) {
-    return this.resellerPosService.getInventoryKardex(req.user.tenantId, id);
+    return this.resellerPosService.getInventoryKardex(
+      req.user.tenantId,
+      id,
+      req.user.role,
+    );
   }
 
   @Get('credit')

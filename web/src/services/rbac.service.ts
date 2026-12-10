@@ -1,6 +1,6 @@
 import api from './api';
 
-export type RoleName = 'SYSTEM_ADMIN' | 'TENANT_ADMIN' | 'VENDEDOR' | 'JOYERO' | 'TENANT_USER';
+export type RoleName = 'SYSTEM_ADMIN' | 'TENANT_ADMIN' | 'VENDEDOR' | 'JOYERO' | 'REVENDEDOR' | 'TENANT_USER';
 
 export type PermissionKey =
     | 'view_payments'
@@ -8,6 +8,8 @@ export type PermissionKey =
     | 'view_labor_cost'
     | 'view_costs_margins'
     | 'view_client_contact'
+    | 'view_client_kardex'
+    | 'view_inventory_kardex'
     | 'modify_order_details'
     | 'delete_orders'
     | 'reverse_workflow_status'
@@ -52,6 +54,18 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
         category: 'Clientes'
     },
     {
+        key: 'view_client_kardex',
+        label: 'Ver Kardex de Clientes',
+        description: 'Consultar historial de compras, órdenes y movimientos por cliente',
+        category: 'Clientes'
+    },
+    {
+        key: 'view_inventory_kardex',
+        label: 'Ver Kardex de Inventario',
+        description: 'Consultar entradas, salidas, ajustes y saldo histórico por producto',
+        category: 'Taller & Producción'
+    },
+    {
         key: 'modify_order_details',
         label: 'Modificar Datos de la Orden',
         description: 'Editar especificaciones, prioridad, fechas y notas técnicas',
@@ -86,6 +100,8 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
         view_labor_cost: true,
         view_costs_margins: true,
         view_client_contact: true,
+        view_client_kardex: true,
+        view_inventory_kardex: true,
         modify_order_details: true,
         delete_orders: true,
         reverse_workflow_status: true,
@@ -97,6 +113,8 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
         view_labor_cost: true,
         view_costs_margins: true,
         view_client_contact: true,
+        view_client_kardex: true,
+        view_inventory_kardex: true,
         modify_order_details: true,
         delete_orders: true,
         reverse_workflow_status: true,
@@ -108,6 +126,8 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
         view_labor_cost: true,
         view_costs_margins: false,
         view_client_contact: true,
+        view_client_kardex: true,
+        view_inventory_kardex: true,
         modify_order_details: true,
         delete_orders: false,
         reverse_workflow_status: false,
@@ -119,10 +139,25 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
         view_labor_cost: true,
         view_costs_margins: false,
         view_client_contact: false,
+        view_client_kardex: false,
+        view_inventory_kardex: false,
         modify_order_details: false,
         delete_orders: false,
         reverse_workflow_status: false,
         view_envelope_photos: true,
+    },
+    REVENDEDOR: {
+        view_payments: false,
+        register_payments: false,
+        view_labor_cost: false,
+        view_costs_margins: false,
+        view_client_contact: false,
+        view_client_kardex: false,
+        view_inventory_kardex: false,
+        modify_order_details: false,
+        delete_orders: false,
+        reverse_workflow_status: false,
+        view_envelope_photos: false,
     },
     TENANT_USER: {
         view_payments: false,
@@ -130,6 +165,8 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
         view_labor_cost: true,
         view_costs_margins: false,
         view_client_contact: false,
+        view_client_kardex: false,
+        view_inventory_kardex: false,
         modify_order_details: false,
         delete_orders: false,
         reverse_workflow_status: false,
@@ -185,12 +222,23 @@ export class RBACService {
         return {};
     }
 
+    private static mergeMatrix(parsed: Partial<RolePermissionsMatrix> | null | undefined): RolePermissionsMatrix {
+        const merged: RolePermissionsMatrix = { ...DEFAULT_ROLE_PERMISSIONS };
+        for (const roleKey of Object.keys(DEFAULT_ROLE_PERMISSIONS) as RoleName[]) {
+            merged[roleKey] = {
+                ...DEFAULT_ROLE_PERMISSIONS[roleKey],
+                ...(parsed?.[roleKey] || {}),
+            };
+        }
+        return merged;
+    }
+
     static getMatrix(): RolePermissionsMatrix {
         if (!this.loaded) {
             try {
                 const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
                 if (cached) {
-                    this.currentMatrix = { ...DEFAULT_ROLE_PERMISSIONS, ...JSON.parse(cached) };
+                    this.currentMatrix = this.mergeMatrix(JSON.parse(cached));
                 }
             } catch {}
             this.loaded = true;
@@ -204,7 +252,7 @@ export class RBACService {
             const data = response.data || {};
             if (data.rbac_permissions) {
                 const parsed = JSON.parse(data.rbac_permissions);
-                this.currentMatrix = { ...DEFAULT_ROLE_PERMISSIONS, ...parsed };
+                this.currentMatrix = this.mergeMatrix(parsed);
                 localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(this.currentMatrix));
                 return this.currentMatrix;
             }

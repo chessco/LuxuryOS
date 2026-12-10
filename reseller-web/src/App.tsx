@@ -14,6 +14,7 @@ import {
   getResellerLoyalty,
   getResellerProductKardex,
   getResellerProfile,
+  getResellerRbac,
   getResellerSales,
   login,
   readQuoteConflict,
@@ -530,6 +531,13 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [kardexLoading, setKardexLoading] = useState(false);
   const [kardexError, setKardexError] = useState<string | null>(null);
   const [kardexFilter, setKardexFilter] = useState<'ALL' | 'ENTRIES' | 'EXIT' | 'ADJUSTMENT'>('ALL');
+  const [rbacPermissions, setRbacPermissions] = useState<{
+    view_inventory_kardex: boolean;
+    view_client_kardex: boolean;
+  }>({
+    view_inventory_kardex: false,
+    view_client_kardex: false,
+  });
   const [revendedorMenuOpen, setRevendedorMenuOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<'bag' | 'confirmed'>('bag');
   const [drawerProductQuery, setDrawerProductQuery] = useState('');
@@ -675,6 +683,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   }, []);
 
   const openProductKardex = useCallback(async (item: ResellerInventoryItem) => {
+    if (!rbacPermissions.view_inventory_kardex) return;
     setKardexProduct(item);
     setKardexData(null);
     setKardexError(null);
@@ -688,7 +697,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     } finally {
       setKardexLoading(false);
     }
-  }, []);
+  }, [rbacPermissions.view_inventory_kardex]);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -742,8 +751,27 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   }, []);
 
   useEffect(() => {
-    void Promise.all([loadCatalog(), loadSales(), loadCredit(), loadClients()]);
-  }, [loadCatalog, loadSales, loadCredit, loadClients]);
+    void Promise.all([
+      loadCatalog(),
+      loadSales(),
+      loadCredit(),
+      loadClients(),
+      getResellerRbac()
+        .then((res) => {
+          if (res?.permissions) setRbacPermissions(res.permissions);
+        })
+        .catch(() => {
+          const isAdminOrSeller =
+            profile.role === 'TENANT_ADMIN' ||
+            profile.role === 'SYSTEM_ADMIN' ||
+            profile.role === 'VENDEDOR';
+          setRbacPermissions({
+            view_inventory_kardex: isAdminOrSeller,
+            view_client_kardex: isAdminOrSeller,
+          });
+        }),
+    ]);
+  }, [profile.role, loadCatalog, loadSales, loadCredit, loadClients]);
 
   useEffect(() => {
     if ((activeSection !== 'cart' && !isOrderDrawerOpen) || cart.length === 0) {
@@ -1384,9 +1412,9 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                   <tbody>{filteredInventory.map((item) => (
                     <tr
                       key={item.id}
-                      className="inventory-row-clickable"
-                      onClick={() => void openProductKardex(item)}
-                      title="Ver kardex del producto"
+                      className={rbacPermissions.view_inventory_kardex ? 'inventory-row-clickable' : undefined}
+                      onClick={rbacPermissions.view_inventory_kardex ? () => void openProductKardex(item) : undefined}
+                      title={rbacPermissions.view_inventory_kardex ? 'Ver kardex del producto' : undefined}
                     >
                       <td><strong>{item.name}</strong><small>{item.sku}</small></td>
                       <td>{item.category || 'Sin categoría'}</td>

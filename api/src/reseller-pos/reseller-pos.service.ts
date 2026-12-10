@@ -329,7 +329,49 @@ export class ResellerPosService {
     });
   }
 
-  async getInventoryKardex(tenantId: string, productId: string) {
+  async getRbacPermissions(tenantId: string, role: Role) {
+    const defaultAdminLike =
+      role === Role.SYSTEM_ADMIN || role === Role.TENANT_ADMIN || role === Role.VENDEDOR;
+    const defaults = {
+      view_inventory_kardex: defaultAdminLike,
+      view_client_kardex: defaultAdminLike,
+    };
+
+    const setting = await this.prisma.setting.findUnique({
+      where: { tenantId_key: { tenantId, key: 'rbac_permissions' } },
+      select: { value: true },
+    });
+    if (!setting?.value) {
+      return defaults;
+    }
+    try {
+      const parsed = JSON.parse(setting.value) as Record<string, Record<string, boolean>>;
+      const rolePerms = parsed?.[role];
+      if (!rolePerms || typeof rolePerms !== 'object') {
+        return defaults;
+      }
+      return {
+        view_inventory_kardex:
+          typeof rolePerms.view_inventory_kardex === 'boolean'
+            ? rolePerms.view_inventory_kardex
+            : defaults.view_inventory_kardex,
+        view_client_kardex:
+          typeof rolePerms.view_client_kardex === 'boolean'
+            ? rolePerms.view_client_kardex
+            : defaults.view_client_kardex,
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  async getInventoryKardex(tenantId: string, productId: string, actorRole?: Role) {
+    if (actorRole) {
+      const perms = await this.getRbacPermissions(tenantId, actorRole);
+      if (!perms.view_inventory_kardex) {
+        throw new ForbiddenException('Tu rol no tiene permisos para consultar el Kardex de inventario.');
+      }
+    }
     const product = await this.prisma.commerceProduct.findFirst({
       where: {
         id: productId,

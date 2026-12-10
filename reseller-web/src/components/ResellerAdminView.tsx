@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, resolveMediaUrl } from '../services/api';
 
-type AdminTab = 'reports' | 'loyalty' | 'cashback' | 'promos' | 'commissions' | 'mostrador' | 'inventory' | 'banners';
+type AdminTab = 'reports' | 'loyalty' | 'cashback' | 'promos' | 'commissions' | 'mostrador' | 'inventory' | 'banners' | 'rbac';
 type CommissionSubTab = 'resellers' | 'employees' | 'byCode' | 'byOrder';
 
 interface ProductRecord {
@@ -204,6 +204,13 @@ export const ResellerAdminView: React.FC<{
   const [loyaltyMembers, setLoyaltyMembers] = useState<any[]>([]);
   const [loyaltySearch, setLoyaltySearch] = useState('');
   const [cashbackSearch, setCashbackSearch] = useState('');
+  const [rbacMatrix, setRbacMatrix] = useState<Record<string, Record<string, boolean>>>({
+    REVENDEDOR: { view_inventory_kardex: false, view_client_kardex: false },
+    VENDEDOR: { view_inventory_kardex: true, view_client_kardex: true },
+    JOYERO: { view_inventory_kardex: false, view_client_kardex: false },
+    TENANT_ADMIN: { view_inventory_kardex: true, view_client_kardex: true },
+  });
+  const [rbacSelectedRole, setRbacSelectedRole] = useState<'REVENDEDOR' | 'VENDEDOR' | 'JOYERO' | 'TENANT_ADMIN'>('REVENDEDOR');
   const [adjustingMember, setAdjustingMember] = useState<any | null>(null);
   const [adjDelta, setAdjDelta] = useState('');
   const [adjReason, setAdjReason] = useState('');
@@ -312,6 +319,17 @@ export const ResellerAdminView: React.FC<{
       setStoreConfig((prev) => ({ ...prev, ...parseJson(s[STORE_CONFIG_KEY], {}) }));
       setBanners(parseJson<StoreBanner[]>(s[BANNERS_KEY], []));
       setOfferBackups(parseJson<Record<string, any>>(s[BACKUPS_KEY], {}));
+      if (s.rbac_permissions) {
+        const parsedRbac = parseJson<Record<string, Record<string, boolean>>>(s.rbac_permissions, {});
+        setRbacMatrix((prev) => ({
+          ...prev,
+          ...parsedRbac,
+          REVENDEDOR: { view_inventory_kardex: false, view_client_kardex: false, ...(parsedRbac.REVENDEDOR || {}) },
+          VENDEDOR: { view_inventory_kardex: true, view_client_kardex: true, ...(parsedRbac.VENDEDOR || {}) },
+          JOYERO: { view_inventory_kardex: false, view_client_kardex: false, ...(parsedRbac.JOYERO || {}) },
+          TENANT_ADMIN: { view_inventory_kardex: true, view_client_kardex: true, ...(parsedRbac.TENANT_ADMIN || {}) },
+        }));
+      }
       const rawProg = loyRes?.data?.program ?? loyRes?.data;
       if (rawProg) {
         setLoyaltyProgram({
@@ -1212,6 +1230,7 @@ export const ResellerAdminView: React.FC<{
             { id: 'mostrador', label: 'Mostrador y Permisos', icon: 'manage_accounts' },
             { id: 'inventory', label: 'Inventario en Vivo', icon: 'inventory_2' },
             { id: 'banners', label: 'Banners y Ofertas', icon: 'auto_awesome' },
+            { id: 'rbac', label: 'Configuración RBAC', icon: 'admin_panel_settings' },
           ] as const).map((item) => (
             <button
               key={item.id}
@@ -2083,6 +2102,107 @@ export const ResellerAdminView: React.FC<{
             </div>
           );
         })()}
+
+        {!loading && tab === 'rbac' && (
+          <div className="cared-admin-panel">
+            <div className="cared-row-between">
+              <div>
+                <h2>Configuración · Permisos por Rol (RBAC)</h2>
+                <p className="cared-muted">
+                  Define qué roles pueden consultar el Kardex de clientes y el Kardex de inventario. Por defecto, Revendedor tiene ambos desactivados.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="cared-btn-dark-lg"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    await api.post('/settings', { rbac_permissions: JSON.stringify(rbacMatrix) });
+                    setFeedback({ type: 'ok', text: 'Permisos RBAC guardados correctamente.' });
+                  } catch (err: any) {
+                    setFeedback({ type: 'err', text: err?.response?.data?.message || 'No se pudieron guardar los permisos RBAC.' });
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                {saving ? 'Guardando…' : 'Guardar RBAC'}
+              </button>
+            </div>
+
+            <div className="cared-btn-group-4" style={{ maxWidth: 640 }}>
+              {([
+                { id: 'REVENDEDOR', label: 'Revendedor' },
+                { id: 'VENDEDOR', label: 'Vendedor' },
+                { id: 'JOYERO', label: 'Joyero' },
+                { id: 'TENANT_ADMIN', label: 'Admin' },
+              ] as const).map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className={`cared-toggle-btn ${rbacSelectedRole === r.id ? 'active' : ''}`}
+                  onClick={() => setRbacSelectedRole(r.id)}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="cared-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <h3>Permisos para {rbacSelectedRole}</h3>
+              {[
+                {
+                  key: 'view_inventory_kardex',
+                  label: 'Ver Kardex de Inventario',
+                  desc: 'Permite abrir el historial de entradas, salidas y ajustes al dar clic en un producto.',
+                },
+                {
+                  key: 'view_client_kardex',
+                  label: 'Ver Kardex de Clientes',
+                  desc: 'Permite consultar el historial de compras, órdenes y movimientos por cliente.',
+                },
+              ].map((perm) => {
+                const checked = Boolean(rbacMatrix[rbacSelectedRole]?.[perm.key]);
+                return (
+                  <label
+                    key={perm.key}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      padding: '10px 12px',
+                      border: '1px solid rgba(17,17,17,0.12)',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div>
+                      <strong>{perm.label}</strong>
+                      <small className="cared-sub" style={{ display: 'block' }}>{perm.desc}</small>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        const nextVal = e.target.checked;
+                        setRbacMatrix((prev) => ({
+                          ...prev,
+                          [rbacSelectedRole]: {
+                            ...(prev[rbacSelectedRole] || {}),
+                            [perm.key]: nextVal,
+                          },
+                        }));
+                      }}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {!loading && tab === 'commissions' && (
           <div className="cared-admin-panel">

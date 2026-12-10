@@ -29,6 +29,12 @@ const ROLES: { key: RoleName; label: string; description: string; badgeColor: st
         badgeColor: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20'
     },
     {
+        key: 'REVENDEDOR',
+        label: 'Revendedor',
+        description: 'Portal de revendedores. Restringido por defecto para kardex de clientes e inventario.',
+        badgeColor: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20'
+    },
+    {
         key: 'TENANT_USER',
         label: 'Usuario Estándar',
         description: 'Personal de soporte o visualizador limitado.',

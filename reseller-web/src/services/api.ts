@@ -57,6 +57,17 @@ export async function getResellerProfile(): Promise<ResellerProfile> {
   return response.data;
 }
 
+export async function getResellerRbac(): Promise<{
+  role: string;
+  permissions: {
+    view_inventory_kardex: boolean;
+    view_client_kardex: boolean;
+  };
+}> {
+  const response = await api.get('/reseller/rbac');
+  return response.data;
+}
+
 export async function getResellerCatalog(): Promise<ResellerCatalogResponse> {
   const response = await api.get<ResellerCatalogResponse>('/reseller/catalog');
   return response.data;
