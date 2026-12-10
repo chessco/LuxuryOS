@@ -701,9 +701,36 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     }
   }, []);
 
-  const openProductKardex = useCallback(async (item: ResellerInventoryItem) => {
-    if (!rbacPermissions.view_inventory_kardex) return;
-    setKardexProduct(item);
+  const openProductKardex = useCallback(async (item: {
+    id: string;
+    sku: string;
+    name: string;
+    category?: string | null;
+    imageUrl?: string | null;
+    stockOnHand: number;
+    reservedQuantity?: number;
+    availableQuantity?: number;
+  }) => {
+    const isAdmin =
+      profile.role === 'TENANT_ADMIN' ||
+      profile.role === 'SYSTEM_ADMIN';
+    if (!isAdmin && !rbacPermissions.view_inventory_kardex) return;
+    const normalizedItem: ResellerInventoryItem = {
+      id: item.id,
+      sku: item.sku,
+      name: item.name,
+      category: item.category ?? null,
+      imageUrl: item.imageUrl ?? null,
+      unitPrice: 0,
+      publicUnitPrice: 0,
+      estimatedMargin: 0,
+      currency: 'MXN',
+      stockOnHand: Number(item.stockOnHand ?? 0),
+      reservedQuantity: Number(item.reservedQuantity ?? 0),
+      availableQuantity: Number(item.availableQuantity ?? Math.max(0, Number(item.stockOnHand ?? 0) - Number(item.reservedQuantity ?? 0))),
+      availabilityStatus: 'AVAILABLE',
+    };
+    setKardexProduct(normalizedItem);
     setKardexData(null);
     setKardexError(null);
     setKardexSelectedSale(null);
@@ -711,14 +738,16 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
     setKardexFilter('ALL');
     setKardexLoading(true);
     try {
-      const data = await getResellerProductKardex(item.id);
+      const data = isAdmin
+        ? (await api.get<ResellerProductKardexResponse>(`/commerce/products/${item.id}/kardex`)).data
+        : await getResellerProductKardex(item.id);
       setKardexData(data);
     } catch (err) {
       setKardexError(errorMessage(err));
     } finally {
       setKardexLoading(false);
     }
-  }, [rbacPermissions.view_inventory_kardex]);
+  }, [profile.role, rbacPermissions.view_inventory_kardex]);
 
   const openKardexExitOrder = useCallback(async (saleId?: string | null, handoffCode?: string | null) => {
     if (!saleId && !handoffCode) return;
@@ -2739,6 +2768,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
           tenantName={activeTenantName}
           onOpenMostrador={() => selectSection('mostrador')}
           onExitAdmin={() => selectSection('catalog')}
+          onOpenProductKardex={(product) => void openProductKardex(product)}
         />
       )}
 

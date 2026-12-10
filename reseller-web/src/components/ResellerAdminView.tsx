@@ -172,10 +172,12 @@ export const ResellerAdminView: React.FC<{
   tenantName?: string;
   onOpenMostrador: () => void;
   onExitAdmin: () => void;
+  onOpenProductKardex?: (product: ProductRecord) => void;
 }> = ({
   tenantName,
   onOpenMostrador,
   onExitAdmin,
+  onOpenProductKardex,
 }) => {
   const brandTitle = String(tenantName || 'Fabiola').trim().toUpperCase().includes('FABIOLA')
     ? 'Fabiola'
@@ -2590,7 +2592,17 @@ export const ResellerAdminView: React.FC<{
                         const margin = price > 0 ? (profit / price) * 100 : 0;
                         return (
                           <tr key={p.id}>
-                            <td><strong>{p.name}</strong><br /><small>{p.sku}</small></td>
+                            <td>
+                              <button
+                                type="button"
+                                className="cared-link-btn"
+                                style={{ textAlign: 'left', cursor: 'pointer' }}
+                                onClick={() => onOpenProductKardex?.(p)}
+                                title="Ver kardex del producto"
+                              >
+                                <strong>{p.name}</strong><br /><small>{p.sku}</small>
+                              </button>
+                            </td>
                             <td>
                               {editingCell?.id === p.id && editingCell.field === 'category' ? (
                                 <input autoFocus value={editingCell.value} onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })} onBlur={saveInlineInvEdit} onKeyDown={(e) => e.key === 'Enter' && saveInlineInvEdit()} className="cared-input" style={{ width: 100 }} />
@@ -2639,6 +2651,9 @@ export const ResellerAdminView: React.FC<{
                             </td>
                             <td>
                               <div style={{ display: 'flex', gap: 4 }}>
+                                {onOpenProductKardex && (
+                                  <button type="button" className="cared-btn-outline" onClick={() => onOpenProductKardex(p)}>Kardex</button>
+                                )}
                                 <button type="button" className="cared-btn-outline" onClick={() => duplicateProductItem(p)}>Copiar</button>
                                 <button type="button" className="cared-btn-outline" onClick={() => deleteProductItem(p)}>Eliminar</button>
                               </div>
