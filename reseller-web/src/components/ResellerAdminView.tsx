@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, resolveMediaUrl } from '../services/api';
 
-type AdminTab = 'reports' | 'loyalty' | 'promos' | 'commissions' | 'mostrador' | 'inventory' | 'banners';
+type AdminTab = 'reports' | 'loyalty' | 'cashback' | 'promos' | 'commissions' | 'mostrador' | 'inventory' | 'banners';
 type CommissionSubTab = 'resellers' | 'employees' | 'byCode' | 'byOrder';
 
 interface ProductRecord {
@@ -203,6 +203,7 @@ export const ResellerAdminView: React.FC<{
   const [loyaltyTiers, setLoyaltyTiers] = useState<LoyaltyTierState[]>(DEFAULT_LOYALTY_TIERS);
   const [loyaltyMembers, setLoyaltyMembers] = useState<any[]>([]);
   const [loyaltySearch, setLoyaltySearch] = useState('');
+  const [cashbackSearch, setCashbackSearch] = useState('');
   const [adjustingMember, setAdjustingMember] = useState<any | null>(null);
   const [adjDelta, setAdjDelta] = useState('');
   const [adjReason, setAdjReason] = useState('');
@@ -1205,6 +1206,7 @@ export const ResellerAdminView: React.FC<{
           {([
             { id: 'reports', label: 'Reportes de Ventas', icon: 'analytics' },
             { id: 'loyalty', label: '40 Aniversario', icon: 'workspace_premium' },
+            { id: 'cashback', label: 'Cashback', icon: 'savings' },
             { id: 'promos', label: 'Códigos Promo', icon: 'sell' },
             { id: 'commissions', label: 'Comisiones', icon: 'payments' },
             { id: 'mostrador', label: 'Mostrador y Permisos', icon: 'manage_accounts' },
@@ -1898,6 +1900,189 @@ export const ResellerAdminView: React.FC<{
             </div>
           </div>
         )}
+
+        {!loading && tab === 'cashback' && (() => {
+          const pointValue = Number(loyaltyProgram.pointValue || 1);
+          const rows = (loyaltyMembers || []).map((m: any) => {
+            const lifetimePts = Number(m.lifetimePoints ?? 0);
+            const balancePts = Number(m.pointsBalance ?? 0);
+            const redeemedPts = Math.max(0, lifetimePts - balancePts);
+            return {
+              id: m.resellerId || m.id,
+              name: m.resellerName || m.name || 'Cliente',
+              email: m.email || '',
+              tier: m.currentTier || m.tierName || 'Socio',
+              lifetimeSpend: Number(m.lifetimeSpend ?? 0),
+              lifetimePts,
+              balancePts,
+              earnedMxn: Math.round(lifetimePts * pointValue * 100) / 100,
+              availableMxn: Math.round(balancePts * pointValue * 100) / 100,
+              redeemedMxn: Math.round(redeemedPts * pointValue * 100) / 100,
+              updatedAt: m.updatedAt,
+            };
+          });
+          const q = cashbackSearch.trim().toLowerCase();
+          const filteredRows = rows.filter(
+            (r) =>
+              !q ||
+              r.name.toLowerCase().includes(q) ||
+              r.email.toLowerCase().includes(q) ||
+              r.tier.toLowerCase().includes(q),
+          );
+          const totalEarnedMxn = rows.reduce((s, r) => s + r.earnedMxn, 0);
+          const totalAvailableMxn = rows.reduce((s, r) => s + r.availableMxn, 0);
+          const totalRedeemedMxn = rows.reduce((s, r) => s + r.redeemedMxn, 0);
+          const totalAvailablePts = rows.reduce((s, r) => s + r.balancePts, 0);
+
+          const cashbackOrders = paidSales.filter(
+            (s: any) => Number(s.loyalty?.discountAmount || 0) > 0 || Number(s.loyalty?.pointsRedeemed || 0) > 0,
+          );
+
+          const exportCashbackCsv = () => {
+            const header = ['Cliente/Revendedor', 'Correo', 'Nivel', 'Compras MXN', 'Puntos ganados', 'Cashback ganado MXN', 'Saldo disponible MXN', 'Canjeado MXN'];
+            const csvRows = [
+              header,
+              ...filteredRows.map((r) => [
+                r.name,
+                r.email,
+                r.tier,
+                r.lifetimeSpend.toFixed(2),
+                String(r.lifetimePts),
+                r.earnedMxn.toFixed(2),
+                r.availableMxn.toFixed(2),
+                r.redeemedMxn.toFixed(2),
+              ]),
+            ];
+            const content = csvRows
+              .map((line) => line.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+              .join('\n');
+            const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cashback-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+          };
+
+          return (
+            <div className="cared-admin-panel">
+              <div className="cared-row-between">
+                <div>
+                  <h2>Cashback ganado por clientes</h2>
+                  <p className="cared-muted">
+                    Control de cashback acumulado, saldo disponible y canjes aplicados ({formatMxn(pointValue)} por punto).
+                  </p>
+                </div>
+                <button type="button" className="cared-btn-outline" onClick={exportCashbackCsv}>
+                  Exportar CSV
+                </button>
+              </div>
+
+              <div className="cared-kpi-grid-4">
+                <div className="cared-kpi-card">
+                  <small>Cashback total ganado</small>
+                  <strong style={{ color: '#059669' }}>{formatMxn(totalEarnedMxn)}</strong>
+                  <span>Acumulado histórico</span>
+                </div>
+                <div className="cared-kpi-card">
+                  <small>Disponible por canjear</small>
+                  <strong>{formatMxn(totalAvailableMxn)}</strong>
+                  <span>{totalAvailablePts} pts vigentes</span>
+                </div>
+                <div className="cared-kpi-card">
+                  <small>Cashback canjeado</small>
+                  <strong>{formatMxn(totalRedeemedMxn)}</strong>
+                  <span>Aplicado en ventas</span>
+                </div>
+                <div className="cared-kpi-card">
+                  <small>Cuentas con cashback</small>
+                  <strong>{rows.filter((r) => r.earnedMxn > 0).length}</strong>
+                  <span>de {rows.length} registradas</span>
+                </div>
+              </div>
+
+              <div className="cared-card">
+                <div className="cared-row-between" style={{ marginBottom: 12 }}>
+                  <h3>Detalle por cliente / cuenta</h3>
+                  <input
+                    type="search"
+                    value={cashbackSearch}
+                    onChange={(e) => setCashbackSearch(e.target.value)}
+                    placeholder="Buscar cliente, correo o nivel…"
+                    className="cared-input"
+                    style={{ maxWidth: 280 }}
+                  />
+                </div>
+                {filteredRows.length === 0 ? (
+                  <p className="cared-muted">No hay registros de cashback con ese criterio.</p>
+                ) : (
+                  <table className="cared-table">
+                    <thead>
+                      <tr>
+                        <th>Cliente / Cuenta</th>
+                        <th>Nivel</th>
+                        <th>Compras acum.</th>
+                        <th>Pts ganados</th>
+                        <th>Cashback ganado</th>
+                        <th>Disponible</th>
+                        <th>Canjeado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRows.map((r) => (
+                        <tr key={r.id}>
+                          <td>
+                            <strong>{r.name}</strong>
+                            {r.email && <small className="cared-sub">{r.email}</small>}
+                          </td>
+                          <td>{r.tier}</td>
+                          <td>{formatMxn(r.lifetimeSpend)}</td>
+                          <td>{r.lifetimePts} pts</td>
+                          <td><strong style={{ color: '#059669' }}>{formatMxn(r.earnedMxn)}</strong></td>
+                          <td><strong>{formatMxn(r.availableMxn)}</strong> ({r.balancePts} pts)</td>
+                          <td>{formatMxn(r.redeemedMxn)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div className="cared-card">
+                <h3>Canjes de cashback aplicados en pedidos ({cashbackOrders.length})</h3>
+                {cashbackOrders.length === 0 ? (
+                  <p className="cared-muted">Aún no se han aplicado canjes de cashback en pedidos pagados.</p>
+                ) : (
+                  <table className="cared-table">
+                    <thead>
+                      <tr>
+                        <th>Folio</th>
+                        <th>Cliente / Revendedor</th>
+                        <th>Fecha</th>
+                        <th>Total venta</th>
+                        <th>Puntos canjeados</th>
+                        <th>Descuento cashback</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cashbackOrders.map((s: any) => (
+                        <tr key={s.id}>
+                          <td><code>{s.handoffCode || s.id.slice(0, 8)}</code></td>
+                          <td>{s.customerName || s.resellerName || 'Cliente'}</td>
+                          <td>{new Date(s.createdAt).toLocaleDateString('es-MX')}</td>
+                          <td>{formatMxn(Number(s.totalAmount || 0))}</td>
+                          <td>{Number(s.loyalty?.pointsRedeemed || 0)} pts</td>
+                          <td><strong style={{ color: '#059669' }}>{formatMxn(Number(s.loyalty?.discountAmount || 0))}</strong></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {!loading && tab === 'commissions' && (
           <div className="cared-admin-panel">
