@@ -531,7 +531,10 @@ const CreditFinancingPanel: React.FC<CreditFinancingPanelProps> = ({
                                 onClick={() => onFinancingModeChange(option.id)}
                                 className={`px-2.5 py-2.5 rounded-xl border text-[11px] font-black uppercase tracking-wider flex flex-col items-center justify-center gap-1 text-center transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                     active
-                                        ? 'bg-red-600 text-white border-red-600 shadow-md'
+                                        ? (typeof document !== 'undefined' &&
+                                          document.documentElement.style.getPropertyValue('--brand-primary').trim().toUpperCase() === '#FEB505')
+                                            ? 'bg-[#FEB505] text-neutral-950 border-[#FEB505] shadow-md'
+                                            : 'bg-red-600 text-white border-red-600 shadow-md'
                                         : 'bg-background text-muted-foreground border-border hover:text-foreground'
                                 }`}
                             >
@@ -3540,16 +3543,16 @@ const PosSales: React.FC = () => {
                 </div>
             )}
 
-            {/* Drawer lateral izquierdo de Nueva Venta (estilo Mostrador con Venta directa primero) */}
+            {/* Drawer lateral derecho de Nueva Venta (estilo Mostrador con Venta directa primero) */}
             {isDirectModalOpen && (
-                <div className="fixed inset-0 z-50 flex justify-start">
+                <div className="fixed inset-0 z-50 flex justify-end">
                     <div
                         className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 cursor-pointer"
                         onClick={() => !directSubmitting && setIsDirectModalOpen(false)}
                     />
                     <aside
                         aria-label="Nueva Venta"
-                        className="relative z-10 w-full max-w-4xl bg-card border-r border-border h-[100dvh] max-h-[100dvh] flex flex-col overflow-hidden shadow-2xl animate-in slide-in-from-left duration-200"
+                        className="relative z-10 w-full max-w-3xl bg-card border-l border-border h-[100dvh] max-h-[100dvh] flex flex-col overflow-hidden shadow-2xl animate-in slide-in-from-right duration-200"
                     >
                         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 shrink-0">
                             <div>
@@ -3805,7 +3808,9 @@ const PosSales: React.FC = () => {
                             <section className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
-                                        <span className="size-6 rounded-lg bg-red-600 text-white text-[11px] font-black inline-flex items-center justify-center">1</span>
+                                        <span className={`size-6 rounded-lg text-[11px] font-black inline-flex items-center justify-center ${
+                                            isFabiolaBrand ? 'bg-[#FEB505] text-neutral-950' : 'bg-red-600 text-white'
+                                        }`}>1</span>
                                         <h3 className="text-xs font-black uppercase tracking-widest text-foreground">
                                             Maestro · Datos del Cliente
                                         </h3>
