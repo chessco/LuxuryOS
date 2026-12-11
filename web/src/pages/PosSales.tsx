@@ -885,6 +885,9 @@ const PosSales: React.FC = () => {
     // Direct walk-in sale modal state
     const [isDirectModalOpen, setIsDirectModalOpen] = useState(false);
     const [newSaleModalTab, setNewSaleModalTab] = useState<'DIRECT' | 'RESELLER_ORDERS' | 'CORTE'>('DIRECT');
+    const [directViewMode, setDirectViewMode] = useState<'RESELLER' | 'CATALOG' | 'MASTER_DETAIL'>('RESELLER');
+    const [directCategoryFilter, setDirectCategoryFilter] = useState<string>('ALL');
+    const [directClientSearchMode, setDirectClientSearchMode] = useState<'NAME' | 'PHONE'>('NAME');
     const [modalResellerQuery, setModalResellerQuery] = useState('');
     const [modalSelectedResellerSaleId, setModalSelectedResellerSaleId] = useState<string | null>(null);
     const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
@@ -1583,6 +1586,9 @@ const PosSales: React.FC = () => {
     const openDirectModal = async () => {
         setIsDirectModalOpen(true);
         setNewSaleModalTab('DIRECT');
+        setDirectViewMode('RESELLER');
+        setDirectCategoryFilter('ALL');
+        setDirectClientSearchMode('NAME');
         setModalResellerQuery('');
         setModalSelectedResellerSaleId(null);
         setDirectError('');
@@ -1631,6 +1637,32 @@ const PosSales: React.FC = () => {
             ),
         );
     }, [catalog, catalogSearch]);
+
+    const directCategories = useMemo(() => {
+        const counts = new Map<string, number>();
+        for (const product of catalog) {
+            const cat = (product.category || '').trim();
+            if (!cat) continue;
+            counts.set(cat, (counts.get(cat) || 0) + 1);
+        }
+        return Array.from(counts.entries())
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    }, [catalog]);
+
+    const filteredCatalogByCategory = useMemo(() => {
+        if (directCategoryFilter === 'ALL') return filteredCatalog;
+        return filteredCatalog.filter((p) => (p.category || '').trim() === directCategoryFilter);
+    }, [filteredCatalog, directCategoryFilter]);
+
+    const adjustDirectCartQty = useCallback((product: CatalogProduct, delta: number) => {
+        const avail = getCatalogAvailable(product);
+        setDirectCart((prev) => {
+            const current = prev[product.id] || 0;
+            const next = Math.max(0, Math.min(avail, current + delta));
+            return { ...prev, [product.id]: next };
+        });
+    }, []);
 
     const directItems = useMemo(() => {
         return catalog
@@ -3797,13 +3829,499 @@ const PosSales: React.FC = () => {
                                 </div>
                             </div>
                         ) : (
-                        <form onSubmit={handleCreateDirectSale} className="flex-1 overflow-y-auto px-6 pb-6 pt-1 space-y-6 custom-scrollbar">
+                        <form onSubmit={handleCreateDirectSale} className="flex-1 overflow-y-auto px-6 pb-6 pt-1 space-y-5 custom-scrollbar">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                                <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">
+                                    Vista de venta directa
+                                </span>
+                                <div className="inline-flex items-center gap-1.5 rounded-xl bg-muted/50 p-1 border border-border">
+                                    {([
+                                        { id: 'RESELLER', label: 'Revendedor' },
+                                        { id: 'CATALOG', label: 'Catálogo' },
+                                        { id: 'MASTER_DETAIL', label: 'Maestro · Detalle' },
+                                    ] as const).map((viewOpt) => (
+                                        <button
+                                            key={viewOpt.id}
+                                            type="button"
+                                            onClick={() => setDirectViewMode(viewOpt.id)}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                                directViewMode === viewOpt.id
+                                                    ? isFabiolaBrand
+                                                        ? 'bg-[#FEB505] text-neutral-950 shadow-xs'
+                                                        : 'bg-foreground text-background shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {viewOpt.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
                             {directError && (
                                 <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-400">
                                     {directError}
                                 </div>
                             )}
 
+                            {directViewMode === 'RESELLER' ? (
+                                <div className="space-y-4">
+                                    {/* Información del cliente (estilo Revendedor) */}
+                                    <section className="rounded-2xl border border-border bg-muted/15 p-4 space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <span className={`size-2 rounded-full ${isFabiolaBrand ? 'bg-[#FEB505]' : 'bg-red-600'}`} />
+                                                <h3 className="text-xs font-black uppercase tracking-widest text-foreground">
+                                                    Información del cliente
+                                                </h3>
+                                            </div>
+                                            {(directCustomerName || directCustomerPhone) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setDirectClientId(null);
+                                                        setDirectCustomerName('');
+                                                        setDirectCustomerPhone('');
+                                                    }}
+                                                    className="text-[11px] font-black uppercase tracking-wider text-muted-foreground hover:text-foreground cursor-pointer"
+                                                >
+                                                    Limpiar
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        <div className="grid grid-cols-2 rounded-full bg-muted p-1 border border-border">
+                                            <button
+                                                type="button"
+                                                onClick={() => setDirectClientSearchMode('NAME')}
+                                                className={`h-9 rounded-full text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                                    directClientSearchMode === 'NAME'
+                                                        ? 'bg-card text-foreground shadow-xs'
+                                                        : 'text-muted-foreground'
+                                                }`}
+                                            >
+                                                <span className="material-symbols-outlined text-[15px]">person</span>
+                                                <span>Nombre</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setDirectClientSearchMode('PHONE')}
+                                                className={`h-9 rounded-full text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                                    directClientSearchMode === 'PHONE'
+                                                        ? 'bg-card text-foreground shadow-xs'
+                                                        : 'text-muted-foreground'
+                                                }`}
+                                            >
+                                                <span className="material-symbols-outlined text-[15px]">call</span>
+                                                <span>Teléfono</span>
+                                            </button>
+                                        </div>
+
+                                        <div className="relative">
+                                            <input
+                                                type={directClientSearchMode === 'PHONE' ? 'tel' : 'text'}
+                                                value={directClientSearchMode === 'PHONE' ? directCustomerPhone : directCustomerName}
+                                                onFocus={() => setShowClientSuggestions(true)}
+                                                onBlur={() => window.setTimeout(() => setShowClientSuggestions(false), 160)}
+                                                onChange={(e) => {
+                                                    setDirectClientId(null);
+                                                    if (directClientSearchMode === 'PHONE') {
+                                                        setDirectCustomerPhone(e.target.value);
+                                                    } else {
+                                                        setDirectCustomerName(e.target.value);
+                                                    }
+                                                    setShowClientSuggestions(true);
+                                                }}
+                                                placeholder={
+                                                    directClientSearchMode === 'PHONE'
+                                                        ? 'Buscar o escribir teléfono (10 dígitos)...'
+                                                        : 'Buscar o crear cliente por nombre...'
+                                                }
+                                                className="w-full h-11 rounded-full border border-border bg-background px-4 text-sm text-foreground focus:outline-none focus:border-amber-500"
+                                            />
+                                            {showClientSuggestions && matchingClients.length > 0 && (
+                                                <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-xl border border-border bg-card shadow-xl max-h-44 overflow-y-auto divide-y divide-border">
+                                                    {matchingClients.map((client) => (
+                                                        <button
+                                                            key={client.id}
+                                                            type="button"
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                setDirectClientId(client.id);
+                                                                setDirectCustomerName(client.name);
+                                                                setDirectCustomerPhone(client.phone || '');
+                                                                setShowClientSuggestions(false);
+                                                            }}
+                                                            className="w-full text-left px-3.5 py-2.5 hover:bg-muted/60 flex items-center justify-between gap-2 cursor-pointer"
+                                                        >
+                                                            <span className="text-xs font-bold text-foreground truncate">{client.name}</span>
+                                                            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                                                                {client.phone || 'Sin teléfono'}
+                                                            </span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {directClientSearchMode === 'NAME' ? (
+                                            <input
+                                                type="tel"
+                                                value={directCustomerPhone}
+                                                onChange={(e) => {
+                                                    setDirectClientId(null);
+                                                    setDirectCustomerPhone(e.target.value);
+                                                }}
+                                                placeholder="Teléfono del cliente (opcional)"
+                                                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-xs text-foreground"
+                                            />
+                                        ) : (
+                                            <input
+                                                type="text"
+                                                value={directCustomerName}
+                                                onChange={(e) => {
+                                                    setDirectClientId(null);
+                                                    setDirectCustomerName(e.target.value);
+                                                }}
+                                                placeholder="Nombre del cliente (opcional)"
+                                                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-xs text-foreground"
+                                            />
+                                        )}
+                                    </section>
+
+                                    {/* Agregar producto al pedido */}
+                                    <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="text-sm font-black text-foreground">Agregar producto al pedido</h3>
+                                            <span className="text-xs font-bold text-muted-foreground">
+                                                {filteredCatalogByCategory.filter((p) => getCatalogAvailable(p) > 0).length} disponibles
+                                            </span>
+                                        </div>
+
+                                        <input
+                                            type="search"
+                                            value={catalogSearch}
+                                            onChange={(e) => setCatalogSearch(e.target.value)}
+                                            placeholder="Buscar por SKU, descripción o categoría..."
+                                            className="w-full h-10 rounded-full border border-border bg-background px-4 text-sm text-foreground focus:outline-none focus:border-amber-500"
+                                        />
+
+                                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => setDirectCategoryFilter('ALL')}
+                                                className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer ${
+                                                    directCategoryFilter === 'ALL'
+                                                        ? activeTabPillClass
+                                                        : 'bg-background text-foreground border-border hover:bg-muted'
+                                                }`}
+                                            >
+                                                Todas ({catalog.length})
+                                            </button>
+                                            {directCategories.map((cat) => (
+                                                <button
+                                                    key={cat.name}
+                                                    type="button"
+                                                    onClick={() => setDirectCategoryFilter(cat.name)}
+                                                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer ${
+                                                        directCategoryFilter === cat.name
+                                                            ? activeTabPillClass
+                                                            : 'bg-background text-foreground border-border hover:bg-muted'
+                                                    }`}
+                                                >
+                                                    {cat.name} ({cat.count})
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                                            {catalogLoading ? (
+                                                <p className="text-xs text-muted-foreground py-4 text-center">Cargando catálogo…</p>
+                                            ) : filteredCatalogByCategory.length === 0 ? (
+                                                <p className="text-xs text-muted-foreground py-4 text-center">Sin piezas que coincidan.</p>
+                                            ) : (
+                                                filteredCatalogByCategory.map((product) => {
+                                                    const avail = getCatalogAvailable(product);
+                                                    const qty = directCart[product.id] || 0;
+                                                    return (
+                                                        <div
+                                                            key={product.id}
+                                                            className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background px-3.5 py-2.5"
+                                                        >
+                                                            <div className="flex items-center gap-3 min-w-0">
+                                                                <div className="size-10 rounded-xl bg-muted flex items-center justify-center shrink-0 overflow-hidden">
+                                                                    {product.imageUrl ? (
+                                                                        <img
+                                                                            src={resolveMediaUrl(product.imageUrl)}
+                                                                            alt={product.name}
+                                                                            className="w-full h-full object-cover"
+                                                                        />
+                                                                    ) : (
+                                                                        <span className="material-symbols-outlined text-[18px] text-muted-foreground">diamond</span>
+                                                                    )}
+                                                                </div>
+                                                                <div className="min-w-0">
+                                                                    <p className="text-sm font-black text-foreground truncate">{product.name}</p>
+                                                                    <p className="text-xs text-muted-foreground truncate">
+                                                                        {product.sku} · {product.category || 'Joyería'} · Disp: {avail}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex items-center gap-2 shrink-0">
+                                                                <span className="text-sm font-black text-foreground">
+                                                                    {money(product.unitPrice, product.currency)}
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={avail <= 0 || qty >= avail}
+                                                                    onClick={() => adjustDirectCartQty(product, 1)}
+                                                                    className="px-3 py-1.5 rounded-full bg-neutral-950 text-white text-xs font-black disabled:opacity-40 cursor-pointer"
+                                                                >
+                                                                    {qty > 0 ? `+ (${qty})` : '+ Agregar'}
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+                                    </section>
+
+                                    {/* Artículos seleccionados */}
+                                    {directItems.length === 0 ? (
+                                        <div className="rounded-2xl border border-dashed border-border py-8 px-4 text-center text-xs text-muted-foreground space-y-1.5">
+                                            <span className="material-symbols-outlined text-[24px] opacity-60">shopping_bag</span>
+                                            <p>Tu pedido está vacío. Agrega piezas desde el selector de arriba.</p>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {directItems.map(({ product, quantity, lineTotal }) => {
+                                                const avail = getCatalogAvailable(product);
+                                                return (
+                                                    <div
+                                                        key={product.id}
+                                                        className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="text-sm font-black text-foreground truncate">{product.name}</p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {product.sku} · {money(product.unitPrice, product.currency)} c/u
+                                                            </p>
+                                                        </div>
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            <div className="inline-flex items-center rounded-xl border border-border">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => adjustDirectCartQty(product, -1)}
+                                                                    className="h-8 w-8 font-bold cursor-pointer"
+                                                                >
+                                                                    -
+                                                                </button>
+                                                                <span className="w-6 text-center text-xs font-black">{quantity}</span>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={quantity >= avail}
+                                                                    onClick={() => adjustDirectCartQty(product, 1)}
+                                                                    className="h-8 w-8 font-bold disabled:opacity-40 cursor-pointer"
+                                                                >
+                                                                    +
+                                                                </button>
+                                                            </div>
+                                                            <span className="text-sm font-black w-20 text-right">{money(lineTotal)}</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => adjustDirectCartQty(product, -quantity)}
+                                                                className="text-muted-foreground hover:text-rose-500 cursor-pointer"
+                                                                title="Quitar artículo"
+                                                            >
+                                                                <span className="material-symbols-outlined text-[18px]">delete</span>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+
+                                    <input
+                                        type="text"
+                                        value={directNotes}
+                                        onChange={(e) => setDirectNotes(e.target.value)}
+                                        placeholder="Notas del pedido (opcional): grabado, estuche..."
+                                        className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-xs"
+                                    />
+                                </div>
+                            ) : directViewMode === 'CATALOG' ? (
+                                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                                    <div className="lg:col-span-7 space-y-3">
+                                        <input
+                                            type="search"
+                                            value={catalogSearch}
+                                            onChange={(e) => setCatalogSearch(e.target.value)}
+                                            placeholder="Buscar pieza, categoría o SKU..."
+                                            className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:border-amber-500"
+                                        />
+                                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => setDirectCategoryFilter('ALL')}
+                                                className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer ${
+                                                    directCategoryFilter === 'ALL'
+                                                        ? activeTabPillClass
+                                                        : 'bg-background text-foreground border-border hover:bg-muted'
+                                                }`}
+                                            >
+                                                Todas
+                                            </button>
+                                            {directCategories.map((cat) => (
+                                                <button
+                                                    key={cat.name}
+                                                    type="button"
+                                                    onClick={() => setDirectCategoryFilter(cat.name)}
+                                                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer ${
+                                                        directCategoryFilter === cat.name
+                                                            ? activeTabPillClass
+                                                            : 'bg-background text-foreground border-border hover:bg-muted'
+                                                    }`}
+                                                >
+                                                    {cat.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3 max-h-[52vh] overflow-y-auto pr-1">
+                                            {filteredCatalogByCategory.map((product) => {
+                                                const avail = getCatalogAvailable(product);
+                                                const qty = directCart[product.id] || 0;
+                                                return (
+                                                    <div
+                                                        key={product.id}
+                                                        className="rounded-2xl border border-border bg-background overflow-hidden flex flex-col justify-between"
+                                                    >
+                                                        <div className="h-28 bg-muted/60 flex items-center justify-center overflow-hidden">
+                                                            {product.imageUrl ? (
+                                                                <img
+                                                                    src={resolveMediaUrl(product.imageUrl)}
+                                                                    alt={product.name}
+                                                                    className="w-full h-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                <span className="text-xs font-mono font-bold text-muted-foreground">
+                                                                    {product.sku}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="p-3 space-y-2">
+                                                            <div>
+                                                                <p className="text-[11px] text-muted-foreground">
+                                                                    {product.category || 'Joyería'} · Stock: {avail}
+                                                                </p>
+                                                                <p className="text-xs font-black text-foreground line-clamp-2">{product.name}</p>
+                                                            </div>
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="text-sm font-black text-foreground">
+                                                                    {money(product.unitPrice, product.currency)}
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={avail <= 0 || qty >= avail}
+                                                                    onClick={() => adjustDirectCartQty(product, 1)}
+                                                                    className={`size-8 rounded-lg text-sm font-black flex items-center justify-center disabled:opacity-40 cursor-pointer ${primaryActionBtnClass}`}
+                                                                >
+                                                                    +
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    <div className="lg:col-span-5 rounded-2xl border border-border bg-background p-4 space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div>
+                                                <h3 className="text-base font-black text-foreground">Ticket actual</h3>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {directItems.reduce((sum, i) => sum + i.quantity, 0)} pieza(s) en cobro
+                                                </p>
+                                            </div>
+                                            {directItems.length > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDirectCart({})}
+                                                    className="text-xs font-bold underline text-muted-foreground hover:text-foreground cursor-pointer"
+                                                >
+                                                    Limpiar
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {directItems.length === 0 ? (
+                                            <p className="text-xs text-muted-foreground py-4 text-center">
+                                                Agrega piezas del catálogo con el botón +.
+                                            </p>
+                                        ) : (
+                                            <div className="space-y-2 max-h-44 overflow-y-auto divide-y divide-border">
+                                                {directItems.map(({ product, quantity }) => {
+                                                    const avail = getCatalogAvailable(product);
+                                                    return (
+                                                        <div key={product.id} className="pt-2 first:pt-0 flex items-center justify-between gap-2">
+                                                            <div className="min-w-0">
+                                                                <p className="text-xs font-black truncate">{product.name}</p>
+                                                                <p className="text-[11px] font-mono text-muted-foreground">
+                                                                    {product.sku} · {money(product.unitPrice)}
+                                                                </p>
+                                                            </div>
+                                                            <div className="inline-flex items-center gap-1 shrink-0">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => adjustDirectCartQty(product, -1)}
+                                                                    className="size-6 rounded border border-border text-xs font-bold cursor-pointer"
+                                                                >
+                                                                    -
+                                                                </button>
+                                                                <span className="w-5 text-center text-xs font-black">{quantity}</span>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={quantity >= avail}
+                                                                    onClick={() => adjustDirectCartQty(product, 1)}
+                                                                    className="size-6 rounded border border-border text-xs font-bold disabled:opacity-40 cursor-pointer"
+                                                                >
+                                                                    +
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+
+                                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+                                            <input
+                                                type="text"
+                                                value={directCustomerName}
+                                                onChange={(e) => {
+                                                    setDirectClientId(null);
+                                                    setDirectCustomerName(e.target.value);
+                                                }}
+                                                placeholder="Cliente (opcional)"
+                                                className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs"
+                                            />
+                                            <input
+                                                type="tel"
+                                                value={directCustomerPhone}
+                                                onChange={(e) => {
+                                                    setDirectClientId(null);
+                                                    setDirectCustomerPhone(e.target.value);
+                                                }}
+                                                placeholder="WhatsApp / Teléfono"
+                                                className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                            <>
                             {/* 1. MAESTRO: CLIENTE */}
                             <section className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3">
                                 <div className="flex items-center justify-between gap-2">
@@ -4081,6 +4599,8 @@ const PosSales: React.FC = () => {
                                     )}
                                 </div>
                             </section>
+                            </>
+                            )}
 
                             {/* 3. COBRO Y FINANCIAMIENTO DUAL */}
                             <section className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3.5">
