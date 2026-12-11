@@ -2019,7 +2019,7 @@ const PosSales: React.FC = () => {
                         const activePromo = promoSlides[promoSlideIndex % promoSlides.length] || promoSlides[0];
                         return (
                             <div className="flex-1 min-w-0 flex flex-col gap-2" aria-label="Promociones vigentes">
-                                <div className="relative flex-1 min-h-[175px] rounded-2xl overflow-hidden border border-border bg-[#141414] flex items-end">
+                                <div className="relative h-[200px] sm:h-[192px] shrink-0 rounded-2xl overflow-hidden border border-border bg-[#141414] flex items-end">
                                     <img
                                         src={activePromo.imageUrl}
                                         alt={activePromo.title}
@@ -2029,7 +2029,7 @@ const PosSales: React.FC = () => {
                                         className="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-950/55 to-neutral-950/20"
                                         aria-hidden="true"
                                     />
-                                    <div className="relative z-10 px-12 py-6 max-w-[620px] text-white flex flex-col gap-2">
+                                    <div className="relative z-10 px-12 py-5 max-w-[620px] text-white flex flex-col gap-1.5">
                                         <span
                                             className={`self-start rounded-full px-2.5 py-1 text-[10px] font-black tracking-widest uppercase ${
                                                 isFabiolaBrand ? 'bg-[#FEB505] text-neutral-950' : 'bg-white/20 text-white backdrop-blur-sm'
@@ -2037,10 +2037,10 @@ const PosSales: React.FC = () => {
                                         >
                                             {activePromo.badge}
                                         </span>
-                                        <h2 className="m-0 font-serif text-xl sm:text-2xl font-medium leading-tight text-white">
+                                        <h2 className="m-0 font-serif text-xl sm:text-2xl font-medium leading-tight text-white line-clamp-2">
                                             {activePromo.title}
                                         </h2>
-                                        <p className="m-0 text-xs sm:text-sm text-white/85 leading-relaxed">
+                                        <p className="m-0 text-xs sm:text-sm text-white/85 leading-relaxed line-clamp-2">
                                             {activePromo.subtitle}
                                         </p>
                                         <div className="mt-1">
