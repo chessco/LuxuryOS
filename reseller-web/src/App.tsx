@@ -1319,18 +1319,6 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
               </div>
             )}
           </div>
-          {(profile.role === 'VENDEDOR' || profile.role === 'TENANT_ADMIN' || profile.role === 'SYSTEM_ADMIN') && (
-            <button
-              type="button"
-              className={`left-nav-btn ${isMostradorDrawerOpen ? 'active' : ''}`}
-              onClick={() => {
-                setMostradorQrCode(null);
-                setIsMostradorDrawerOpen(true);
-              }}
-            >
-              Mostrador
-            </button>
-          )}
         </nav>
 
         {(() => {
