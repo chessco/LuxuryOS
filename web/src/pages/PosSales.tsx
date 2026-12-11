@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import api, { resolveMediaUrl } from '../services/api';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 import { LoyaltySaleEligibility, LoyaltyService } from '../services/loyalty.service';
 import Loyalty40Anniversary from './Loyalty40Anniversary';
 
@@ -772,8 +773,52 @@ const CreditFinancingPanel: React.FC<CreditFinancingPanelProps> = ({
 
 const PosSales: React.FC = () => {
     const location = useLocation();
+    const navigate = useNavigate();
+    const { branding } = useTenantBranding();
+    const brandName = branding.brandName || 'Cared';
+    const isFabiolaBrand = branding.themeKey === 'fabiola' || brandName.toLowerCase().includes('fabiola');
     const userRole = useMemo(() => getLoggedUserRole(), []);
     const isCreditAdmin = userRole === 'TENANT_ADMIN' || userRole === 'SYSTEM_ADMIN';
+    const [promoSlideIndex, setPromoSlideIndex] = useState(0);
+    const [posProfileMenuOpen, setPosProfileMenuOpen] = useState(false);
+
+    const promoSlides = useMemo(
+        () => [
+            {
+                id: 'season-gold',
+                badge: 'PROMOCIÓN ACTIVA',
+                title: `Colección Oro 14k · ${brandName}`,
+                subtitle: 'Márgenes preferenciales para revendedores y disponibilidad inmediata en tienda.',
+                imageUrl: '/images/cared-jewelry-catalog-hero.jpg',
+                cta: '+ Nueva Venta',
+            },
+            {
+                id: 'anniversary-points',
+                badge: '40 ANIVERSARIO',
+                title: 'Acumula puntos en cada pedido liquidado',
+                subtitle: `Presenta tu folio en Caja ${brandName} y suma recompensas automáticas en tu cuenta.`,
+                imageUrl: '/images/cared-jewelry-catalog-hero.jpg',
+                cta: 'Crear pedido',
+            },
+            {
+                id: 'local-reserve',
+                badge: 'RESERVA INMEDIATA',
+                title: 'Aparta tus piezas por 30 minutos sin costo',
+                subtitle: 'Captura el cliente, agrega sus piezas y confirma al instante desde tu celular o iPad.',
+                imageUrl: '/images/cared-jewelry-catalog-hero.jpg',
+                cta: 'Comenzar venta',
+            },
+        ],
+        [brandName],
+    );
+
+    useEffect(() => {
+        if (promoSlides.length <= 1) return;
+        const timer = window.setInterval(() => {
+            setPromoSlideIndex((current) => (current + 1) % promoSlides.length);
+        }, 5500);
+        return () => window.clearInterval(timer);
+    }, [promoSlides.length]);
 
     const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(() => {
         const ws = new URLSearchParams(location.search).get('workspace');
@@ -1841,6 +1886,207 @@ const PosSales: React.FC = () => {
     return (
         <div className="flex-1 flex flex-col min-h-screen bg-background p-4 sm:p-6 lg:p-8 text-foreground transition-colors duration-300">
             <div className="w-full max-w-[1600px] mx-auto space-y-6">
+                {/* Menú rápido + Carrusel de promociones (estilo Revendedores) */}
+                <section aria-label="Accesos rápidos y promociones" className="flex flex-col md:flex-row items-stretch gap-4">
+                    <nav
+                        aria-label="Accesos rápidos de POS"
+                        className="w-full md:w-[210px] shrink-0 grid grid-cols-2 sm:grid-cols-4 md:flex md:flex-col gap-2"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => void openDirectModal()}
+                            className={`w-full text-left px-4 py-3 rounded-xl text-xs font-black tracking-wide transition-all shadow-sm cursor-pointer ${
+                                isFabiolaBrand
+                                    ? 'bg-[#FEB505] text-neutral-950 hover:bg-[#e5a304]'
+                                    : 'bg-red-600 text-white hover:bg-red-700'
+                            }`}
+                        >
+                            + Nueva Venta
+                        </button>
+                        {isCreditAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => navigate('/pos/inventario-vivo')}
+                                className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer"
+                            >
+                                Stock
+                            </button>
+                        )}
+                        <div className="relative">
+                            <button
+                                type="button"
+                                aria-haspopup="menu"
+                                aria-expanded={posProfileMenuOpen}
+                                onClick={() => setPosProfileMenuOpen((open) => !open)}
+                                className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer flex items-center justify-between"
+                            >
+                                <span>Mi Perfil</span>
+                                <span aria-hidden="true">▾</span>
+                            </button>
+                            {posProfileMenuOpen && (
+                                <div
+                                    role="menu"
+                                    aria-label="Opciones de POS"
+                                    className="absolute left-0 top-full mt-1.5 w-48 rounded-xl border border-border bg-card shadow-xl z-30 p-1.5 flex flex-col gap-1"
+                                >
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setWorkspaceTab('SALES');
+                                            setPosProfileMenuOpen(false);
+                                        }}
+                                        className={`text-left px-3 py-2 rounded-lg text-xs font-bold cursor-pointer ${
+                                            workspaceTab === 'SALES' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                                        }`}
+                                    >
+                                        Órdenes de Venta
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setWorkspaceTab('CREDIT');
+                                            setPosProfileMenuOpen(false);
+                                        }}
+                                        className={`text-left px-3 py-2 rounded-lg text-xs font-bold cursor-pointer ${
+                                            workspaceTab === 'CREDIT' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                                        }`}
+                                    >
+                                        Crédito y Cartera
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setWorkspaceTab('LOYALTY');
+                                            setPosProfileMenuOpen(false);
+                                        }}
+                                        className={`text-left px-3 py-2 rounded-lg text-xs font-bold cursor-pointer ${
+                                            workspaceTab === 'LOYALTY' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                                        }`}
+                                    >
+                                        40 Aniversario
+                                    </button>
+                                    {isCreditAdmin && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => {
+                                                    setPosProfileMenuOpen(false);
+                                                    navigate('/pos/commissions');
+                                                }}
+                                                className="text-left px-3 py-2 rounded-lg text-xs font-bold text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer"
+                                            >
+                                                Mis ganancias / Comisiones
+                                            </button>
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => {
+                                                    setPosProfileMenuOpen(false);
+                                                    navigate('/pos/admin');
+                                                }}
+                                                className="text-left px-3 py-2 rounded-lg text-xs font-bold text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer"
+                                            >
+                                                Admin POS
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/mostrador')}
+                            className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer"
+                        >
+                            Mostrador
+                        </button>
+                    </nav>
+
+                    {(() => {
+                        const activePromo = promoSlides[promoSlideIndex % promoSlides.length] || promoSlides[0];
+                        return (
+                            <div className="flex-1 min-w-0 flex flex-col gap-2" aria-label="Promociones vigentes">
+                                <div className="relative flex-1 min-h-[175px] rounded-2xl overflow-hidden border border-border bg-[#141414] flex items-end">
+                                    <img
+                                        src={activePromo.imageUrl}
+                                        alt={activePromo.title}
+                                        className="absolute inset-0 w-full h-full object-cover opacity-75"
+                                    />
+                                    <div
+                                        className="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-950/55 to-neutral-950/20"
+                                        aria-hidden="true"
+                                    />
+                                    <div className="relative z-10 px-12 py-6 max-w-[620px] text-white flex flex-col gap-2">
+                                        <span
+                                            className={`self-start rounded-full px-2.5 py-1 text-[10px] font-black tracking-widest uppercase ${
+                                                isFabiolaBrand ? 'bg-[#FEB505] text-neutral-950' : 'bg-white/20 text-white backdrop-blur-sm'
+                                            }`}
+                                        >
+                                            {activePromo.badge}
+                                        </span>
+                                        <h2 className="m-0 font-serif text-xl sm:text-2xl font-medium leading-tight text-white">
+                                            {activePromo.title}
+                                        </h2>
+                                        <p className="m-0 text-xs sm:text-sm text-white/85 leading-relaxed">
+                                            {activePromo.subtitle}
+                                        </p>
+                                        <div className="mt-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => void openDirectModal()}
+                                                className={`rounded-lg px-4 py-2 text-xs font-black cursor-pointer transition-transform active:scale-95 ${
+                                                    isFabiolaBrand
+                                                        ? 'bg-[#FEB505] text-neutral-950 hover:bg-[#e5a304]'
+                                                        : 'bg-white text-neutral-950 hover:bg-neutral-100'
+                                                }`}
+                                            >
+                                                {activePromo.cta}
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        aria-label="Promoción anterior"
+                                        onClick={() => setPromoSlideIndex((current) => (current - 1 + promoSlides.length) % promoSlides.length)}
+                                        className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full border border-white/30 bg-black/45 text-white flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/65"
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Siguiente promoción"
+                                        onClick={() => setPromoSlideIndex((current) => (current + 1) % promoSlides.length)}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full border border-white/30 bg-black/45 text-white flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/65"
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+                                    </button>
+                                </div>
+                                <div className="flex justify-center gap-1.5" role="tablist" aria-label="Selector de promociones">
+                                    {promoSlides.map((slide, index) => (
+                                        <button
+                                            key={slide.id}
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={index === promoSlideIndex}
+                                            aria-label={`Ver promoción ${index + 1}: ${slide.title}`}
+                                            onClick={() => setPromoSlideIndex(index)}
+                                            className={`h-2 rounded-full border-0 p-0 cursor-pointer transition-all ${
+                                                index === promoSlideIndex
+                                                    ? `w-6 ${isFabiolaBrand ? 'bg-[#FEB505]' : 'bg-red-600'}`
+                                                    : 'w-2 bg-border'
+                                            }`}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    })()}
+                </section>
+
                 {/* Header estilo Orders.tsx */}
                 <header className="flex flex-col gap-5">
                     <div className="flex flex-wrap justify-between items-center gap-4">
