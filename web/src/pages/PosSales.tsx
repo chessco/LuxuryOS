@@ -3540,10 +3540,17 @@ const PosSales: React.FC = () => {
                 </div>
             )}
 
-            {/* Modal de Nueva Venta (estilo Mostrador con Venta directa primero) */}
+            {/* Drawer lateral izquierdo de Nueva Venta (estilo Mostrador con Venta directa primero) */}
             {isDirectModalOpen && (
-                <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
-                    <div className="bg-card border border-border rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+                <div className="fixed inset-0 z-50 flex justify-start">
+                    <div
+                        className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 cursor-pointer"
+                        onClick={() => !directSubmitting && setIsDirectModalOpen(false)}
+                    />
+                    <aside
+                        aria-label="Nueva Venta"
+                        className="relative z-10 w-full max-w-4xl bg-card border-r border-border h-[100dvh] max-h-[100dvh] flex flex-col overflow-hidden shadow-2xl animate-in slide-in-from-left duration-200"
+                    >
                         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 shrink-0">
                             <div>
                                 <h2 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
@@ -4148,7 +4155,7 @@ const PosSales: React.FC = () => {
                             </div>
                         </form>
                         )}
-                    </div>
+                    </aside>
                 </div>
             )}
 
