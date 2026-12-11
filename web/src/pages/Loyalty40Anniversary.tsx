@@ -69,26 +69,60 @@ const defaultTiers: LoyaltyTier[] = [
 const money = (value: number) =>
     new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(value || 0));
 
-function tierVisualClasses(color: string, name: string): { badge: string; cardBorder: string; iconColor: string } {
+function tierVisualClasses(
+    color: string,
+    name: string,
+): {
+    badge: string;
+    cardBg: string;
+    cardBorder: string;
+    iconColor: string;
+    mutedText: string;
+    strongText: string;
+    inputClass: string;
+} {
     const token = `${color} ${name}`.toLowerCase();
     if (token.includes('black') || token.includes('diamante')) {
         return {
-            badge: 'bg-neutral-950 text-amber-400 border border-amber-500/40',
-            cardBorder: 'border-amber-500/35',
+            badge: 'bg-neutral-900 text-amber-300 border border-amber-400/50',
+            cardBg: 'bg-gradient-to-br from-neutral-950 via-neutral-900 to-stone-950 text-amber-100 shadow-md',
+            cardBorder: 'border-amber-500/45',
             iconColor: 'text-amber-400',
+            mutedText: 'text-amber-200/80',
+            strongText: 'text-amber-300',
+            inputClass: 'rounded-lg border border-amber-500/35 bg-neutral-900/90 px-3 py-2 text-sm text-amber-50 placeholder:text-amber-200/40',
         };
     }
     if (token.includes('gold') || token.includes('oro')) {
         return {
-            badge: 'bg-amber-100 text-amber-900 border border-amber-300',
-            cardBorder: 'border-amber-300/70',
-            iconColor: 'text-amber-700',
+            badge: 'bg-amber-200/80 text-amber-950 border border-amber-400/80',
+            cardBg: 'bg-gradient-to-br from-amber-50 via-amber-100/90 to-yellow-200/70 text-amber-950 shadow-sm',
+            cardBorder: 'border-amber-400/75',
+            iconColor: 'text-amber-800',
+            mutedText: 'text-amber-900/80',
+            strongText: 'text-amber-950',
+            inputClass: 'rounded-lg border border-amber-300 bg-white/90 px-3 py-2 text-sm text-amber-950',
+        };
+    }
+    if (token.includes('rojo') || token.includes('red') || token.includes('cared')) {
+        return {
+            badge: 'bg-red-600 text-white border border-red-700/40',
+            cardBg: 'bg-gradient-to-br from-red-50 via-rose-100/85 to-red-200/70 text-red-950 shadow-sm',
+            cardBorder: 'border-red-300/80',
+            iconColor: 'text-red-700',
+            mutedText: 'text-red-900/80',
+            strongText: 'text-red-950',
+            inputClass: 'rounded-lg border border-red-200 bg-white/90 px-3 py-2 text-sm text-red-950',
         };
     }
     return {
-        badge: 'bg-slate-100 text-slate-800 border border-slate-300',
-        cardBorder: 'border-border',
-        iconColor: 'text-slate-600',
+        badge: 'bg-white/85 text-slate-800 border border-slate-300',
+        cardBg: 'bg-gradient-to-br from-slate-100 via-zinc-200/85 to-slate-300/75 text-slate-900 shadow-sm',
+        cardBorder: 'border-slate-300/90',
+        iconColor: 'text-slate-700',
+        mutedText: 'text-slate-700',
+        strongText: 'text-slate-950',
+        inputClass: 'rounded-lg border border-slate-300 bg-white/90 px-3 py-2 text-sm text-slate-900',
     };
 }
 
@@ -502,7 +536,7 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                         return (
                             <article
                                 key={tier.id || `${tier.name}-${index}`}
-                                className={`rounded-xl border ${visuals.cardBorder} bg-muted/40 p-4 space-y-3 ${
+                                className={`rounded-xl border ${visuals.cardBorder} ${visuals.cardBg} p-4 space-y-3 transition-colors ${
                                     tier.isActive === false ? 'opacity-60' : ''
                                 }`}
                             >
@@ -512,12 +546,12 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                                             <span className="material-symbols-outlined text-[15px]">{tier.icon || 'diamond'}</span>
                                             <span>{tier.name || 'Membresía'}</span>
                                         </span>
-                                        <span className="text-xs font-mono text-muted-foreground">
-                                            {tier.name} — {rangeLabel} — <strong className="text-foreground">{tier.rewardRatePercent}% de recompensa</strong>
+                                        <span className={`text-xs font-mono ${visuals.mutedText}`}>
+                                            {tier.name} — {rangeLabel} — <strong className={visuals.strongText}>{tier.rewardRatePercent}% de recompensa</strong>
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-3">
-                                        <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                                        <label className={`flex items-center gap-1.5 text-xs font-bold cursor-pointer ${visuals.strongText}`}>
                                             <input
                                                 type="checkbox"
                                                 checked={tier.isActive !== false}
@@ -530,16 +564,16 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                                 </div>
 
                                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6 items-end">
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Nombre del nivel
                                         <input
                                             aria-label="Nombre del nivel"
                                             value={tier.name}
                                             onChange={(e) => updateTier(index, { name: e.target.value })}
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                                            className={visuals.inputClass}
                                         />
                                     </label>
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Gasto mínimo (MXN)
                                         <input
                                             aria-label="Gasto mínimo"
@@ -547,10 +581,10 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                                             min="0"
                                             value={tier.minimumSpend}
                                             onChange={(e) => updateTier(index, { minimumSpend: Number(e.target.value) })}
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                                            className={visuals.inputClass}
                                         />
                                     </label>
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Recompensa (%)
                                         <input
                                             aria-label="Recompensa (%)"
@@ -560,16 +594,16 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                                             step="0.01"
                                             value={tier.rewardRatePercent}
                                             onChange={(e) => updateTier(index, { rewardRatePercent: Number(e.target.value) })}
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                                            className={visuals.inputClass}
                                         />
                                     </label>
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Color distintivo
                                         <select
                                             aria-label="Color distintivo"
                                             value={tier.color}
                                             onChange={(e) => updateTier(index, { color: e.target.value })}
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                                            className={visuals.inputClass}
                                         >
                                             <option value="Silver">Silver (Gris claro)</option>
                                             <option value="Gold">Gold (Dorado claro)</option>
@@ -577,13 +611,13 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                                             <option value="Rojo Cared">Rojo Cared</option>
                                         </select>
                                     </label>
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Iconografía
                                         <select
                                             aria-label="Iconografía"
                                             value={tier.icon || 'diamond'}
                                             onChange={(e) => updateTier(index, { icon: e.target.value })}
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                                            className={visuals.inputClass}
                                         >
                                             <option value="diamond">Diamante</option>
                                             <option value="workspace_premium">Corona / VIP</option>
@@ -591,7 +625,7 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                                             <option value="verified">Insignia</option>
                                         </select>
                                     </label>
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Orden
                                         <input
                                             aria-label="Orden"
@@ -599,29 +633,29 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                                             min="0"
                                             value={tier.sortOrder}
                                             onChange={(e) => updateTier(index, { sortOrder: Number(e.target.value) })}
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                                            className={visuals.inputClass}
                                         />
                                     </label>
                                 </div>
 
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Descripción
                                         <input
                                             aria-label="Descripción del nivel"
                                             value={tier.description}
                                             onChange={(e) => updateTier(index, { description: e.target.value })}
                                             placeholder="Descripción breve de la membresía"
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                                            className={visuals.inputClass}
                                         />
                                     </label>
-                                    <label className="grid gap-1 text-[11px] font-bold text-muted-foreground">
+                                    <label className={`grid gap-1 text-[11px] font-bold ${visuals.mutedText}`}>
                                         Beneficios configurables
                                         <input
                                             aria-label="Beneficios del nivel"
                                             value={tier.benefits}
                                             onChange={(e) => updateTier(index, { benefits: e.target.value })}
-                                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                                            className={visuals.inputClass}
                                         />
                                     </label>
                                 </div>
@@ -655,15 +689,15 @@ export default function Loyalty40Anniversary({ embedded = false }: { embedded?: 
                         {simulationResults.map(({ tier, earnedPoints, rewardMxn, effectivePct }) => {
                             const visuals = tierVisualClasses(tier.color, tier.name);
                             return (
-                                <article key={tier.name} className={`rounded-xl border ${visuals.cardBorder} p-4 space-y-2`}>
+                                <article key={tier.name} className={`rounded-xl border ${visuals.cardBorder} ${visuals.cardBg} p-4 space-y-2 transition-colors`}>
                                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-black ${visuals.badge}`}>
                                         <span className="material-symbols-outlined text-[14px]">{tier.icon || 'diamond'}</span>
                                         <span>{tier.name}</span>
                                     </span>
-                                    <div className="text-2xl font-black">{earnedPoints.toLocaleString('es-MX')} pts</div>
-                                    <div className="text-xs text-muted-foreground">
-                                        Equivalente: <strong className="text-foreground">{money(rewardMxn)}</strong> · Retorno efectivo:{' '}
-                                        <strong className="text-foreground">{effectivePct.toFixed(2).replace(/\.00$/, '')}%</strong>
+                                    <div className={`text-2xl font-black ${visuals.strongText}`}>{earnedPoints.toLocaleString('es-MX')} pts</div>
+                                    <div className={`text-xs ${visuals.mutedText}`}>
+                                        Equivalente: <strong className={visuals.strongText}>{money(rewardMxn)}</strong> · Retorno efectivo:{' '}
+                                        <strong className={visuals.strongText}>{effectivePct.toFixed(2).replace(/\.00$/, '')}%</strong>
                                     </div>
                                 </article>
                             );
