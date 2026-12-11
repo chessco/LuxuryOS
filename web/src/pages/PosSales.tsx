@@ -890,6 +890,10 @@ const PosSales: React.FC = () => {
     const [directClientSearchMode, setDirectClientSearchMode] = useState<'NAME' | 'PHONE'>('NAME');
     const [modalResellerQuery, setModalResellerQuery] = useState('');
     const [modalSelectedResellerSaleId, setModalSelectedResellerSaleId] = useState<string | null>(null);
+    const [modalQrOpen, setModalQrOpen] = useState(false);
+    const [modalQrInput, setModalQrInput] = useState('');
+    const [modalQrError, setModalQrError] = useState('');
+    const [modalQrSearching, setModalQrSearching] = useState(false);
     const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [catalogSearch, setCatalogSearch] = useState('');
@@ -1591,6 +1595,9 @@ const PosSales: React.FC = () => {
         setDirectClientSearchMode('NAME');
         setModalResellerQuery('');
         setModalSelectedResellerSaleId(null);
+        setModalQrOpen(false);
+        setModalQrInput('');
+        setModalQrError('');
         setDirectError('');
         setCatalogSearch('');
         setShowClientSuggestions(false);
@@ -1678,6 +1685,61 @@ const PosSales: React.FC = () => {
         () => directItems.reduce((sum, item) => sum + item.lineTotal, 0),
         [directItems],
     );
+
+    const handleModalQrLookup = async (rawValue: string) => {
+        const cleaned = rawValue.trim();
+        if (!cleaned) return;
+        const extracted = cleaned.includes('/') ? cleaned.split('/').filter(Boolean).pop() || cleaned : cleaned;
+        const needle = extracted.toLowerCase();
+        setModalQrError('');
+
+        const localMatch = sales.find((s) => s.handoffCode.toLowerCase() === needle);
+        if (localMatch) {
+            setModalQrOpen(false);
+            setModalQrInput('');
+            if (localMatch.channel === 'RESELLER_POS' && localMatch.status === 'PENDING_PAYMENT') {
+                setNewSaleModalTab('RESELLER_ORDERS');
+                setModalSelectedResellerSaleId(localMatch.id);
+            } else {
+                setIsDirectModalOpen(false);
+                setDrawerSaleId(localMatch.id);
+            }
+            return;
+        }
+
+        const skuMatch = catalog.find((p) => p.sku.toLowerCase() === needle);
+        if (skuMatch) {
+            adjustDirectCartQty(skuMatch, 1);
+            setNewSaleModalTab('DIRECT');
+            setModalQrOpen(false);
+            setModalQrInput('');
+            setNotice(`Pieza ${skuMatch.sku} agregada a la venta directa.`);
+            return;
+        }
+
+        setModalQrSearching(true);
+        try {
+            const { data } = await api.get<CommerceSale[]>('/commerce/sales', {
+                params: { search: extracted },
+            });
+            const remoteMatch = Array.isArray(data)
+                ? data.find((s) => s.handoffCode.toLowerCase() === needle) || data[0]
+                : undefined;
+            if (remoteMatch) {
+                setSales((prev) => (prev.some((s) => s.id === remoteMatch.id) ? prev : [remoteMatch, ...prev]));
+                setModalQrOpen(false);
+                setModalQrInput('');
+                setIsDirectModalOpen(false);
+                setDrawerSaleId(remoteMatch.id);
+                return;
+            }
+            setModalQrError(`No se encontró ninguna orden (revendedor o mostrador) ni SKU con "${extracted}".`);
+        } catch {
+            setModalQrError('No se pudo consultar el código escaneado. Intenta nuevamente.');
+        } finally {
+            setModalQrSearching(false);
+        }
+    };
 
     const handleCreateDirectSale = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -3653,8 +3715,59 @@ const PosSales: React.FC = () => {
                                     >
                                         Corte Diario ({money(summary.paidTotal)})
                                     </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setModalQrOpen((prev) => !prev);
+                                            setModalQrError('');
+                                        }}
+                                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
+                                            modalQrOpen
+                                                ? activeTabPillClass
+                                                : primaryActionBtnClass
+                                        }`}
+                                    >
+                                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">qr_code_scanner</span>
+                                        <span>Escanear QR</span>
+                                    </button>
                                 </div>
                             </div>
+                            {modalQrOpen && (
+                                <div className="mt-3 rounded-2xl border border-border bg-background p-3.5 space-y-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <input
+                                            type="text"
+                                            autoFocus
+                                            value={modalQrInput}
+                                            onChange={(e) => {
+                                                setModalQrInput(e.target.value);
+                                                if (modalQrError) setModalQrError('');
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    void handleModalQrLookup(modalQrInput);
+                                                }
+                                            }}
+                                            placeholder="Escanea o escribe el código QR / folio (REV1-001, ORD-...) o SKU..."
+                                            className="flex-1 min-w-[220px] h-10 rounded-xl border border-border bg-muted/30 px-3.5 text-sm text-foreground focus:outline-none focus:border-amber-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            disabled={modalQrSearching || !modalQrInput.trim()}
+                                            onClick={() => void handleModalQrLookup(modalQrInput)}
+                                            className={`h-10 px-4 rounded-xl text-xs font-black disabled:opacity-50 cursor-pointer ${primaryActionBtnClass}`}
+                                        >
+                                            {modalQrSearching ? 'Buscando…' : 'Cargar orden'}
+                                        </button>
+                                    </div>
+                                    {modalQrError && (
+                                        <p role="alert" className="text-xs font-bold text-rose-500">
+                                            {modalQrError}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         {newSaleModalTab === 'RESELLER_ORDERS' ? (
@@ -3686,16 +3799,6 @@ const PosSales: React.FC = () => {
                                                         placeholder="Buscar por folio (REV1-001), revendedor, cliente o teléfono"
                                                         className="flex-1 h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:border-amber-500"
                                                     />
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setIsDirectModalOpen(false);
-                                                            navigate('/mostrador');
-                                                        }}
-                                                        className={`h-10 px-4 rounded-xl text-xs font-black shrink-0 cursor-pointer ${primaryActionBtnClass}`}
-                                                    >
-                                                        Escanear QR
-                                                    </button>
                                                 </div>
 
                                                 {filteredResellers.length === 0 ? (
