@@ -789,7 +789,6 @@ const PosSales: React.FC = () => {
     const userRole = useMemo(() => getLoggedUserRole(), []);
     const isCreditAdmin = userRole === 'TENANT_ADMIN' || userRole === 'SYSTEM_ADMIN';
     const [promoSlideIndex, setPromoSlideIndex] = useState(0);
-    const [posProfileMenuOpen, setPosProfileMenuOpen] = useState(false);
 
     const promoSlides = useMemo(
         () => [
@@ -1921,98 +1920,6 @@ const PosSales: React.FC = () => {
                                 Stock
                             </button>
                         )}
-                        <div className="relative">
-                            <button
-                                type="button"
-                                aria-haspopup="menu"
-                                aria-expanded={posProfileMenuOpen}
-                                onClick={() => setPosProfileMenuOpen((open) => !open)}
-                                className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer flex items-center justify-between"
-                            >
-                                <span>Mi Perfil</span>
-                                <span aria-hidden="true">▾</span>
-                            </button>
-                            {posProfileMenuOpen && (
-                                <div
-                                    role="menu"
-                                    aria-label="Opciones de POS"
-                                    className="absolute left-0 top-full mt-1.5 w-48 rounded-xl border border-border bg-card shadow-xl z-30 p-1.5 flex flex-col gap-1"
-                                >
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            setWorkspaceTab('SALES');
-                                            setPosProfileMenuOpen(false);
-                                        }}
-                                        className={`text-left px-3 py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                                            workspaceTab === 'SALES' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                                        }`}
-                                    >
-                                        Órdenes de Venta
-                                    </button>
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            setWorkspaceTab('CREDIT');
-                                            setPosProfileMenuOpen(false);
-                                        }}
-                                        className={`text-left px-3 py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                                            workspaceTab === 'CREDIT' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                                        }`}
-                                    >
-                                        Crédito y Cartera
-                                    </button>
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            setWorkspaceTab('LOYALTY');
-                                            setPosProfileMenuOpen(false);
-                                        }}
-                                        className={`text-left px-3 py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                                            workspaceTab === 'LOYALTY' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                                        }`}
-                                    >
-                                        40 Aniversario
-                                    </button>
-                                    {isCreditAdmin && (
-                                        <>
-                                            <button
-                                                type="button"
-                                                role="menuitem"
-                                                onClick={() => {
-                                                    setPosProfileMenuOpen(false);
-                                                    navigate('/pos/commissions');
-                                                }}
-                                                className="text-left px-3 py-2 rounded-lg text-xs font-bold text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer"
-                                            >
-                                                Mis ganancias / Comisiones
-                                            </button>
-                                            <button
-                                                type="button"
-                                                role="menuitem"
-                                                onClick={() => {
-                                                    setPosProfileMenuOpen(false);
-                                                    navigate('/pos/admin');
-                                                }}
-                                                className="text-left px-3 py-2 rounded-lg text-xs font-bold text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer"
-                                            >
-                                                Admin POS
-                                            </button>
-                                        </>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => navigate('/mostrador')}
-                            className="w-full text-left px-4 py-3 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer"
-                        >
-                            Mostrador
-                        </button>
                     </nav>
 
                     {(() => {
