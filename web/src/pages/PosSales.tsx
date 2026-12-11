@@ -3668,12 +3668,29 @@ const PosSales: React.FC = () => {
                         </div>
 
                         <div className="px-6 pb-4 shrink-0">
-                            <div className="rounded-2xl border border-border bg-muted/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                                <div>
-                                    <p className="text-sm font-black text-foreground">Mostrador · Cobro y Ventas</p>
-                                    <p className="text-xs text-muted-foreground">Operador: {userRole || 'POS'}</p>
+                            <div className="rounded-2xl border border-border bg-muted/25 px-4 py-3 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <p className="text-sm font-black text-foreground">Mostrador · Cobro y Ventas</p>
+                                        <p className="text-xs text-muted-foreground">Operador: {userRole || 'POS'}</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setModalQrOpen((prev) => !prev);
+                                            setModalQrError('');
+                                        }}
+                                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
+                                            modalQrOpen
+                                                ? activeTabPillClass
+                                                : primaryActionBtnClass
+                                        }`}
+                                    >
+                                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">qr_code_scanner</span>
+                                        <span>Escanear QR</span>
+                                    </button>
                                 </div>
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
                                     <button
                                         type="button"
                                         onClick={() => setNewSaleModalTab('DIRECT')}
@@ -3714,21 +3731,6 @@ const PosSales: React.FC = () => {
                                         }`}
                                     >
                                         Corte Diario ({money(summary.paidTotal)})
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setModalQrOpen((prev) => !prev);
-                                            setModalQrError('');
-                                        }}
-                                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
-                                            modalQrOpen
-                                                ? activeTabPillClass
-                                                : primaryActionBtnClass
-                                        }`}
-                                    >
-                                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">qr_code_scanner</span>
-                                        <span>Escanear QR</span>
                                     </button>
                                 </div>
                             </div>
@@ -3939,7 +3941,7 @@ const PosSales: React.FC = () => {
                                 </span>
                                 <div className="inline-flex items-center gap-1.5 rounded-xl bg-muted/50 p-1 border border-border">
                                     {([
-                                        { id: 'RESELLER', label: 'Revendedor' },
+                                        { id: 'RESELLER', label: 'Fabiola' },
                                         { id: 'CATALOG', label: 'Catálogo' },
                                         { id: 'MASTER_DETAIL', label: 'Maestro · Detalle' },
                                     ] as const).map((viewOpt) => (
