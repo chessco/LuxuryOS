@@ -476,7 +476,11 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
             <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
                 <button
                     onClick={() => setIsQRScannerOpen(true)}
-                    className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white text-xs font-black uppercase tracking-wider transition-all shadow-md shadow-red-600/20 shrink-0 cursor-pointer"
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl active:scale-95 text-xs font-black uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer ${
+                        branding.slug === 'fabiola' || (branding.name || '').toLowerCase().includes('fabiola')
+                            ? 'bg-[#FEB505] hover:bg-[#e5a304] text-neutral-950 shadow-[#FEB505]/25'
+                            : 'bg-red-600 hover:bg-red-700 text-white shadow-red-600/20'
+                    }`}
                     title="Lector QR / Código de Barras para iPad"
                 >
                     <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>

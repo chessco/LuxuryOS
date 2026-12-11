@@ -775,8 +775,17 @@ const PosSales: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { branding } = useTenantBranding();
-    const brandName = branding.brandName || 'Cared';
-    const isFabiolaBrand = branding.themeKey === 'fabiola' || brandName.toLowerCase().includes('fabiola');
+    const brandName = branding.name || 'Cared';
+    const isFabiolaBrand = branding.slug === 'fabiola' || brandName.toLowerCase().includes('fabiola');
+    const primaryActionBtnClass = isFabiolaBrand
+        ? 'bg-[#FEB505] hover:bg-[#e5a304] text-neutral-950 shadow-[#FEB505]/20'
+        : 'bg-red-600 hover:bg-red-700 text-white shadow-red-600/20';
+    const activeTabPillClass = isFabiolaBrand
+        ? 'bg-[#FEB505] text-neutral-950 border-[#FEB505] shadow-sm'
+        : 'bg-red-600 text-white border-red-600 shadow-sm';
+    const activeEmeraldTabPillClass = isFabiolaBrand
+        ? 'bg-[#FEB505] text-neutral-950 border-[#FEB505] shadow-md font-black'
+        : 'bg-emerald-600 text-white border-emerald-600 shadow-sm';
     const userRole = useMemo(() => getLoggedUserRole(), []);
     const isCreditAdmin = userRole === 'TENANT_ADMIN' || userRole === 'SYSTEM_ADMIN';
     const [promoSlideIndex, setPromoSlideIndex] = useState(0);
@@ -2132,7 +2141,7 @@ const PosSales: React.FC = () => {
                                 <button
                                     type="button"
                                     onClick={() => openLimitModal()}
-                                    className="flex items-center gap-2 bg-red-600 text-white hover:bg-red-700 px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 cursor-pointer"
+                                    className={`flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 cursor-pointer ${primaryActionBtnClass}`}
                                 >
                                     <span className="material-symbols-outlined text-[20px]" aria-hidden="true">add_card</span>
                                     <span>Asignar Límite Revolvente</span>
@@ -2171,7 +2180,7 @@ const PosSales: React.FC = () => {
                             onClick={() => setWorkspaceTab('CREDIT')}
                             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all border cursor-pointer ${
                                 workspaceTab === 'CREDIT'
-                                    ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                                    ? activeTabPillClass
                                     : 'bg-card text-muted-foreground border-border hover:text-foreground'
                             }`}
                         >
@@ -2181,7 +2190,9 @@ const PosSales: React.FC = () => {
                                 <span
                                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
                                         workspaceTab === 'CREDIT'
-                                            ? 'bg-white text-red-600'
+                                            ? isFabiolaBrand
+                                                ? 'bg-neutral-950 text-[#FEB505]'
+                                                : 'bg-white text-red-600'
                                             : 'bg-rose-500 text-white animate-pulse'
                                     }`}
                                 >
@@ -2191,7 +2202,9 @@ const PosSales: React.FC = () => {
                                 <span
                                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
                                         workspaceTab === 'CREDIT'
-                                            ? 'bg-white/20 text-white'
+                                            ? isFabiolaBrand
+                                                ? 'bg-neutral-950/15 text-neutral-950'
+                                                : 'bg-white/20 text-white'
                                             : 'bg-muted text-muted-foreground'
                                     }`}
                                 >
@@ -2205,7 +2218,7 @@ const PosSales: React.FC = () => {
                                 onClick={() => setWorkspaceTab('LOYALTY')}
                                 className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all border cursor-pointer ${
                                     workspaceTab === 'LOYALTY'
-                                        ? 'bg-amber-500 text-black border-amber-500 shadow-sm'
+                                        ? activeTabPillClass
                                         : 'bg-card text-muted-foreground border-border hover:text-foreground'
                                 }`}
                             >
@@ -2327,13 +2340,17 @@ const PosSales: React.FC = () => {
                                         onClick={() => setStatusFilter(tab.id)}
                                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-all border shadow-sm whitespace-nowrap cursor-pointer ${
                                             isActive
-                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-md font-black shadow-emerald-600/20'
+                                                ? activeEmeraldTabPillClass
                                                 : 'bg-muted text-muted-foreground border-transparent hover:bg-muted/80 hover:text-foreground'
                                         }`}
                                     >
                                         <span>{tab.label}</span>
                                         <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                                            isActive ? 'bg-white/20 text-white' : 'bg-background/70 text-muted-foreground'
+                                            isActive
+                                                ? isFabiolaBrand
+                                                    ? 'bg-neutral-950/15 text-neutral-950'
+                                                    : 'bg-white/20 text-white'
+                                                : 'bg-background/70 text-muted-foreground'
                                         }`}>
                                             {count}
                                         </span>
@@ -2504,7 +2521,7 @@ const PosSales: React.FC = () => {
                                 onClick={() => setCreditSubTab('OBLIGATIONS')}
                                 className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border transition-all cursor-pointer ${
                                     creditSubTab === 'OBLIGATIONS'
-                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                        ? activeEmeraldTabPillClass
                                         : 'bg-muted text-muted-foreground border-transparent hover:text-foreground'
                                 }`}
                             >
@@ -2515,7 +2532,7 @@ const PosSales: React.FC = () => {
                                 onClick={() => setCreditSubTab('ACCOUNTS')}
                                 className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest border transition-all cursor-pointer ${
                                     creditSubTab === 'ACCOUNTS'
-                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                        ? activeEmeraldTabPillClass
                                         : 'bg-muted text-muted-foreground border-transparent hover:text-foreground'
                                 }`}
                             >
@@ -2857,7 +2874,7 @@ const PosSales: React.FC = () => {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setDrawerSaleId(sale.id)}
-                                                                    className="h-8 px-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[10px] font-black uppercase tracking-widest shadow-sm transition-all active:scale-95 inline-flex items-center gap-1 cursor-pointer"
+                                                                    className={`h-8 px-3.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-sm transition-all active:scale-95 inline-flex items-center gap-1 cursor-pointer ${primaryActionBtnClass}`}
                                                                 >
                                                                     <span className="material-symbols-outlined text-[14px]">payments</span>
                                                                     <span>Cobrar</span>
@@ -3081,7 +3098,7 @@ const PosSales: React.FC = () => {
                                                         onClick={() => setSelectedObligationId(obligation.id)}
                                                         className={`h-8 px-3.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
                                                             obligation.status !== 'PAID' && obligation.status !== 'CANCELLED'
-                                                                ? 'bg-red-600 hover:bg-red-700 text-white shadow-sm'
+                                                                ? primaryActionBtnClass
                                                                 : 'border border-border bg-background text-muted-foreground hover:text-foreground'
                                                         }`}
                                                     >
@@ -3646,7 +3663,7 @@ const PosSales: React.FC = () => {
                                     type="submit"
                                     form="settle-sale-form"
                                     disabled={settling}
-                                    className="flex-1 h-12 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase tracking-widest shadow-lg shadow-red-600/20 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                    className={`flex-1 h-12 rounded-xl text-xs font-black uppercase tracking-widest shadow-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer ${primaryActionBtnClass}`}
                                 >
                                     <span className="material-symbols-outlined text-[18px]">check_circle</span>
                                     <span>
@@ -4030,7 +4047,7 @@ const PosSales: React.FC = () => {
                                 <button
                                     type="submit"
                                     disabled={directSubmitting || directItems.length === 0}
-                                    className="h-11 px-6 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase tracking-widest disabled:opacity-50 cursor-pointer shadow-lg shadow-red-600/20"
+                                    className={`h-11 px-6 rounded-xl text-xs font-black uppercase tracking-widest disabled:opacity-50 cursor-pointer shadow-lg ${primaryActionBtnClass}`}
                                 >
                                     {directSubmitting
                                         ? 'Guardando…'
@@ -4312,7 +4329,7 @@ const PosSales: React.FC = () => {
                                     type="submit"
                                     form="credit-payment-form"
                                     disabled={obligationPaySubmitting}
-                                    className="flex-1 h-12 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase tracking-widest shadow-lg shadow-red-600/20 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                    className={`flex-1 h-12 rounded-xl text-xs font-black uppercase tracking-widest shadow-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer ${primaryActionBtnClass}`}
                                 >
                                     <span className="material-symbols-outlined text-[18px]">payments</span>
                                     <span>{obligationPaySubmitting ? 'Registrando abono…' : 'Registrar Abono al Crédito'}</span>
@@ -4475,7 +4492,7 @@ const PosSales: React.FC = () => {
                                 <button
                                     type="submit"
                                     disabled={limitSubmitting}
-                                    className="h-11 px-6 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase tracking-widest disabled:opacity-50 cursor-pointer shadow-lg shadow-red-600/20"
+                                    className={`h-11 px-6 rounded-xl text-xs font-black uppercase tracking-widest disabled:opacity-50 cursor-pointer shadow-lg ${primaryActionBtnClass}`}
                                 >
                                     {limitSubmitting ? 'Guardando…' : 'Guardar Límite Revolvente'}
                                 </button>
