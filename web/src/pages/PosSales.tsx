@@ -4142,6 +4142,10 @@ const PosSales: React.FC = () => {
                                         <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                                             {catalogLoading ? (
                                                 <p className="text-xs text-muted-foreground py-4 text-center">Cargando catálogo…</p>
+                                            ) : catalogSearch.trim().length === 0 && directCategoryFilter === 'ALL' ? (
+                                                <p className="text-xs text-muted-foreground py-4 text-center">
+                                                    Escribe un SKU, nombre o selecciona una categoría para buscar piezas.
+                                                </p>
                                             ) : filteredCatalogByCategory.length === 0 ? (
                                                 <p className="text-xs text-muted-foreground py-4 text-center">Sin piezas que coincidan.</p>
                                             ) : (
