@@ -1920,6 +1920,17 @@ const PosSales: React.FC = () => {
                                 Stock
                             </button>
                         )}
+                        <button
+                            type="button"
+                            onClick={() => navigate('/pos?workspace=credit')}
+                            className={`w-full text-left px-4 py-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                                workspaceTab === 'CREDIT'
+                                    ? activeTabPillClass
+                                    : 'border-border bg-card text-foreground hover:bg-muted'
+                            }`}
+                        >
+                            Crédito
+                        </button>
                     </nav>
 
                     {(() => {
@@ -2003,7 +2014,8 @@ const PosSales: React.FC = () => {
                     })()}
                 </section>
 
-                {/* Header estilo Orders.tsx */}
+                {/* Header y tabs (visibles únicamente fuera de la pantalla principal de POS, ej. Crédito / Lealtad) */}
+                {workspaceTab !== 'SALES' && (
                 <header className="flex flex-col gap-5">
                     <div className="flex flex-wrap justify-between items-center gap-4">
                         <div className="flex flex-col gap-1">
@@ -2069,12 +2081,11 @@ const PosSales: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
                         <button
                             type="button"
-                            onClick={() => setWorkspaceTab('SALES')}
-                            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all border cursor-pointer ${
-                                workspaceTab === 'SALES'
-                                    ? 'bg-foreground text-background border-foreground shadow-sm'
-                                    : 'bg-card text-muted-foreground border-border hover:text-foreground'
-                            }`}
+                            onClick={() => {
+                                setWorkspaceTab('SALES');
+                                navigate('/pos');
+                            }}
+                            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all border cursor-pointer bg-card text-muted-foreground border-border hover:text-foreground"
                         >
                             <span className="material-symbols-outlined text-[16px]">point_of_sale</span>
                             <span>Órdenes de Venta</span>
@@ -2134,74 +2145,11 @@ const PosSales: React.FC = () => {
                             </button>
                         )}
                     </div>
+                </header>
+                )}
 
                     {workspaceTab === 'SALES' && (
                     <>
-                    {/* Cinta de KPIs ejecutivos */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                        <div className="bg-card rounded-2xl border border-border px-5 py-4 flex items-center justify-between">
-                            <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Por cobrar</p>
-                                <p className="text-2xl font-black mt-1 text-amber-500 dark:text-amber-400">
-                                    {money(summary.pendingBalance)}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                                    {summary.pendingCount} {summary.pendingCount === 1 ? 'orden activa' : 'órdenes activas'}
-                                </p>
-                            </div>
-                            <div className="size-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
-                                <span className="material-symbols-outlined text-[20px]">point_of_sale</span>
-                            </div>
-                        </div>
-
-                        <div className="bg-card rounded-2xl border border-border px-5 py-4 flex items-center justify-between">
-                            <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Reservas críticas (&lt;10m)</p>
-                                <p className={`text-2xl font-black mt-1 ${summary.criticalCount > 0 ? 'text-rose-500' : 'text-foreground'}`}>
-                                    {summary.criticalCount}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                                    Prioridad de atención en caja
-                                </p>
-                            </div>
-                            <div className={`size-10 rounded-xl border flex items-center justify-center ${
-                                summary.criticalCount > 0
-                                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
-                                    : 'bg-muted border-border text-muted-foreground'
-                            }`}>
-                                <span className="material-symbols-outlined text-[20px]">timer</span>
-                            </div>
-                        </div>
-
-                        <div className="bg-card rounded-2xl border border-border px-5 py-4 flex items-center justify-between">
-                            <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Piezas reservadas</p>
-                                <p className="text-2xl font-black mt-1 text-foreground">{summary.reservedUnits}</p>
-                                <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                                    Apartadas temporalmente (30m)
-                                </p>
-                            </div>
-                            <div className="size-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500">
-                                <span className="material-symbols-outlined text-[20px]">inventory_2</span>
-                            </div>
-                        </div>
-
-                        <div className="bg-card rounded-2xl border border-border px-5 py-4 flex items-center justify-between">
-                            <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cobradas ({summary.paidCount})</p>
-                                <p className="text-2xl font-black mt-1 text-emerald-500 dark:text-emerald-400">
-                                    {money(summary.paidTotal)}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                                    Liquidadas y en Kardex
-                                </p>
-                            </div>
-                            <div className="size-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
-                                <span className="material-symbols-outlined text-[20px]">verified</span>
-                            </div>
-                        </div>
-                    </div>
-
                     {/* Barra de búsqueda, píldoras de estado y semáforo estilo Reparaciones */}
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="relative w-full max-w-md group">
@@ -2502,7 +2450,6 @@ const PosSales: React.FC = () => {
                     </div>
                     </>
                     )}
-                </header>
 
                 {notice && (
                     <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3.5 flex items-center justify-between gap-4 text-sm text-emerald-600 dark:text-emerald-400">
