@@ -2343,16 +2343,45 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
             {loyaltyError && <p className="form-error" role="alert">{loyaltyError}</p>}
             {loyaltyLoading && !loyalty ? <p className="empty-state">Consultando tus beneficios…</p> : loyalty && (
               <>
-                {!loyalty.program.isActive && <p className="loyalty-notice">40 Aniversario está en preparación. Tu saldo se mostrará cuando Cared active el programa.</p>}
+                {!loyalty.program.isActive && <p className="loyalty-notice">{loyalty.program.name} está en preparación. Tu saldo se mostrará cuando {brandName} active el programa.</p>}
                 <div className="loyalty-overview">
                   <article className="loyalty-level-card">
-                    <span className="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
-                    <div><small>Nivel actual</small><strong>{loyalty.account.currentTier?.name || 'Por asignar'}</strong></div>
+                    <span className="material-symbols-outlined" aria-hidden="true">{loyalty.account.currentTier?.icon || 'diamond'}</span>
+                    <div>
+                      <small>Membresía actual</small>
+                      <strong>
+                        {loyalty.account.currentTier?.name || 'Silver'}
+                        {loyalty.account.currentTier?.rewardRatePercent != null ? ` · ${loyalty.account.currentTier.rewardRatePercent}%` : ''}
+                      </strong>
+                    </div>
                   </article>
                   <article><small>Puntos disponibles</small><strong>{loyalty.account.pointsBalance.toLocaleString('es-MX')}</strong></article>
-                  <article><small>Valor estimado</small><strong>{currency(loyalty.account.pointsBalance * loyalty.program.pointValue, 'MXN')}</strong></article>
+                  <article><small>Valor disponible</small><strong>{currency(loyalty.account.pointsBalance * loyalty.program.pointValue, 'MXN')}</strong></article>
                   <article><small>Compras acumuladas</small><strong>{currency(loyalty.account.lifetimeSpend, 'MXN')}</strong></article>
                 </div>
+
+                {loyalty.account.currentTier?.benefits && (
+                  <section className="loyalty-progress-card" style={{ marginBottom: 14 }}>
+                    <small style={{ fontWeight: 700, color: 'var(--muted-foreground)' }}>BENEFICIOS DE TU MEMBRESÍA</small>
+                    <p style={{ margin: '6px 0 0' }}>{loyalty.account.currentTier.benefits}</p>
+                    <small style={{ display: 'block', marginTop: 6, color: 'var(--muted-foreground)' }}>
+                      Mínimo de canje: {loyalty.program.minRedemptionPoints} pts · Tope por compra: {loyalty.program.maxRedemptionPercent ?? 50}%
+                    </small>
+                  </section>
+                )}
+
+                {cartTotal > 0 && loyalty.account.currentTier && (
+                  <section className="loyalty-progress-card" style={{ marginBottom: 14 }}>
+                    <small style={{ fontWeight: 700, color: 'var(--muted-foreground)' }}>RECOMPENSA ESTIMADA DE TU PEDIDO ACTUAL</small>
+                    <p style={{ margin: '6px 0 0' }}>
+                      Pedido de {currency(cartTotal, cartCurrency)} ({loyalty.account.currentTier.rewardRatePercent ?? 0}%):{' '}
+                      <strong>
+                        {Math.floor(((cartTotal * Number(loyalty.account.currentTier.rewardRatePercent ?? 0)) / 100) / Math.max(0.01, loyalty.program.pointValue)).toLocaleString('es-MX')} pts
+                      </strong>{' '}
+                      (estimado antes del cobro; no constituye saldo disponible hasta liquidar la venta).
+                    </p>
+                  </section>
+                )}
 
                 <section className="loyalty-progress-card" aria-labelledby="loyalty-progress-title">
                   <div className="loyalty-progress-head"><div><small id="loyalty-progress-title">Progreso al siguiente nivel</small><strong>{loyalty.account.nextTier?.name || 'Nivel máximo alcanzado'}</strong></div><span>{Math.max(0, Math.min(100, loyalty.account.progressPercent))}%</span></div>

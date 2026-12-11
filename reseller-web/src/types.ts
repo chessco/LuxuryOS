@@ -300,18 +300,28 @@ export interface ResellerLoyaltyTierSummary {
   id?: string;
   name: string;
   color?: string | null;
+  icon?: string | null;
+  description?: string | null;
+  benefits?: string | null;
   minSpend: number;
   pointsPerBlock?: number;
+  rewardRatePercent?: number;
+  freeShipping?: boolean;
 }
 
 export interface ResellerLoyaltyResponse {
   program: {
     name: '40 Aniversario' | string;
     isActive: boolean;
+    accrualMethod?: 'PERCENTAGE' | 'SPEND_BLOCK';
     pointValue: number;
     spendBlock: number;
     minRedemptionPoints: number;
+    maxRedemptionPercent?: number;
+    inactivityMonths?: number;
+    evaluationMonths?: number;
   };
+  tiers?: ResellerLoyaltyTierSummary[];
   account: {
     pointsBalance: number;
     lifetimePoints: number;
@@ -327,5 +337,13 @@ export interface ResellerLoyaltyResponse {
     description: string;
     createdAt: string;
     balanceAfter: number;
+    rewardRateSnapshot?: number | null;
   }>;
+  estimate?: {
+    purchaseAmount: number;
+    tierName: string;
+    rewardRatePercent: number;
+    estimatedPoints: number;
+    estimatedRewardMxn: number;
+  } | null;
 }

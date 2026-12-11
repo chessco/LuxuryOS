@@ -21,9 +21,17 @@ export class ResellerPosController {
   ) {}
 
   @Get('loyalty')
-  @Roles(Role.REVENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
-  getLoyalty(@Request() req: { user: { id: string; tenantId: string; role: Role } }) {
-    return this.loyaltyService.getSelf(req.user);
+  @Roles(Role.REVENDEDOR, Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN)
+  getLoyalty(
+    @Request() req: { user: { id: string; tenantId: string; role: Role } },
+    @Query('clientId') clientId?: string,
+    @Query('amount') amount?: string,
+  ) {
+    const parsedAmount = amount != null && amount !== '' ? Number(amount) : undefined;
+    return this.loyaltyService.getSelf(req.user, {
+      clientId: clientId?.trim() || undefined,
+      purchaseAmount: parsedAmount != null && Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : undefined,
+    });
   }
 
   @Get('profile')

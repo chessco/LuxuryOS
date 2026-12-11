@@ -18,7 +18,7 @@ test('40 Aniversario admin route is available to TENANT_ADMIN and SYSTEM_ADMIN',
 test('40 Aniversario page supports configuration, tiers, members and adjustments', () => {
   const page = fs.readFileSync(pagePath, 'utf8');
   const service = fs.readFileSync(servicePath, 'utf8');
-  for (const label of ['Economía de puntos', 'Niveles de lealtad', 'Reglas avanzadas', 'Miembros revendedores', 'Motivo del ajuste']) {
+  for (const label of ['Economía de puntos', 'Niveles de lealtad', 'Simulador de recompensas', 'Cuentas de lealtad', 'Motivo del ajuste', 'Silver', 'Gold', 'Black Diamond']) {
     assert.match(page, new RegExp(label));
   }
   assert.match(service, /\/commerce\/loyalty/);

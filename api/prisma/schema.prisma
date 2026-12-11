@@ -146,6 +146,7 @@ model Client {
   quotes         Quote[]
   commerceSales  CommerceSale[]
   creditAccount  CreditAccount? @relation("CreditAccountClient")
+  loyaltyAccounts LoyaltyAccount[] @relation("LoyaltyAccountClient")
 
   @@index([tenantId, type])
 }
@@ -404,6 +405,11 @@ enum InventoryReservationStatus {
   EXPIRED
 }
 
+enum LoyaltyAccrualMethod {
+  SPEND_BLOCK
+  PERCENTAGE
+}
+
 enum LoyaltyLedgerType {
   EARN
   REDEEM
@@ -419,11 +425,13 @@ model LoyaltyProgram {
   salesChannel         SalesChannel @default(RESELLER_POS)
   name                 String   @default("40 Aniversario") @db.VarChar(100)
   isActive             Boolean  @default(false)
+  accrualMethod        LoyaltyAccrualMethod @default(SPEND_BLOCK)
   spendBlockMxn        Decimal  @default(20) @db.Decimal(10, 2)
   pointValueMxn        Decimal  @default(1) @db.Decimal(10, 2)
   minRedemptionPoints  Int      @default(25)
   maxRedemptionPercent Decimal  @default(50) @db.Decimal(5, 2)
   inactivityMonths     Int      @default(12)
+  evaluationMonths     Int      @default(12)
   rulesVersion         Int      @default(1)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
@@ -439,13 +447,17 @@ model LoyaltyTier {
   id              String   @id @default(uuid())
   programId       String
   program         LoyaltyProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
-  name            String   @db.VarChar(60)
-  minLifetimeSpend Decimal @db.Decimal(12, 2)
-  pointsPerBlock  Int
-  color           String?  @db.VarChar(40)
-  benefits        String?  @db.VarChar(500)
-  freeShipping    Boolean  @default(false)
-  sortOrder       Int      @default(0)
+  name              String   @db.VarChar(60)
+  minLifetimeSpend  Decimal  @db.Decimal(12, 2)
+  pointsPerBlock    Int      @default(1)
+  rewardRatePercent Decimal  @default(0) @db.Decimal(5, 2)
+  color             String?  @db.VarChar(40)
+  icon              String?  @db.VarChar(60)
+  description       String?  @db.VarChar(300)
+  benefits          String?  @db.VarChar(500)
+  freeShipping      Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  sortOrder         Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -459,19 +471,23 @@ model LoyaltyAccount {
   tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   programId     String
   program       LoyaltyProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
-  resellerId    String
-  reseller      User     @relation("LoyaltyAccountReseller", fields: [resellerId], references: [id], onDelete: Cascade)
-  pointsBalance Int      @default(0)
-  lifetimePoints Int     @default(0)
-  lifetimeSpend Decimal  @default(0) @db.Decimal(12, 2)
-  currentTierName String? @db.VarChar(60)
-  version       Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  ledgerEntries LoyaltyLedgerEntry[]
+  resellerId      String?
+  reseller        User?    @relation("LoyaltyAccountReseller", fields: [resellerId], references: [id], onDelete: Cascade)
+  clientId        String?
+  client          Client?  @relation("LoyaltyAccountClient", fields: [clientId], references: [id], onDelete: SetNull)
+  pointsBalance   Int      @default(0)
+  lifetimePoints  Int      @default(0)
+  lifetimeSpend   Decimal  @default(0) @db.Decimal(12, 2)
+  currentTierName String?  @db.VarChar(60)
+  version         Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  ledgerEntries   LoyaltyLedgerEntry[]
 
   @@unique([tenantId, programId, resellerId])
+  @@unique([tenantId, programId, clientId])
   @@index([tenantId, resellerId])
+  @@index([tenantId, clientId])
 }
 
 model LoyaltyLedgerEntry {
@@ -492,6 +508,7 @@ model LoyaltyLedgerEntry {
   rulesVersion    Int
   tierNameSnapshot String? @db.VarChar(60)
   spendBlockSnapshot Decimal? @db.Decimal(10, 2)
+  rewardRateSnapshot Decimal? @db.Decimal(5, 2)
   pointValueSnapshot Decimal? @db.Decimal(10, 2)
   eligibleSpendSnapshot Decimal? @db.Decimal(12, 2)
   actorId         String?

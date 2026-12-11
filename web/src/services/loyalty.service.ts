@@ -1,19 +1,27 @@
 import api from './api';
 
+export type LoyaltyAccrualMethod = 'PERCENTAGE' | 'SPEND_BLOCK';
+
 export type LoyaltyTier = {
     id?: string;
     name: string;
     minimumSpend: number;
     pointsPerBlock: number;
+    rewardRatePercent: number;
     color: string;
+    icon: string;
+    description: string;
     freeShipping: boolean;
     benefits: string;
+    isActive: boolean;
+    sortOrder: number;
 };
 
 export type LoyaltyProgram = {
     id?: string;
     name: string;
     active: boolean;
+    accrualMethod: LoyaltyAccrualMethod;
     spendBlockAmount: number;
     pointValue: number;
     minimumRedemptionPoints: number;
@@ -22,6 +30,7 @@ export type LoyaltyProgram = {
     anniversaryBonusPoints: number;
     referralBonusPoints: number;
     inactivityExpirationMonths: number;
+    evaluationMonths: number;
     campaignMultiplier: number;
     campaignName?: string;
 };
@@ -29,6 +38,7 @@ export type LoyaltyProgram = {
 export type LoyaltyMember = {
     id: string;
     resellerId: string;
+    clientId?: string | null;
     resellerName: string;
     resellerEmail?: string;
     tierName: string;
@@ -48,6 +58,7 @@ export type LoyaltySaleEligibility = {
         maxRedemptionPercent: number;
     };
     resellerId?: string;
+    clientId?: string | null;
     pointsBalance: number;
     maxPointsToRedeem: number;
     discountAmount: number;
@@ -60,35 +71,43 @@ const mapProgramFromServer = (raw: any): LoyaltyProgram => ({
     id: raw?.id,
     name: raw?.name || '40 Aniversario',
     active: Boolean(raw?.isActive ?? raw?.active ?? false),
+    accrualMethod: raw?.accrualMethod === 'SPEND_BLOCK' ? 'SPEND_BLOCK' : 'PERCENTAGE',
     spendBlockAmount: Number(raw?.spendBlock ?? raw?.spendBlockMxn ?? raw?.spendBlockAmount ?? 20),
     pointValue: Number(raw?.pointValue ?? raw?.pointValueMxn ?? 1),
-    minimumRedemptionPoints: Number(raw?.minRedemptionPoints ?? raw?.minimumRedemptionPoints ?? 25),
+    minimumRedemptionPoints: Number(raw?.minRedemptionPoints ?? raw?.minimumRedemptionPoints ?? 100),
     maximumRedemptionPercent: Number(raw?.maxRedemptionPercent ?? raw?.maximumRedemptionPercent ?? 50),
     welcomeBonusPoints: Number(raw?.welcomeBonusPoints ?? 0),
     anniversaryBonusPoints: Number(raw?.anniversaryBonusPoints ?? 0),
     referralBonusPoints: Number(raw?.referralBonusPoints ?? 0),
     inactivityExpirationMonths: Number(raw?.inactivityMonths ?? raw?.inactivityExpirationMonths ?? 12),
+    evaluationMonths: Number(raw?.evaluationMonths ?? 12),
     campaignMultiplier: Number(raw?.campaignMultiplier ?? 1),
     campaignName: raw?.campaignName || '',
 });
 
 const mapTiersFromServer = (rawTiers: any[] = []): LoyaltyTier[] =>
-    rawTiers.map((t) => ({
+    rawTiers.map((t, index) => ({
         id: t?.id,
         name: String(t?.name || ''),
         minimumSpend: Number(t?.minLifetimeSpend ?? t?.minimumSpend ?? 0),
         pointsPerBlock: Number(t?.pointsPerBlock ?? 1),
-        color: String(t?.color || 'Bronce'),
+        rewardRatePercent: Number(t?.rewardRatePercent ?? 0),
+        color: String(t?.color || t?.name || 'Silver'),
+        icon: String(t?.icon || 'diamond'),
+        description: String(t?.description || ''),
         freeShipping: Boolean(t?.freeShipping),
         benefits: String(t?.benefits || ''),
+        isActive: t?.isActive !== false,
+        sortOrder: Number(t?.sortOrder ?? index),
     }));
 
 const mapMemberFromServer = (raw: any): LoyaltyMember => ({
-    id: String(raw?.id || raw?.resellerId || ''),
-    resellerId: String(raw?.resellerId || raw?.id || ''),
-    resellerName: String(raw?.resellerName || raw?.name || raw?.email || 'Revendedor'),
+    id: String(raw?.id || raw?.clientId || raw?.resellerId || ''),
+    resellerId: String(raw?.clientId || raw?.resellerId || raw?.id || ''),
+    clientId: raw?.clientId ?? null,
+    resellerName: String(raw?.resellerName || raw?.name || raw?.email || 'Cliente'),
     resellerEmail: raw?.resellerEmail ?? raw?.email ?? '',
-    tierName: String(raw?.tierName || (typeof raw?.currentTier === 'string' ? raw.currentTier : raw?.currentTier?.name) || 'Bronce'),
+    tierName: String(raw?.tierName || (typeof raw?.currentTier === 'string' ? raw.currentTier : raw?.currentTier?.name) || 'Silver'),
     pointsBalance: Number(raw?.pointsBalance || 0),
     lifetimePoints: Number(raw?.lifetimePoints || 0),
     lifetimeSpend: Number(raw?.lifetimeSpend || 0),
@@ -105,19 +124,28 @@ export const LoyaltyService = {
     },
     saveConfiguration: async (program: LoyaltyProgram, tiers: LoyaltyTier[]) => {
         const payload = {
+            name: String(program.name || '40 Aniversario').trim() || '40 Aniversario',
             isActive: Boolean(program.active),
-            spendBlockMxn: Number(program.spendBlockAmount),
+            accrualMethod: program.accrualMethod || 'PERCENTAGE',
+            spendBlockMxn: Number(program.spendBlockAmount || 20),
             pointValueMxn: Number(program.pointValue),
             minRedemptionPoints: Math.round(Number(program.minimumRedemptionPoints)),
             maxRedemptionPercent: Number(program.maximumRedemptionPercent),
             inactivityMonths: Math.round(Number(program.inactivityExpirationMonths)),
-            tiers: tiers.map((t) => ({
+            evaluationMonths: Math.round(Number(program.evaluationMonths || 12)),
+            tiers: tiers.map((t, index) => ({
+                id: t.id,
                 name: String(t.name || '').trim(),
                 minLifetimeSpend: Number(t.minimumSpend || 0),
-                pointsPerBlock: Math.round(Number(t.pointsPerBlock || 1)),
+                pointsPerBlock: Math.max(1, Math.round(Number(t.pointsPerBlock || 1))),
+                rewardRatePercent: Number(t.rewardRatePercent || 0),
                 color: t.color ? String(t.color).trim() : undefined,
+                icon: t.icon ? String(t.icon).trim() : 'diamond',
+                description: t.description ? String(t.description).trim() : undefined,
                 benefits: t.benefits ? String(t.benefits).trim() : undefined,
                 freeShipping: Boolean(t.freeShipping),
+                isActive: t.isActive !== false,
+                sortOrder: Number(t.sortOrder ?? index),
             })),
         };
         const response = await api.put('/commerce/loyalty', payload, {
@@ -126,6 +154,7 @@ export const LoyaltyService = {
         return {
             program: mapProgramFromServer(response.data?.program),
             tiers: mapTiersFromServer(response.data?.tiers),
+            warnings: Array.isArray(response.data?.warnings) ? response.data.warnings : [],
         };
     },
     getMembers: async (search = ''): Promise<{ items: LoyaltyMember[]; total: number }> => {
@@ -140,8 +169,8 @@ export const LoyaltyService = {
             : mapped;
         return { items, total: items.length };
     },
-    adjustPoints: async (resellerId: string, points: number, reason: string) => {
-        const response = await api.post(`/commerce/loyalty/members/${encodeURIComponent(resellerId)}/adjustments`, {
+    adjustPoints: async (memberId: string, points: number, reason: string) => {
+        const response = await api.post(`/commerce/loyalty/members/${encodeURIComponent(memberId)}/adjustments`, {
             points,
             reason,
         }, { headers: { 'Idempotency-Key': idempotencyKey() } });
