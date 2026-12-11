@@ -881,6 +881,9 @@ const PosSales: React.FC = () => {
 
     // Direct walk-in sale modal state
     const [isDirectModalOpen, setIsDirectModalOpen] = useState(false);
+    const [newSaleModalTab, setNewSaleModalTab] = useState<'DIRECT' | 'RESELLER_ORDERS' | 'CORTE'>('DIRECT');
+    const [modalResellerQuery, setModalResellerQuery] = useState('');
+    const [modalSelectedResellerSaleId, setModalSelectedResellerSaleId] = useState<string | null>(null);
     const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [catalogSearch, setCatalogSearch] = useState('');
@@ -1576,6 +1579,9 @@ const PosSales: React.FC = () => {
 
     const openDirectModal = async () => {
         setIsDirectModalOpen(true);
+        setNewSaleModalTab('DIRECT');
+        setModalResellerQuery('');
+        setModalSelectedResellerSaleId(null);
         setDirectError('');
         setCatalogSearch('');
         setShowClientSuggestions(false);
@@ -3534,26 +3540,254 @@ const PosSales: React.FC = () => {
                 </div>
             )}
 
-            {/* Modal de Nueva Venta Directa (Maestro: Cliente -> Detalle: Artículos) */}
+            {/* Modal de Nueva Venta (estilo Mostrador con Venta directa primero) */}
             {isDirectModalOpen && (
-                <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-card border border-border rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-                        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5 shrink-0">
+                <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+                    <div className="bg-card border border-border rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+                        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 shrink-0">
                             <div>
-                                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-red-500">Caja directa · Maestro-Detalle</p>
-                                <h2 className="text-xl font-black mt-1">Nueva venta directa en piso</h2>
+                                <h2 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
+                                    Nueva Venta
+                                </h2>
+                                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                                    Venta directa en mostrador o recuperación de órdenes de revendedores para recibir el pago
+                                </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => !directSubmitting && setIsDirectModalOpen(false)}
-                                className="h-9 w-9 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
-                                aria-label="Cerrar modal de venta directa"
+                                className="h-9 w-9 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                                aria-label="Cerrar modal de nueva venta"
                             >
                                 ✕
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreateDirectSale} className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
+                        <div className="px-6 pb-4 shrink-0">
+                            <div className="rounded-2xl border border-border bg-muted/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-sm font-black text-foreground">Mostrador · Cobro y Ventas</p>
+                                    <p className="text-xs text-muted-foreground">Operador: {userRole || 'POS'}</p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setNewSaleModalTab('DIRECT')}
+                                        className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
+                                            newSaleModalTab === 'DIRECT'
+                                                ? activeTabPillClass
+                                                : 'bg-card text-foreground border-border hover:bg-muted'
+                                        }`}
+                                    >
+                                        Venta directa
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setNewSaleModalTab('RESELLER_ORDERS')}
+                                        className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
+                                            newSaleModalTab === 'RESELLER_ORDERS'
+                                                ? activeTabPillClass
+                                                : 'bg-card text-foreground border-border hover:bg-muted'
+                                        }`}
+                                    >
+                                        Órdenes de revendedores ({sales.filter((s) => s.channel === 'RESELLER_POS' && s.status === 'PENDING_PAYMENT').length})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => void loadSales()}
+                                        disabled={loading}
+                                        className="px-3.5 py-2 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted disabled:opacity-50 transition-colors cursor-pointer"
+                                    >
+                                        {loading ? 'Actualizando…' : 'Actualizar'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setNewSaleModalTab('CORTE')}
+                                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                                            newSaleModalTab === 'CORTE'
+                                                ? activeTabPillClass
+                                                : 'bg-card text-foreground border-border hover:bg-muted'
+                                        }`}
+                                    >
+                                        Corte Diario ({money(summary.paidTotal)})
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {newSaleModalTab === 'RESELLER_ORDERS' ? (
+                            (() => {
+                                const pendingResellers = sales.filter(
+                                    (s) => s.channel === 'RESELLER_POS' && s.status === 'PENDING_PAYMENT',
+                                );
+                                const q = modalResellerQuery.trim().toLowerCase();
+                                const filteredResellers = q
+                                    ? pendingResellers.filter((s) =>
+                                          [s.handoffCode, s.resellerName, s.customerName, s.customerPhone]
+                                              .filter(Boolean)
+                                              .join(' ')
+                                              .toLowerCase()
+                                              .includes(q),
+                                      )
+                                    : pendingResellers;
+                                const selectedResellerSale =
+                                    filteredResellers.find((s) => s.id === modalSelectedResellerSaleId) || null;
+                                return (
+                                    <div className="flex-1 overflow-y-auto px-6 pb-6 custom-scrollbar">
+                                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                                            <div className="lg:col-span-7 space-y-3">
+                                                <div className="flex items-center gap-2">
+                                                    <input
+                                                        type="text"
+                                                        value={modalResellerQuery}
+                                                        onChange={(e) => setModalResellerQuery(e.target.value)}
+                                                        placeholder="Buscar por folio (REV1-001), revendedor, cliente o teléfono"
+                                                        className="flex-1 h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:border-amber-500"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setIsDirectModalOpen(false);
+                                                            navigate('/mostrador');
+                                                        }}
+                                                        className={`h-10 px-4 rounded-xl text-xs font-black shrink-0 cursor-pointer ${primaryActionBtnClass}`}
+                                                    >
+                                                        Escanear QR
+                                                    </button>
+                                                </div>
+
+                                                {filteredResellers.length === 0 ? (
+                                                    <div className="rounded-2xl border border-dashed border-border py-10 px-4 text-center text-sm text-muted-foreground space-y-2">
+                                                        <span className="material-symbols-outlined text-[28px] opacity-60">receipt_long</span>
+                                                        <p>No hay órdenes de revendedores pendientes de cobro.</p>
+                                                    </div>
+                                                ) : (
+                                                    <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
+                                                        {filteredResellers.map((sale) => {
+                                                            const isSelected = selectedResellerSale?.id === sale.id;
+                                                            return (
+                                                                <button
+                                                                    key={sale.id}
+                                                                    type="button"
+                                                                    onClick={() => setModalSelectedResellerSaleId(sale.id)}
+                                                                    className={`w-full text-left rounded-2xl border p-3.5 transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                                                                        isSelected
+                                                                            ? isFabiolaBrand
+                                                                                ? 'border-[#FEB505] bg-[#FEB505]/10'
+                                                                                : 'border-red-500 bg-red-500/10'
+                                                                            : 'border-border bg-background hover:bg-muted/40'
+                                                                    }`}
+                                                                >
+                                                                    <div className="min-w-0">
+                                                                        <p className="text-xs font-mono font-black text-foreground">
+                                                                            {sale.handoffCode}
+                                                                        </p>
+                                                                        <p className="text-xs font-bold text-foreground truncate">
+                                                                            {sale.customerName || 'Cliente mostrador'} · {sale.resellerName || 'Revendedor'}
+                                                                        </p>
+                                                                        <p className="text-[11px] text-muted-foreground">
+                                                                            {sale.items.length} artículo(s) · Saldo {money(sale.balanceDue)}
+                                                                        </p>
+                                                                    </div>
+                                                                    <span className="text-sm font-black text-foreground shrink-0">
+                                                                        {money(sale.totalAmount)}
+                                                                    </span>
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="lg:col-span-5 rounded-2xl border border-border bg-background p-5 space-y-3">
+                                                <div>
+                                                    <h3 className="text-base font-black text-foreground">Cobrar orden</h3>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {selectedResellerSale
+                                                            ? `Folio ${selectedResellerSale.handoffCode} · ${selectedResellerSale.customerName || 'Cliente mostrador'}`
+                                                            : 'Selecciona una orden pendiente'}
+                                                    </p>
+                                                </div>
+                                                {selectedResellerSale ? (
+                                                    <div className="space-y-3 pt-2 border-t border-border">
+                                                        <div className="space-y-1.5 text-xs">
+                                                            {selectedResellerSale.items.map((item) => (
+                                                                <div key={item.id} className="flex justify-between gap-2">
+                                                                    <span className="truncate text-muted-foreground">
+                                                                        {item.quantity}x {item.nameSnapshot}
+                                                                    </span>
+                                                                    <span className="font-bold text-foreground shrink-0">
+                                                                        {money(item.lineTotal)}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                        <div className="flex items-center justify-between pt-2 border-t border-border">
+                                                            <span className="text-xs font-bold text-muted-foreground">Saldo por cobrar</span>
+                                                            <span className="text-lg font-black text-foreground">
+                                                                {money(selectedResellerSale.balanceDue)}
+                                                            </span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setIsDirectModalOpen(false);
+                                                                setDrawerSaleId(selectedResellerSale.id);
+                                                            }}
+                                                            className={`w-full h-11 rounded-xl text-xs font-black uppercase tracking-widest cursor-pointer ${primaryActionBtnClass}`}
+                                                        >
+                                                            Completar cobro
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-xs text-muted-foreground text-center py-6">
+                                                        Selecciona una orden de revendedor de la lista para completar la venta y recibir el pago.
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })()
+                        ) : newSaleModalTab === 'CORTE' ? (
+                            <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-4 custom-scrollbar">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="rounded-2xl border border-border bg-muted/20 p-4">
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                                            Órdenes liquidadas
+                                        </p>
+                                        <p className="text-2xl font-black mt-1">{summary.paidCount}</p>
+                                    </div>
+                                    <div className="rounded-2xl border border-border bg-muted/20 p-4">
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                                            Total cobrado
+                                        </p>
+                                        <p className="text-2xl font-black mt-1 text-emerald-600 dark:text-emerald-400">
+                                            {money(summary.paidTotal)}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="rounded-2xl border border-border divide-y divide-border">
+                                    {sales.filter((s) => s.status === 'PAID').slice(0, 15).map((sale) => (
+                                        <div key={sale.id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                                            <div>
+                                                <p className="font-mono font-black text-foreground">{sale.handoffCode}</p>
+                                                <p className="text-muted-foreground">
+                                                    {sale.customerName || 'Cliente mostrador'} · {formatDateTime(sale.paidAt || sale.createdAt)}
+                                                </p>
+                                            </div>
+                                            <span className="font-black text-foreground">{money(sale.totalAmount)}</span>
+                                        </div>
+                                    ))}
+                                    {sales.filter((s) => s.status === 'PAID').length === 0 && (
+                                        <p className="p-6 text-center text-xs text-muted-foreground">
+                                            No hay ventas liquidadas registradas aún.
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
+                        <form onSubmit={handleCreateDirectSale} className="flex-1 overflow-y-auto px-6 pb-6 pt-1 space-y-6 custom-scrollbar">
                             {directError && (
                                 <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-400">
                                     {directError}
@@ -3913,6 +4147,7 @@ const PosSales: React.FC = () => {
                                 </button>
                             </div>
                         </form>
+                        )}
                     </div>
                 </div>
             )}
