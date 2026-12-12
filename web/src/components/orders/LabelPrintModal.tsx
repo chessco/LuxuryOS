@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import JsBarcode from 'jsbarcode';
 import axios from 'axios';
 import api from '../../services/api';
+import { useTenantBranding } from '../../context/TenantBrandingContext';
 import { getTrackToken } from '../../utils/tracking';
 import { formatOrderCode } from '../../pages/Orders';
 
@@ -246,9 +247,16 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
         }
     };
 
+    const { branding } = useTenantBranding();
+    const isFabiolaDomain =
+        branding.slug === 'fabiola' ||
+        (branding.name || '').toLowerCase().includes('fabiola') ||
+        (typeof window !== 'undefined' && window.location.hostname.toLowerCase().includes('fabiola'));
     const atelierSettings = JSON.parse(localStorage.getItem('atelier_settings') || '{}');
-    let atelierName = (atelierSettings.name || 'CARED').toUpperCase();
-    if (!atelierName || atelierName.includes('LUXURY')) atelierName = 'CARED';
+    let atelierName = isFabiolaDomain
+        ? 'FABIOLA'
+        : (atelierSettings.name || branding.name || 'CARED').toUpperCase();
+    if (!isFabiolaDomain && (!atelierName || atelierName.includes('LUXURY'))) atelierName = 'CARED';
     // QR de la etiqueta impresa: el enlace de seguimiento, igual al que se manda por WhatsApp
     const labelQrValue = order ? `https://luxuryos.pitayacode.io/track/${getTrackToken(order.id)}` : '';
 
