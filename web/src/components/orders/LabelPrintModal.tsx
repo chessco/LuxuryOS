@@ -54,6 +54,12 @@ interface LabelPrintModalProps {
 }
 
 export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClose, order }) => {
+    const { branding } = useTenantBranding();
+    const isFabiolaDomain =
+        branding.slug === 'fabiola' ||
+        (branding.name || '').toLowerCase().includes('fabiola') ||
+        (typeof window !== 'undefined' && window.location.hostname.toLowerCase().includes('fabiola'));
+    const whatsappBrandName = isFabiolaDomain ? 'Joyería Fabiola' : 'CARED';
     const barcodeRef = useRef<SVGSVGElement>(null);
     const [sending, setSending] = useState(false);
     const [preparingIphonePdf, setPreparingIphonePdf] = useState(false);
@@ -133,7 +139,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
         let message = '';
         if (isReceived) {
             message = [
-                `*CARED*`,
+                `*${whatsappBrandName}*`,
                 ``,
                 `*Fecha:* ${dateStr}`,
                 `*Cliente:* ${clientName}`,
@@ -153,7 +159,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
             ].join('\n');
         } else if (isReady) {
             message = [
-                `*CARED*`,
+                `*${whatsappBrandName}*`,
                 ``,
                 `*Fecha:* ${dateStr}`,
                 `*Cliente:* ${clientName}`,
@@ -175,7 +181,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
             const deliveryDateStr = formatDate(order.deliveredAt);
 
             message = [
-                `*CARED*`,
+                `*${whatsappBrandName}*`,
                 ``,
                 `*Fecha:* ${dateStr}`,
                 `*Cliente:* ${clientName}`,
@@ -191,7 +197,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
             ].join('\n');
         } else {
             message = [
-                `*CARED*`,
+                `*${whatsappBrandName}*`,
                 ``,
                 `*No. Orden:* ${orderCode}`,
                 `*Concepto:* ${getConcepto(order.type)}`,
@@ -247,11 +253,6 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
         }
     };
 
-    const { branding } = useTenantBranding();
-    const isFabiolaDomain =
-        branding.slug === 'fabiola' ||
-        (branding.name || '').toLowerCase().includes('fabiola') ||
-        (typeof window !== 'undefined' && window.location.hostname.toLowerCase().includes('fabiola'));
     const atelierSettings = JSON.parse(localStorage.getItem('atelier_settings') || '{}');
     let atelierName = isFabiolaDomain
         ? 'FABIOLA'

@@ -246,6 +246,57 @@ export class SettingsService {
     return `https://${domain.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
   }
 
+  async getTenantBrandName(
+    tenantId: string,
+    settingKey: 'atelier_name' | 'business_name' = 'atelier_name',
+    fallback = 'CARED',
+  ): Promise<string> {
+    const [configuredRaw, tenant] = await Promise.all([
+      this.getSetting(tenantId, settingKey),
+      (this.prisma as any).tenant?.findUnique?.({
+        where: { id: tenantId },
+        select: { name: true, slug: true, domain: true },
+      }),
+    ]);
+    const configured = configuredRaw?.trim() || '';
+    const isFabiola =
+      tenant?.slug === 'fabiola' ||
+      tenant?.domain?.toLowerCase().includes('fabiola') ||
+      tenant?.name?.toLowerCase().includes('fabiola');
+
+    if (isFabiola) {
+      if (configured && !['CARED', 'LUXURY', 'LUXURYOS'].includes(configured.toUpperCase())) {
+        return configured;
+      }
+      return 'Joyería Fabiola';
+    }
+    if (configured && !configured.toUpperCase().includes('LUXURY')) {
+      return configured;
+    }
+    return tenant?.name?.trim() || fallback;
+  }
+
+  async getPitayaCoreTenantId(
+    tenantId: string,
+    defaultCaredTenantId = '87e0dd95-fd29-4e63-a219-18478c58e4c8',
+  ): Promise<string> {
+    const configured = (await this.getSetting(tenantId, 'pitayacore_tenant_id'))?.trim();
+    if (configured) return configured;
+
+    const tenant = await (this.prisma as any).tenant?.findUnique?.({
+      where: { id: tenantId },
+      select: { name: true, slug: true, domain: true },
+    });
+    const isCared =
+      !tenant ||
+      tenant.slug === 'cared' ||
+      tenant.domain?.toLowerCase().includes('luxuryos') ||
+      tenant.domain?.toLowerCase().includes('cared') ||
+      tenant.name?.toLowerCase().includes('cared');
+
+    return isCared ? defaultCaredTenantId : '';
+  }
+
   async getSetting(tenantId: string, key: string, defaultValue?: string): Promise<string> {
     const setting = await this.prisma.setting.findUnique({
       where: {

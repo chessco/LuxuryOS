@@ -35,11 +35,17 @@ export class NotificationService {
     code: string,
     qrToken: string,
   ) {
-    const atelierName = await this.settingsService.getSetting(
-      tenantId,
-      'business_name',
-      'CARED',
-    );
+    const atelierName =
+      (await (this.settingsService as any).getTenantBrandName?.(
+        tenantId,
+        'business_name',
+        'CARED',
+      )) ||
+      (await this.settingsService.getSetting(
+        tenantId,
+        'business_name',
+        'CARED',
+      ));
     const publicOrigin =
       (await (this.settingsService as any).getTenantPublicOrigin?.(tenantId)) ||
       'https://luxuryos.pitayacode.io';
@@ -66,11 +72,17 @@ Te notificaremos cuando sea tu momento de pasar. ✨`;
     phone: string,
     name: string,
   ) {
-    const atelierName = await this.settingsService.getSetting(
-      tenantId,
-      'business_name',
-      'CARED',
-    );
+    const atelierName =
+      (await (this.settingsService as any).getTenantBrandName?.(
+        tenantId,
+        'business_name',
+        'CARED',
+      )) ||
+      (await this.settingsService.getSetting(
+        tenantId,
+        'business_name',
+        'CARED',
+      ));
     const message = `👋 ¡Hola ${name}!
 
 Tu turno en *${atelierName}* está muy cerca de ser llamado. Por favor acércate al mostrador. ✨`;
@@ -85,11 +97,17 @@ Tu turno en *${atelierName}* está muy cerca de ser llamado. Por favor acércate
     name: string,
     code: string,
   ) {
-    const atelierName = await this.settingsService.getSetting(
-      tenantId,
-      'business_name',
-      'CARED',
-    );
+    const atelierName =
+      (await (this.settingsService as any).getTenantBrandName?.(
+        tenantId,
+        'business_name',
+        'CARED',
+      )) ||
+      (await this.settingsService.getSetting(
+        tenantId,
+        'business_name',
+        'CARED',
+      ));
     const message = `🔔 ¡Es tu turno, ${name}!
 
 Turno: *${code}*
@@ -154,17 +172,25 @@ Por favor pasa al módulo de atención en *${atelierName}*. ✨`;
         'pitayacore_api_key',
         'pitaya_internal_secret_2026',
       );
-      const pitayaTenant = await this.settingsService.getSetting(
-        tenantId,
-        'pitayacore_tenant_id',
-        '87e0dd95-fd29-4e63-a219-18478c58e4c8',
-      );
+      const pitayaTenant =
+        (await (this.settingsService as any).getPitayaCoreTenantId?.(tenantId)) ??
+        (await this.settingsService.getSetting(
+          tenantId,
+          'pitayacore_tenant_id',
+          '87e0dd95-fd29-4e63-a219-18478c58e4c8',
+        ));
 
-      provider = new PitayaCoreWhatsAppProvider(
-        pitayaUrl,
-        pitayaKey,
-        pitayaTenant,
-      );
+      if (pitayaTenant) {
+        provider = new PitayaCoreWhatsAppProvider(
+          pitayaUrl,
+          pitayaKey,
+          pitayaTenant,
+        );
+      } else {
+        console.warn(
+          `[WhatsApp PITAYACORE] Tenant ${tenantId} sin pitayacore_tenant_id configurado; el mensaje queda como LOGGED`,
+        );
+      }
     } else if (providerType === 'FLOW') {
       const flowUrl = await this.settingsService.getSetting(
         tenantId,
@@ -334,11 +360,16 @@ Por favor pasa al módulo de atención en *${atelierName}*. ✨`;
       'pitayacore_api_key',
       'pitaya_internal_secret_2026',
     );
-    const pitayaTenant = await this.settingsService.getSetting(
-      tenantId,
-      'pitayacore_tenant_id',
-      '87e0dd95-fd29-4e63-a219-18478c58e4c8',
-    );
+    const pitayaTenant =
+      (await (this.settingsService as any).getPitayaCoreTenantId?.(tenantId)) ??
+      (await this.settingsService.getSetting(
+        tenantId,
+        'pitayacore_tenant_id',
+        '87e0dd95-fd29-4e63-a219-18478c58e4c8',
+      ));
+    if (!pitayaTenant) {
+      return { checked: 0, confirmed: 0 };
+    }
     const targetUrl = pitayaUrl.endsWith('/api')
       ? `${pitayaUrl}/whatsapp/verify-outbound`
       : `${pitayaUrl}/api/whatsapp/verify-outbound`;

@@ -60,7 +60,10 @@ export class QuotesService {
       PUBLIC_WEB_URL;
     const link = `${publicOrigin}/quote/${quote.publicToken}`;
     const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(quote.totalAmount));
-    const atelierName = (await this.settings?.getSetting?.(tenantId, 'atelier_name', 'CARED')) || 'CARED';
+    const atelierName =
+      (await (this.settings as any)?.getTenantBrandName?.(tenantId, 'atelier_name', 'CARED')) ||
+      (await this.settings?.getSetting?.(tenantId, 'atelier_name', 'CARED')) ||
+      'CARED';
     const content = `Hola, ${quote.client.name}.\n\n${atelierName} preparó la cotización *${quote.quoteCode}*.\n\nDetalle: ${quote.pieceType}\nTotal: ${money}\n\nConsulta, autoriza o descarga tu cotización:\n${link}`;
     const result = await this.notifications.sendCustomMessage(tenantId, quote.client.phone, content);
     if (!result.success) throw new BadRequestException('No fue posible preparar el envío por WhatsApp');

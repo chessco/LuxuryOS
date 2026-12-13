@@ -2018,13 +2018,17 @@ export class OrdersService {
         : '';
 
     const atelierName =
-      isReceived || isReady
-        ? (await this.settingsService?.getSetting?.(
-            tenantId,
-            'atelier_name',
-            'CARED',
-          )) || 'CARED'
-        : 'CARED';
+      (await (this.settingsService as any)?.getTenantBrandName?.(
+        tenantId,
+        'atelier_name',
+        'CARED',
+      )) ||
+      (await this.settingsService?.getSetting?.(
+        tenantId,
+        'atelier_name',
+        'CARED',
+      )) ||
+      'CARED';
 
     let message = '';
     if (context === 'ORDER_CREATED' || context === 'ORDER_CREATED_RESEND') {
