@@ -623,7 +623,8 @@ export class LoyaltyService {
   }
 
   async accrueSaleInTx(tx: any, sale: any, actorId: string) {
-    if (sale.salesChannel !== SalesChannel.RESELLER_POS || Number(sale.creditedAmount || 0) > 0) return;
+    if (Number(sale.creditedAmount || 0) > 0) return;
+    if (sale.salesChannel !== SalesChannel.RESELLER_POS && !sale.clientId) return;
     if (sale.status && sale.status !== 'PAID') return;
 
     const program = await tx.loyaltyProgram.findUnique({

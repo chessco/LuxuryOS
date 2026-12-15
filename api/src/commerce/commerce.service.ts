@@ -1086,6 +1086,9 @@ export class CommerceService {
             allowOverdueOverride: Boolean((input as CreateSaleDto).allowOverdueOverride),
           });
         }
+        if (fullyPaid && this.loyaltyService) {
+          await this.loyaltyService.accrueSaleInTx(tx, { ...sale, totalAmount: subtotal }, session.id);
+        }
         await tx.commerceAuditLog.create({ data: { tenantId: session.tenantId, actorId: session.id, entityType: 'SALE', entityId: sale.id, action: fullyPaid ? 'SALE_PAID' : 'SALE_RESERVED', payload: { channel, subtotal, paid, credited } } });
         const created = await tx.commerceSale.findUniqueOrThrow({ where: { id: sale.id }, include: this.saleInclude });
         return this.toSaleResponse(created, session.role);
