@@ -148,8 +148,13 @@ export async function getResellerCredit(): Promise<ResellerCreditResponse> {
   return response.data;
 }
 
-export async function getResellerLoyalty(): Promise<ResellerLoyaltyResponse> {
-  const response = await api.get<ResellerLoyaltyResponse>('/reseller/loyalty');
+export async function getResellerLoyalty(params?: {
+  clientId?: string;
+  amount?: number;
+}): Promise<ResellerLoyaltyResponse> {
+  const response = await api.get<ResellerLoyaltyResponse>('/reseller/loyalty', {
+    ...(params ? { params } : {}),
+  });
   return response.data;
 }
 

@@ -542,10 +542,13 @@ export class LoyaltyService {
   async getSaleEligibility(actor: LoyaltyActor, saleId: string) {
     const session = this.cashier(actor);
     const sale = await this.prisma.commerceSale.findFirst({
-      where: { id: saleId, tenantId: session.tenantId, salesChannel: SalesChannel.RESELLER_POS },
-      select: { id: true, resellerId: true, clientId: true, totalAmount: true, status: true },
+      where: { id: saleId, tenantId: session.tenantId },
+      select: { id: true, salesChannel: true, resellerId: true, clientId: true, totalAmount: true, status: true },
     });
-    if (!sale) throw new NotFoundException('Orden de revendedor no encontrada');
+    if (!sale) throw new NotFoundException('Orden de venta no encontrada');
+    if (sale.salesChannel !== SalesChannel.RESELLER_POS && !sale.clientId) {
+      return { eligible: false, reason: 'CLIENT_REQUIRED', pointsBalance: 0, maxPointsToRedeem: 0, discountAmount: 0 };
+    }
     const program = await this.prisma.loyaltyProgram.findUnique({
       where: { tenantId_salesChannel: { tenantId: session.tenantId, salesChannel: SalesChannel.RESELLER_POS } },
       include: this.include,
@@ -605,8 +608,8 @@ export class LoyaltyService {
     if (args.actorRole !== Role.VENDEDOR && args.actorRole !== Role.TENANT_ADMIN && args.actorRole !== Role.SYSTEM_ADMIN) {
       throw new ForbiddenException('No autorizado para aplicar puntos en caja');
     }
-    if (args.sale.salesChannel !== SalesChannel.RESELLER_POS) {
-      throw new BadRequestException('40 Aniversario sólo aplica a ventas de revendedores');
+    if (args.sale.salesChannel !== SalesChannel.RESELLER_POS && !args.sale.clientId) {
+      throw new BadRequestException('Selecciona un cliente registrado para canjear puntos 40 Aniversario');
     }
     const program = await tx.loyaltyProgram.findUnique({
       where: { tenantId_salesChannel: { tenantId: args.tenantId, salesChannel: SalesChannel.RESELLER_POS } },
@@ -762,7 +765,15 @@ export class LoyaltyService {
         },
       });
       if (claim.count !== 1) throw new ConflictException('El saldo de puntos cambió; vuelve a intentar');
-      return;
+      const preName = prePurchaseTier?.name || null;
+      const postName = postPurchaseTier?.name || account.currentTierName || null;
+      return {
+        points: 0,
+        rewardAmount: 0,
+        preTierName: preName,
+        postTierName: postName,
+        tierUpgraded: Boolean(postName && preName && postName !== preName),
+      };
     }
 
     const balance = account.pointsBalance + points;
@@ -798,6 +809,18 @@ export class LoyaltyService {
         actorId,
       },
     });
+    const rewardAmount = Number(
+      new Prisma.Decimal(points).mul(program.pointValueMxn).toDecimalPlaces(2).toFixed(2),
+    );
+    const preName = prePurchaseTier?.name || null;
+    const postName = postPurchaseTier?.name || null;
+    return {
+      points,
+      rewardAmount,
+      preTierName: preName,
+      postTierName: postName,
+      tierUpgraded: Boolean(postName && preName && postName !== preName),
+    };
   }
 
   async reverseSaleInTx(

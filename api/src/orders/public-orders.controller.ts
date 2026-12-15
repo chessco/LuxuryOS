@@ -425,6 +425,58 @@ export class PublicOrdersController {
       ? Number(order.balance)
       : Math.max(0, totalAmount - paidAmount);
 
+    let loyaltyCashback: {
+      programName: string;
+      tierName: string;
+      earnedPoints: number;
+      earnedMxn: number;
+      balancePoints: number;
+      balanceMxn: number;
+    } | null = null;
+    if (order.clientId && (this.prisma as any).loyaltyProgram?.findUnique) {
+      try {
+        const program = await (this.prisma as any).loyaltyProgram.findUnique({
+          where: {
+            tenantId_salesChannel: {
+              tenantId: order.tenantId,
+              salesChannel: 'RESELLER_POS',
+            },
+          },
+          include: {
+            tiers: {
+              orderBy: [{ sortOrder: 'asc' }, { minLifetimeSpend: 'asc' }],
+            },
+          },
+        });
+        if (program?.isActive) {
+          const account = await (this.prisma as any).loyaltyAccount.findUnique({
+            where: {
+              tenantId_programId_clientId: {
+                tenantId: order.tenantId,
+                programId: program.id,
+                clientId: order.clientId,
+              },
+            },
+          });
+          if (account && account.pointsBalance > 0) {
+            const pointValue = Number(program.pointValueMxn || 1);
+            const activeTiers = (program.tiers || []).filter((t: any) => t.isActive !== false);
+            const tierName = account.currentTierName || activeTiers[0]?.name || 'Silver';
+            loyaltyCashback = {
+              programName: program.name || '40 Aniversario',
+              tierName,
+              earnedPoints: 0,
+              earnedMxn: 0,
+              balancePoints: account.pointsBalance,
+              balanceMxn: Number((account.pointsBalance * pointValue).toFixed(2)),
+            };
+          }
+        }
+      } catch {
+        // Non-blocking: tracking never fails if loyalty lookup is unavailable
+      }
+    }
+
     return {
       verified: true,
       orderCode: this.displayOrderCode(order),
@@ -440,6 +492,7 @@ export class PublicOrdersController {
       totalAmount,
       paidAmount,
       balance,
+      ...(loyaltyCashback ? { loyaltyCashback } : {}),
     };
   }
 }

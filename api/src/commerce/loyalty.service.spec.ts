@@ -438,4 +438,79 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('allows JEWELRY_INTERNAL redemption with clientId, blocks without clientId, and returns structured accrual summary', async () => {
+    const txDirect: any = {
+      loyaltyProgram: { findUnique: jest.fn().mockResolvedValue(JEWELRY_PROGRAM) },
+      loyaltyAccount: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'acc-direct',
+          pointsBalance: 500,
+          currentTierName: 'Silver',
+          version: 2,
+        }),
+        upsert: jest.fn().mockResolvedValue({
+          id: 'acc-direct',
+          pointsBalance: 300,
+          lifetimePoints: 500,
+          lifetimeSpend: 25000,
+          currentTierName: 'Silver',
+          version: 3,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      loyaltyLedgerEntry: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+      },
+    };
+
+    await expect(
+      service.redeemSaleInTx(txDirect, {
+        tenantId: 'tenant-a',
+        actorId: 'cashier',
+        actorRole: Role.VENDEDOR,
+        sale: { id: 'sale-direct-no-client', salesChannel: 'JEWELRY_INTERNAL', totalAmount: 5000 },
+        points: 200,
+        idempotencyKey: 'idem-direct-no-client',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const redeemed = await service.redeemSaleInTx(txDirect, {
+      tenantId: 'tenant-a',
+      actorId: 'cashier',
+      actorRole: Role.VENDEDOR,
+      sale: {
+        id: 'sale-direct-ok',
+        salesChannel: 'JEWELRY_INTERNAL',
+        clientId: 'client-direct',
+        totalAmount: 5000,
+      },
+      points: 200,
+      idempotencyKey: 'idem-direct-ok',
+    });
+    expect(redeemed.points).toBe(200);
+    expect(redeemed.discount).toBe(200);
+
+    const accrued = await service.accrueSaleInTx(
+      txDirect,
+      {
+        id: 'sale-direct-ok',
+        tenantId: 'tenant-a',
+        clientId: 'client-direct',
+        salesChannel: 'JEWELRY_INTERNAL',
+        status: 'PAID',
+        creditedAmount: 0,
+        totalAmount: 10000,
+      },
+      'cashier',
+    );
+    expect(accrued).toEqual({
+      points: 500,
+      rewardAmount: 500,
+      preTierName: 'Silver',
+      postTierName: 'Gold',
+      tierUpgraded: true,
+    });
+  });
 });

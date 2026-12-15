@@ -943,8 +943,17 @@ export class CommerceService {
     const creditDrawdowns = Array.isArray((input as CreateSaleDto).creditDrawdowns)
       ? (input as CreateSaleDto).creditDrawdowns!
       : [];
-    if (channel === SalesChannel.RESELLER_POS && (payments.length || creditDrawdowns.length)) {
+    const loyaltyPointsToRedeem = Number((input as CreateSaleDto).loyaltyPointsToRedeem || 0);
+    if (channel === SalesChannel.RESELLER_POS && (payments.length || creditDrawdowns.length || loyaltyPointsToRedeem > 0)) {
       throw new ForbiddenException('Cared es responsable de procesar los pagos y créditos de revendedores');
+    }
+    if (loyaltyPointsToRedeem > 0) {
+      if (!clientId) {
+        throw new BadRequestException('Selecciona un cliente registrado para canjear puntos 40 Aniversario');
+      }
+      if (creditDrawdowns.length > 0) {
+        throw new BadRequestException('El canje de puntos sólo aplica en pagos de contado');
+      }
     }
     for (const payment of payments) {
       if (!Number.isFinite(Number(payment.amount)) || Number(payment.amount) <= 0 || !String(payment.method || '').trim()) throw new BadRequestException('Pago inválido');
@@ -1025,11 +1034,14 @@ export class CommerceService {
         const paid = Math.round(payments.reduce((sum, payment) => sum + Number(payment.amount), 0) * 100) / 100;
         const credited = Math.round(creditDrawdowns.reduce((sum, drawdown) => sum + Number(drawdown.amount), 0) * 100) / 100;
         const totalCovered = Math.round((paid + credited) * 100) / 100;
-        if (totalCovered > subtotal) throw new BadRequestException('El pago y crédito no pueden exceder el total');
-        if (credited > 0 && totalCovered !== subtotal) {
-          throw new BadRequestException('Al aplicar crédito, el enganche más el crédito deben cubrir el 100% de la orden');
+        const originalTotal = subtotal;
+        if (loyaltyPointsToRedeem <= 0) {
+          if (totalCovered > subtotal) throw new BadRequestException('El pago y crédito no pueden exceder el total');
+          if (credited > 0 && totalCovered !== subtotal) {
+            throw new BadRequestException('Al aplicar crédito, el enganche más el crédito deben cubrir el 100% de la orden');
+          }
         }
-        const fullyPaid = totalCovered === subtotal;
+        const initialFullyPaid = loyaltyPointsToRedeem <= 0 && totalCovered === subtotal;
         const generatedHandoffCode =
           channel === SalesChannel.RESELLER_POS
             ? await this.nextResellerHandoffCode(tx, session.tenantId, session.id)
@@ -1037,13 +1049,48 @@ export class CommerceService {
         const sale = await tx.commerceSale.create({ data: {
           tenantId: session.tenantId, resellerId: session.id, salesChannel: channel,
           ...(generatedHandoffCode ? { handoffCode: generatedHandoffCode } : {}),
-          status: fullyPaid ? CommerceSaleStatus.PAID : CommerceSaleStatus.PENDING_PAYMENT,
-          paymentStatus: fullyPaid ? CommercePaymentStatus.PAID : paid > 0 ? CommercePaymentStatus.PARTIAL : CommercePaymentStatus.PENDING,
+          status: initialFullyPaid ? CommerceSaleStatus.PAID : CommerceSaleStatus.PENDING_PAYMENT,
+          paymentStatus: initialFullyPaid ? CommercePaymentStatus.PAID : paid > 0 && loyaltyPointsToRedeem <= 0 ? CommercePaymentStatus.PARTIAL : CommercePaymentStatus.PENDING,
           currency: lines[0]?.product.currency || 'MXN', clientId, customerName: input.customerName?.trim() || null, customerPhone: input.customerPhone?.trim() || null,
-          subtotalAmount: new Prisma.Decimal(subtotal), totalAmount: new Prisma.Decimal(subtotal), paidAmount: new Prisma.Decimal(paid), ...(credited > 0 ? { creditedAmount: new Prisma.Decimal(credited) } : {}), notes: input.notes?.trim() || null, idempotencyKey: key, paidAt: fullyPaid ? new Date() : null,
+          subtotalAmount: new Prisma.Decimal(subtotal), totalAmount: new Prisma.Decimal(subtotal), paidAmount: new Prisma.Decimal(loyaltyPointsToRedeem > 0 ? 0 : paid), ...(credited > 0 ? { creditedAmount: new Prisma.Decimal(credited) } : {}), notes: input.notes?.trim() || null, idempotencyKey: key, paidAt: initialFullyPaid ? new Date() : null,
           ...(priced ? { publicTotalAmount: new Prisma.Decimal(Math.round(priced.lines.reduce((sum, line) => sum + line.publicLineTotal, 0) * 100) / 100), commissionAmount: new Prisma.Decimal(Math.round(priced.lines.reduce((sum, line) => sum + line.commissionAmount, 0) * 100) / 100), commissionStatus: CommerceCommissionStatus.PENDING } : {}),
           items: { create: lines.map(line => ({ productId: line.product.id, skuSnapshot: line.product.sku, nameSnapshot: line.product.name, unitPrice: new Prisma.Decimal(line.unitPrice), quantity: line.quantity, lineTotal: new Prisma.Decimal(pricedById.get(line.product.id)?.lineTotal ?? Math.round(line.unitPrice * line.quantity * 100) / 100), ...(pricedById.has(line.product.id) ? { publicUnitPrice: new Prisma.Decimal(pricedById.get(line.product.id)!.publicUnitPrice), commissionUnitAmount: new Prisma.Decimal(pricedById.get(line.product.id)!.commissionUnitAmount), commissionAmount: new Prisma.Decimal(pricedById.get(line.product.id)!.commissionAmount) } : {}) })) },
         }});
+
+        let redemption: any = null;
+        let netTotal = originalTotal;
+        let fullyPaid = initialFullyPaid;
+        if (loyaltyPointsToRedeem > 0 && this.loyaltyService) {
+          redemption = await this.loyaltyService.redeemSaleInTx(tx, {
+            tenantId: session.tenantId,
+            actorId: session.id,
+            actorRole: session.role,
+            sale: { ...sale, totalAmount: originalTotal },
+            points: loyaltyPointsToRedeem,
+            idempotencyKey: key,
+          });
+          netTotal = Math.round((originalTotal - Number(redemption?.discount || 0)) * 100) / 100;
+          if (totalCovered > netTotal) throw new BadRequestException('El pago y crédito no pueden exceder el total');
+          if (credited > 0 && totalCovered !== netTotal) {
+            throw new BadRequestException('Al aplicar crédito, el enganche más el crédito deben cubrir el 100% de la orden');
+          }
+          fullyPaid = totalCovered === netTotal;
+          await tx.commerceSale.update({
+            where: { id: sale.id },
+            data: {
+              status: fullyPaid ? CommerceSaleStatus.PAID : CommerceSaleStatus.PENDING_PAYMENT,
+              paymentStatus: fullyPaid ? CommercePaymentStatus.PAID : paid > 0 ? CommercePaymentStatus.PARTIAL : CommercePaymentStatus.PENDING,
+              totalAmount: new Prisma.Decimal(netTotal),
+              paidAmount: new Prisma.Decimal(paid),
+              paidAt: fullyPaid ? new Date() : null,
+              loyaltyPointsRedeemed: redemption.points,
+              loyaltyDiscountAmount: new Prisma.Decimal(redemption.discount),
+              loyaltyProgramId: redemption.program.id,
+              loyaltyRulesVersion: redemption.program.rulesVersion,
+              loyaltyPointValueSnapshot: redemption.program.pointValueMxn,
+            },
+          });
+        }
         for (const line of lines) {
           const product = line.product;
           const available = product.stockOnHand - product.reservedQuantity;
@@ -1086,12 +1133,37 @@ export class CommerceService {
             allowOverdueOverride: Boolean((input as CreateSaleDto).allowOverdueOverride),
           });
         }
-        if (fullyPaid && this.loyaltyService) {
-          await this.loyaltyService.accrueSaleInTx(tx, { ...sale, totalAmount: subtotal }, session.id);
-        }
-        await tx.commerceAuditLog.create({ data: { tenantId: session.tenantId, actorId: session.id, entityType: 'SALE', entityId: sale.id, action: fullyPaid ? 'SALE_PAID' : 'SALE_RESERVED', payload: { channel, subtotal, paid, credited } } });
+        const loyaltyAccrued =
+          fullyPaid && this.loyaltyService
+            ? await this.loyaltyService.accrueSaleInTx(
+                tx,
+                { ...sale, status: CommerceSaleStatus.PAID, totalAmount: netTotal, creditedAmount: credited },
+                session.id,
+              )
+            : null;
+        await tx.commerceAuditLog.create({
+          data: {
+            tenantId: session.tenantId,
+            actorId: session.id,
+            entityType: 'SALE',
+            entityId: sale.id,
+            action: fullyPaid ? 'SALE_PAID' : 'SALE_RESERVED',
+            payload: {
+              channel,
+              subtotal,
+              netTotal,
+              paid,
+              credited,
+              loyaltyPointsRedeemed: redemption?.points || 0,
+              loyaltyDiscountAmount: redemption?.discount || 0,
+            },
+          },
+        });
         const created = await tx.commerceSale.findUniqueOrThrow({ where: { id: sale.id }, include: this.saleInclude });
-        return this.toSaleResponse(created, session.role);
+        return {
+          ...this.toSaleResponse(created, session.role),
+          ...(loyaltyAccrued && loyaltyAccrued.points > 0 ? { loyaltyAccrued } : {}),
+        };
       });
     } catch (error: any) {
       if (error?.code === 'P2002') {
@@ -1504,9 +1576,10 @@ export class CommerceService {
           }
         }
 
-        if (fullyPaid && this.loyaltyService) {
-          await this.loyaltyService.accrueSaleInTx(tx, { ...sale, totalAmount }, session.id);
-        }
+        const loyaltyAccrued =
+          fullyPaid && this.loyaltyService
+            ? await this.loyaltyService.accrueSaleInTx(tx, { ...sale, totalAmount }, session.id)
+            : null;
 
         await tx.commerceAuditLog.create({
           data: {
@@ -1534,7 +1607,10 @@ export class CommerceService {
           where: { id: sale.id },
           include: this.saleInclude,
         });
-        return this.toSaleResponse(refreshed, session.role);
+        return {
+          ...this.toSaleResponse(refreshed, session.role),
+          ...(loyaltyAccrued && loyaltyAccrued.points > 0 ? { loyaltyAccrued } : {}),
+        };
       });
     } catch (error: any) {
       if (error?.code === 'P2002') {

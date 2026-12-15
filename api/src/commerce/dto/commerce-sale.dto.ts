@@ -94,6 +94,12 @@ export class CreateSaleDto {
   @IsOptional()
   @IsBoolean()
   allowOverdueOverride?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  loyaltyPointsToRedeem?: number;
 }
 
 export class SettleSaleDto {

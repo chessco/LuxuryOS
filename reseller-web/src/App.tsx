@@ -584,6 +584,7 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
   const [loyalty, setLoyalty] = useState<ResellerLoyaltyResponse | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
+  const [drawerLoyaltyEstimate, setDrawerLoyaltyEstimate] = useState<ResellerLoyaltyResponse | null>(null);
   const [tenants, setTenants] = useState<Array<{ id: string; name: string }>>([]);
   const [switchingTenant, setSwitchingTenant] = useState(false);
 
@@ -1197,6 +1198,30 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
       : cart.reduce((total, line) => total + (clientView ? line.item.publicUnitPrice : line.item.unitPrice) * line.quantity, 0),
     [cart, clientView, liveQuote],
   );
+
+  useEffect(() => {
+    if (!isOrderDrawerOpen || drawerStep !== 'bag' || cartTotal <= 0) {
+      setDrawerLoyaltyEstimate(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void getResellerLoyalty({
+        clientId: selectedClientId || undefined,
+        amount: cartTotal,
+      })
+        .then((res) => {
+          if (!cancelled) setDrawerLoyaltyEstimate(res);
+        })
+        .catch(() => {
+          if (!cancelled) setDrawerLoyaltyEstimate(null);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isOrderDrawerOpen, drawerStep, cartTotal, selectedClientId]);
 
   const quoteLinesByProductId = useMemo(
     () => new Map(liveQuote?.lines.map((line) => [line.productId, line]) || []),
@@ -3312,6 +3337,38 @@ function ResellerHome({ profile, onSignOut }: { profile: ResellerProfile; onSign
                   {quoteError && <p className="form-error" role="alert" style={{ margin: '0 0 4px' }}>{quoteError}</p>}
                   {quoteConflict && <p className="form-error" role="alert" style={{ margin: '0 0 4px' }}>{quoteConflict}</p>}
                   {checkoutError && <p className="form-error" role="alert" style={{ margin: '0 0 4px' }}>{checkoutError}</p>}
+                  {drawerLoyaltyEstimate?.program?.isActive &&
+                    drawerLoyaltyEstimate.estimate &&
+                    drawerLoyaltyEstimate.estimate.estimatedPoints > 0 && (
+                      <div
+                        style={{
+                          marginBottom: 8,
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          border: '1px solid rgba(254, 181, 5, 0.55)',
+                          background: 'rgba(254, 181, 5, 0.14)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontSize: '.76rem',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 800 }}>
+                            {drawerLoyaltyEstimate.program.name} · {drawerLoyaltyEstimate.estimate.tierName} (
+                            {drawerLoyaltyEstimate.estimate.rewardRatePercent}%)
+                          </div>
+                          <div style={{ opacity: 0.8, fontSize: '.7rem' }}>
+                            Cashback estimado al liquidar en caja (no disponible hasta cobro).
+                          </div>
+                        </div>
+                        <strong style={{ whiteSpace: 'nowrap' }}>
+                          +{drawerLoyaltyEstimate.estimate.estimatedPoints.toLocaleString('es-MX')} pts (
+                          {currency(drawerLoyaltyEstimate.estimate.estimatedRewardMxn, cartCurrency)})
+                        </strong>
+                      </div>
+                    )}
                   <div className="order-drawer-summary-row">
                     <span>Subtotal</span>
                     <span>{currency(cartTotal, cartCurrency)}</span>

@@ -508,7 +508,9 @@ export const PublicOrderTrack: React.FC = () => {
                                                 </span>
                                             </div>
                                             <p className="text-[11px] text-[#111111]/75 mt-0.5">
-                                                +{cb.earnedPoints} pts generados · Saldo disponible: {cb.balancePoints} pts
+                                                {cb.earnedPoints > 0
+                                                    ? `+${cb.earnedPoints} pts generados · Saldo disponible: ${cb.balancePoints} pts`
+                                                    : `Saldo disponible: ${cb.balancePoints} pts · Aplicable en compras futuras`}
                                             </p>
                                         </div>
                                         <span className="text-base font-bold text-[#111111] shrink-0">

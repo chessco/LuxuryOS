@@ -107,6 +107,13 @@ type CommerceSale = {
     payments: CommerceSalePayment[];
     reservations: CommerceSaleReservation[];
     creditObligations?: SaleCreditObligationSummary[];
+    loyaltyAccrued?: {
+        points: number;
+        rewardAmount: number;
+        preTierName?: string | null;
+        postTierName?: string | null;
+        tierUpgraded?: boolean;
+    };
 };
 
 type CreditPaymentEntry = {
@@ -912,6 +919,7 @@ const PosSales: React.FC = () => {
     const [directLoyaltyTiers, setDirectLoyaltyTiers] = useState<LoyaltyTier[]>([]);
     const [directClientLoyaltyAccount, setDirectClientLoyaltyAccount] = useState<LoyaltyClientAccountSummary | null>(null);
     const [directClientLoyaltyFound, setDirectClientLoyaltyFound] = useState(false);
+    const [directApplyLoyaltyPoints, setDirectApplyLoyaltyPoints] = useState(false);
     const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [catalogSearch, setCatalogSearch] = useState('');
@@ -1559,11 +1567,19 @@ const PosSales: React.FC = () => {
             const updated = response.data;
             settleRequestRef.current = null;
             setSales((prev) => prev.map((sale) => (sale.id === updated.id ? updated : sale)));
+            const loyaltyNote =
+                updated.loyaltyAccrued && updated.loyaltyAccrued.points > 0
+                    ? ` · +${updated.loyaltyAccrued.points.toLocaleString('es-MX')} pts (${money(updated.loyaltyAccrued.rewardAmount, updated.currency)} cashback 40 Aniversario${
+                          updated.loyaltyAccrued.tierUpgraded && updated.loyaltyAccrued.postTierName
+                              ? ` · ¡Subió a ${updated.loyaltyAccrued.postTierName}!`
+                              : ''
+                      })`
+                    : '';
             setNotice(
                 updated.status === 'PAID'
                     ? (updated.creditedAmount || 0) > 0
                         ? `Orden ${updated.handoffCode} liquidada (${money(updated.paidAmount, updated.currency)} en caja · ${money(updated.creditedAmount || 0, updated.currency)} a crédito 30d). Inventario descontado y Kardex actualizado.`
-                        : `Orden ${updated.handoffCode} liquidada (${money(updated.totalAmount, updated.currency)}). Inventario descontado y registrado en Kardex.`
+                        : `Orden ${updated.handoffCode} liquidada (${money(updated.totalAmount, updated.currency)}). Inventario descontado y registrado en Kardex.${loyaltyNote}`
                     : `Abono registrado en ${updated.handoffCode}. Saldo pendiente: ${money(updated.balanceDue, updated.currency)}.`,
             );
             if (updated.status === 'PAID') {
@@ -1625,6 +1641,7 @@ const PosSales: React.FC = () => {
         setDirectNonRevolvingTitle('');
         setDirectAllowOverdueOverride(false);
         setDirectCreditSummary(null);
+        setDirectApplyLoyaltyPoints(false);
         setCatalogLoading(true);
         try {
             const [catalogRes, clientsRes] = await Promise.all([
@@ -1721,8 +1738,10 @@ const PosSales: React.FC = () => {
         if (!isDirectModalOpen || !directLoyaltyProgram?.active || !directClientId) {
             setDirectClientLoyaltyAccount(null);
             setDirectClientLoyaltyFound(false);
+            setDirectApplyLoyaltyPoints(false);
             return;
         }
+        setDirectApplyLoyaltyPoints(false);
         let cancelled = false;
         LoyaltyService.getPosClientSummary(directClientId)
             .then((res) => {
@@ -1751,8 +1770,25 @@ const PosSales: React.FC = () => {
                 ? activeTiers.find((t) => t.name.toLowerCase() === tierNameFromAccount.toLowerCase())
                 : undefined) || activeTiers[0];
         const pointValue = Math.max(0.01, Number(directLoyaltyProgram.pointValue || 1));
+        const minRedemptionPoints = Math.max(1, Number(directLoyaltyProgram.minimumRedemptionPoints || 100));
+        const maxRedemptionPercent = Math.min(100, Math.max(0, Number(directLoyaltyProgram.maximumRedemptionPercent || 50)));
         const rewardRatePercent = Number(tier?.rewardRatePercent || 0);
-        const eligibleMxn = directCollectNow && directFinancingMode === 'CASH' ? directTotal : 0;
+        const pointsBalance = Number(directClientLoyaltyAccount?.pointsBalance || 0);
+        const isCashCheckout = Boolean(directCollectNow && directFinancingMode === 'CASH');
+        const maxByPurchase = isCashCheckout && directClientId
+            ? Math.floor(((directTotal * maxRedemptionPercent) / 100) / pointValue)
+            : 0;
+        const maxPointsToRedeem = Math.max(0, Math.min(pointsBalance, maxByPurchase));
+        const canRedeem = Boolean(
+            isCashCheckout &&
+            directClientId &&
+            pointsBalance >= minRedemptionPoints &&
+            maxPointsToRedeem >= minRedemptionPoints,
+        );
+        const appliedPoints = directApplyLoyaltyPoints && canRedeem ? maxPointsToRedeem : 0;
+        const discountAmount = Math.round(appliedPoints * pointValue * 100) / 100;
+        const netTotal = Math.max(0, Math.round((directTotal - discountAmount) * 100) / 100);
+        const eligibleMxn = isCashCheckout ? netTotal : 0;
         const rewardAmount = (eligibleMxn * rewardRatePercent) / 100;
         const estimatedPoints = Math.max(0, Math.floor(rewardAmount / pointValue));
         const estimatedCashbackMxn = estimatedPoints * pointValue;
@@ -1761,8 +1797,14 @@ const PosSales: React.FC = () => {
             tierName: tier?.name || 'Silver',
             rewardRatePercent,
             pointValue,
+            minRedemptionPoints,
             hasAccount: directClientLoyaltyFound && Boolean(directClientLoyaltyAccount),
-            pointsBalance: Number(directClientLoyaltyAccount?.pointsBalance || 0),
+            pointsBalance,
+            maxPointsToRedeem,
+            canRedeem,
+            appliedPoints,
+            discountAmount,
+            netTotal,
             estimatedPoints,
             estimatedCashbackMxn,
         };
@@ -1771,10 +1813,14 @@ const PosSales: React.FC = () => {
         directLoyaltyTiers,
         directClientLoyaltyAccount,
         directClientLoyaltyFound,
+        directClientId,
         directTotal,
         directCollectNow,
         directFinancingMode,
+        directApplyLoyaltyPoints,
     ]);
+
+    const directNetTotal = directLoyaltyPreview ? directLoyaltyPreview.netTotal : directTotal;
 
     const stopModalQrCamera = useCallback(() => {
         modalQrCameraTokenRef.current += 1;
@@ -1956,7 +2002,7 @@ const PosSales: React.FC = () => {
                 .slice(0, 120);
             built = buildFinancingPayload({
                 mode: directFinancingMode,
-                totalAmount: directTotal,
+                totalAmount: directNetTotal,
                 cashAmountRaw: directCashAmount,
                 method: directMethod,
                 reference: directReference,
@@ -1989,6 +2035,10 @@ const PosSales: React.FC = () => {
                 payments: built?.payments,
                 creditDrawdowns: built?.creditDrawdowns,
                 allowOverdueOverride: built?.allowOverdueOverride,
+                loyaltyPointsToRedeem:
+                    directLoyaltyPreview && directLoyaltyPreview.appliedPoints > 0
+                        ? directLoyaltyPreview.appliedPoints
+                        : undefined,
             };
             const response = await api.post<CommerceSale>('/commerce/sales', payload, {
                 headers: { 'Idempotency-Key': createIdempotencyKey() },
@@ -2005,12 +2055,21 @@ const PosSales: React.FC = () => {
             setDirectFinancingMode('CASH');
             setDirectNonRevolvingTitle('');
             setDirectAllowOverdueOverride(false);
+            setDirectApplyLoyaltyPoints(false);
             setStatusFilter(created.status === 'PAID' ? 'PAID' : 'PENDING_PAYMENT');
+            const directLoyaltyNote =
+                created.loyaltyAccrued && created.loyaltyAccrued.points > 0
+                    ? ` · +${created.loyaltyAccrued.points.toLocaleString('es-MX')} pts (${money(created.loyaltyAccrued.rewardAmount, created.currency)} cashback 40 Aniversario${
+                          created.loyaltyAccrued.tierUpgraded && created.loyaltyAccrued.postTierName
+                              ? ` · ¡Subió a ${created.loyaltyAccrued.postTierName}!`
+                              : ''
+                      })`
+                    : '';
             setNotice(
                 created.status === 'PAID'
                     ? (created.creditedAmount || 0) > 0
                         ? `Venta directa ${created.handoffCode} aplicada (${money(created.paidAmount, created.currency)} contado · ${money(created.creditedAmount || 0, created.currency)} crédito 30d).`
-                        : `Venta directa ${created.handoffCode} cobrada por ${money(created.totalAmount, created.currency)}.`
+                        : `Venta directa ${created.handoffCode} cobrada por ${money(created.totalAmount, created.currency)}.${directLoyaltyNote}`
                     : `Orden ${created.handoffCode} creada con reserva de inventario por 30 min.`,
             );
             void loadSales();
@@ -4944,37 +5003,56 @@ const PosSales: React.FC = () => {
                             )}
 
                             {directLoyaltyPreview && (
-                                <section className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-50/90 via-yellow-50/70 to-amber-100/60 dark:from-amber-950/30 dark:via-neutral-900 dark:to-amber-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex items-start gap-2.5">
-                                        <span className="material-symbols-outlined text-[20px] text-amber-700 dark:text-amber-400 mt-0.5">
-                                            workspace_premium
-                                        </span>
-                                        <div>
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-200">
-                                                    {directLoyaltyPreview.programName} activo
-                                                </span>
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-200/80 text-amber-950 border border-amber-400/60">
-                                                    {directLoyaltyPreview.tierName} · {directLoyaltyPreview.rewardRatePercent}% cashback
-                                                </span>
+                                <section className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-50/90 via-yellow-50/70 to-amber-100/60 dark:from-amber-950/30 dark:via-neutral-900 dark:to-amber-950/20 p-4 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex items-start gap-2.5">
+                                            <span className="material-symbols-outlined text-[20px] text-amber-700 dark:text-amber-400 mt-0.5">
+                                                workspace_premium
+                                            </span>
+                                            <div>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-200">
+                                                        {directLoyaltyPreview.programName} activo
+                                                    </span>
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-200/80 text-amber-950 border border-amber-400/60">
+                                                        {directLoyaltyPreview.tierName} · {directLoyaltyPreview.rewardRatePercent}% cashback
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-amber-900/85 dark:text-amber-200/80 mt-0.5">
+                                                    {directClientId
+                                                        ? directLoyaltyPreview.hasAccount
+                                                            ? `Saldo actual: ${directLoyaltyPreview.pointsBalance.toLocaleString('es-MX')} pts (${money(directLoyaltyPreview.pointsBalance * directLoyaltyPreview.pointValue)})`
+                                                            : 'Cliente registrado listo para iniciar acumulación de cashback en esta compra.'
+                                                        : 'Selecciona un cliente registrado para acumular cashback al cobrar de contado.'}
+                                                </p>
                                             </div>
-                                            <p className="text-xs text-amber-900/85 dark:text-amber-200/80 mt-0.5">
-                                                {directClientId
-                                                    ? directLoyaltyPreview.hasAccount
-                                                        ? `Saldo actual: ${directLoyaltyPreview.pointsBalance.toLocaleString('es-MX')} pts (${money(directLoyaltyPreview.pointsBalance * directLoyaltyPreview.pointValue)})`
-                                                        : 'Cliente registrado listo para iniciar acumulación de cashback en esta compra.'
-                                                    : 'Selecciona un cliente registrado para acumular cashback al cobrar de contado.'}
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-[10px] font-black uppercase tracking-wider text-amber-900/75 dark:text-amber-300/80">
+                                                Cashback estimado
+                                            </p>
+                                            <p className="text-sm font-black text-amber-950 dark:text-amber-200">
+                                                +{directLoyaltyPreview.estimatedPoints.toLocaleString('es-MX')} pts ({money(directLoyaltyPreview.estimatedCashbackMxn)})
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="text-right">
-                                        <p className="text-[10px] font-black uppercase tracking-wider text-amber-900/75 dark:text-amber-300/80">
-                                            Cashback estimado
-                                        </p>
-                                        <p className="text-sm font-black text-amber-950 dark:text-amber-200">
-                                            +{directLoyaltyPreview.estimatedPoints.toLocaleString('es-MX')} pts ({money(directLoyaltyPreview.estimatedCashbackMxn)})
-                                        </p>
-                                    </div>
+                                    {directLoyaltyPreview.canRedeem && (
+                                        <label className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-white/75 dark:bg-neutral-900/70 px-3 py-2 text-xs font-bold text-amber-950 dark:text-amber-100 cursor-pointer">
+                                            <span className="flex items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={directApplyLoyaltyPoints}
+                                                    onChange={(e) => setDirectApplyLoyaltyPoints(e.target.checked)}
+                                                />
+                                                <span>
+                                                    Canjear {directLoyaltyPreview.maxPointsToRedeem.toLocaleString('es-MX')} pts disponibles como descuento
+                                                </span>
+                                            </span>
+                                            <span className="font-black">
+                                                -{money(directLoyaltyPreview.maxPointsToRedeem * directLoyaltyPreview.pointValue)}
+                                            </span>
+                                        </label>
+                                    )}
                                 </section>
                             )}
 
@@ -4986,12 +5064,12 @@ const PosSales: React.FC = () => {
                                         checked={directCollectNow}
                                         onChange={(event) => setDirectCollectNow(event.target.checked)}
                                     />
-                                    Aplicar cobro o crédito a 30 días inmediatamente ({money(directTotal)})
+                                    Aplicar cobro o crédito a 30 días inmediatamente ({money(directNetTotal)})
                                 </label>
 
                                 {directCollectNow ? (
                                     <CreditFinancingPanel
-                                        totalAmount={directTotal}
+                                        totalAmount={directNetTotal}
                                         hasSubject={Boolean(directClientId)}
                                         subjectHint="Para otorgar crédito revolvente o por pieza a 30 días en mostrador, selecciona un cliente registrado de la lista en el paso 1."
                                         creditSummary={directCreditSummary}
@@ -5038,7 +5116,14 @@ const PosSales: React.FC = () => {
                                     <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                                         {directCustomerName.trim() ? `Cliente: ${directCustomerName.trim()}` : 'Cliente mostrador'}
                                     </span>
-                                    <p className="text-xl font-black">Total: {money(directTotal)}</p>
+                                    <p className="text-xl font-black">
+                                        Total: {money(directNetTotal)}
+                                        {directLoyaltyPreview && directLoyaltyPreview.discountAmount > 0 && (
+                                            <span className="ml-2 text-xs font-semibold line-through text-muted-foreground">
+                                                {money(directTotal)}
+                                            </span>
+                                        )}
+                                    </p>
                                 </div>
                                 <button
                                     type="submit"
