@@ -103,6 +103,14 @@ export const PublicOrderTrack: React.FC = () => {
                 totalAmount: 450,
                 paidAmount: 200,
                 balance: 250,
+                loyaltyCashback: {
+                    programName: '40 Aniversario',
+                    tierName: 'Silver',
+                    earnedPoints: 22,
+                    earnedMxn: 22,
+                    balancePoints: 145,
+                    balanceMxn: 145,
+                },
                 steps: [
                     {
                         id: 'received',
@@ -478,6 +486,37 @@ export const PublicOrderTrack: React.FC = () => {
                                     </>
                                 )}
                             </div>
+
+                            {((order as any).loyaltyCashback || isDemoPreview) && (() => {
+                                const cb = (order as any).loyaltyCashback || {
+                                    programName: '40 Aniversario',
+                                    tierName: 'Silver',
+                                    earnedPoints: 22,
+                                    earnedMxn: 22,
+                                    balancePoints: 145,
+                                    balanceMxn: 145,
+                                };
+                                return (
+                                    <div className="rounded-xl border border-[#FEB505]/60 bg-[#FEB505]/15 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                                        <div>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#111111]">
+                                                    {cb.programName} · Cashback acumulado
+                                                </span>
+                                                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-[#FEB505] text-[#111111]">
+                                                    {cb.tierName}
+                                                </span>
+                                            </div>
+                                            <p className="text-[11px] text-[#111111]/75 mt-0.5">
+                                                +{cb.earnedPoints} pts generados · Saldo disponible: {cb.balancePoints} pts
+                                            </p>
+                                        </div>
+                                        <span className="text-base font-bold text-[#111111] shrink-0">
+                                            {formatMoney(cb.balanceMxn)}
+                                        </span>
+                                    </div>
+                                );
+                            })()}
 
                             {/* QR Code */}
                             <div className="border-t border-[#111111]/20 pt-4 flex flex-col items-center text-center">
