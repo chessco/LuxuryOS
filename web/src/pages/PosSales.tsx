@@ -1008,6 +1008,16 @@ const PosSales: React.FC = () => {
     const [limitSubmitting, setLimitSubmitting] = useState(false);
     const [limitError, setLimitError] = useState('');
 
+    // Create Client Modal (Crédito)
+    const [isCreateClientModalOpen, setIsCreateClientModalOpen] = useState(false);
+    const [newClientName, setNewClientName] = useState('');
+    const [newClientPhone, setNewClientPhone] = useState('');
+    const [newClientEmail, setNewClientEmail] = useState('');
+    const [newClientType, setNewClientType] = useState<'RETAIL' | 'VIP' | 'RESELLER'>('RETAIL');
+    const [newClientInitialLimit, setNewClientInitialLimit] = useState('');
+    const [newClientSubmitting, setNewClientSubmitting] = useState(false);
+    const [newClientError, setNewClientError] = useState('');
+
     // Live countdown refresh every 30s
     useEffect(() => {
         const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
@@ -1285,7 +1295,7 @@ const PosSales: React.FC = () => {
 
     // Close Drawers/Modals on Escape
     useEffect(() => {
-        if (!drawerSaleId && !selectedObligationId && !isLimitModalOpen && !confirmCancelSale) return;
+        if (!drawerSaleId && !selectedObligationId && !isLimitModalOpen && !isCreateClientModalOpen && !confirmCancelSale) return;
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
             if (confirmCancelSale && !cancellingId) {
@@ -1295,6 +1305,7 @@ const PosSales: React.FC = () => {
             if (drawerSaleId && !settling && !cancellingId && !refunding) setDrawerSaleId(null);
             if (selectedObligationId && !obligationPaySubmitting) setSelectedObligationId(null);
             if (isLimitModalOpen && !limitSubmitting) setIsLimitModalOpen(false);
+            if (isCreateClientModalOpen && !newClientSubmitting) setIsCreateClientModalOpen(false);
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -1308,6 +1319,8 @@ const PosSales: React.FC = () => {
         obligationPaySubmitting,
         isLimitModalOpen,
         limitSubmitting,
+        isCreateClientModalOpen,
+        newClientSubmitting,
     ]);
 
     // Reset pagination when filters change
@@ -2333,6 +2346,97 @@ const PosSales: React.FC = () => {
         }
     };
 
+    const openCreateClientModal = () => {
+        setNewClientName('');
+        setNewClientPhone('');
+        setNewClientEmail('');
+        setNewClientType('RETAIL');
+        setNewClientInitialLimit('');
+        setNewClientError('');
+        setIsCreateClientModalOpen(true);
+    };
+
+    const handleCreateCreditClient = async (event: React.FormEvent) => {
+        event.preventDefault();
+        setNewClientError('');
+        const cleanName = newClientName.trim();
+        const cleanPhone = newClientPhone.trim();
+        const phoneDigits = cleanPhone.replace(/\D/g, '');
+        const cleanEmail = newClientEmail.trim();
+
+        if (!cleanName) {
+            setNewClientError('El nombre del cliente es obligatorio.');
+            return;
+        }
+        if (phoneDigits.length < 10) {
+            setNewClientError('Captura un teléfono válido de al menos 10 dígitos.');
+            return;
+        }
+
+        const rawLimit = newClientInitialLimit.trim();
+        const parsedLimit = rawLimit ? roundMoney(Number(rawLimit)) : 0;
+        if (rawLimit && (!Number.isFinite(parsedLimit) || parsedLimit < 0)) {
+            setNewClientError('El límite revolvente inicial debe ser un monto válido (0 o mayor).');
+            return;
+        }
+
+        setNewClientSubmitting(true);
+        try {
+            const createdRes = await api.post<{
+                id: string;
+                name: string;
+                phone?: string | null;
+                email?: string | null;
+            }>('/clients', {
+                name: cleanName,
+                phone: cleanPhone,
+                email: cleanEmail || undefined,
+                type: newClientType,
+            });
+            const created = createdRes.data;
+            const createdEntry = {
+                id: created.id,
+                name: created.name || cleanName,
+                phone: created.phone ?? cleanPhone,
+                email: created.email ?? (cleanEmail || null),
+            };
+
+            let creditCreated = false;
+            if (isCreditAdmin && parsedLimit > 0) {
+                await api.put('/commerce/credit/accounts', {
+                    subjectType: 'CLIENT',
+                    clientId: created.id,
+                    revolvingLimit: parsedLimit,
+                    defaultTermDays: 30,
+                    status: 'ACTIVE',
+                });
+                creditCreated = true;
+            }
+
+            setCreditSubjects((prev) => ({
+                ...prev,
+                clients: prev.clients.some((c) => c.id === createdEntry.id)
+                    ? prev.clients
+                    : [createdEntry, ...prev.clients],
+            }));
+            setDirectClients((prev) =>
+                prev.some((c) => c.id === createdEntry.id) ? prev : [createdEntry, ...prev],
+            );
+            setIsCreateClientModalOpen(false);
+            setNotice(
+                creditCreated
+                    ? `Cliente ${createdEntry.name} creado y acreditado con límite revolvente de ${money(parsedLimit)}.`
+                    : `Cliente ${createdEntry.name} (${createdEntry.phone}) registrado correctamente.`,
+            );
+            void loadCreditPortfolio();
+        } catch (err: any) {
+            const message = err?.response?.data?.message || err?.message || 'No fue posible registrar el cliente.';
+            setNewClientError(Array.isArray(message) ? message.join(', ') : String(message));
+        } finally {
+            setNewClientSubmitting(false);
+        }
+    };
+
     const hasActiveFilters = statusFilter !== 'PENDING_PAYMENT' || channelFilter !== 'ALL' || trafficFilter !== 'ALL' || Boolean(query.trim());
 
     const HeaderTh: React.FC<{ label: string; sortKey: SortKey; align?: 'left' | 'right' | 'center' }> = ({
@@ -2518,6 +2622,16 @@ const PosSales: React.FC = () => {
                                 </span>
                                 <span>{loading || creditLoading ? 'Actualizando…' : 'Actualizar'}</span>
                             </button>
+                            {workspaceTab === 'CREDIT' && (
+                                <button
+                                    type="button"
+                                    onClick={openCreateClientModal}
+                                    className={`flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 cursor-pointer ${primaryActionBtnClass}`}
+                                >
+                                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">person_add</span>
+                                    <span>Crear Cliente</span>
+                                </button>
+                            )}
                             {workspaceTab === 'CREDIT' && isCreditAdmin ? (
                                 <button
                                     type="button"
@@ -5700,7 +5814,7 @@ const PosSales: React.FC = () => {
                             <div className="grid grid-cols-2 gap-2">
                                 {([
                                     { id: 'RESELLER', label: 'Revendedor B2B' },
-                                    { id: 'CLIENT', label: 'Cliente Cared' },
+                                    { id: 'CLIENT', label: `Cliente ${brandName}` },
                                 ] as const).map((tab) => (
                                     <button
                                         key={tab.id}
@@ -5715,7 +5829,7 @@ const PosSales: React.FC = () => {
                                         }}
                                         className={`h-10 rounded-xl border text-xs font-black uppercase tracking-wider cursor-pointer transition-all ${
                                             limitSubjectType === tab.id
-                                                ? 'bg-red-600 text-white border-red-600'
+                                                ? activeTabPillClass
                                                 : 'bg-background text-muted-foreground border-border hover:text-foreground'
                                         }`}
                                     >
@@ -5826,6 +5940,143 @@ const PosSales: React.FC = () => {
                                     className={`h-11 px-6 rounded-xl text-xs font-black uppercase tracking-widest disabled:opacity-50 cursor-pointer shadow-lg ${primaryActionBtnClass}`}
                                 >
                                     {limitSubmitting ? 'Guardando…' : 'Guardar Límite Revolvente'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal para Crear Cliente desde Crédito */}
+            {isCreateClientModalOpen && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="create-credit-client-title"
+                    className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                    <div className="bg-card border border-border rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl">
+                        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
+                            <div>
+                                <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${isFabiolaBrand ? 'text-amber-600 dark:text-[#FEB505]' : 'text-red-500'}`}>
+                                    Cartera de {brandName}
+                                </p>
+                                <h2 id="create-credit-client-title" className="text-xl font-black tracking-tight mt-0.5">
+                                    Crear Cliente
+                                </h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => !newClientSubmitting && setIsCreateClientModalOpen(false)}
+                                className="h-9 w-9 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                                aria-label="Cerrar modal de crear cliente"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleCreateCreditClient} className="p-6 space-y-4">
+                            {newClientError && (
+                                <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-400">
+                                    {newClientError}
+                                </div>
+                            )}
+
+                            <div>
+                                <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1" htmlFor="credit-new-client-name">
+                                    Nombre completo *
+                                </label>
+                                <input
+                                    id="credit-new-client-name"
+                                    type="text"
+                                    value={newClientName}
+                                    onChange={(e) => setNewClientName(e.target.value)}
+                                    placeholder="Ej. Francisco Garcia"
+                                    className="w-full h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:border-amber-500 focus:outline-none"
+                                    required
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1" htmlFor="credit-new-client-phone">
+                                        Teléfono (10 dígitos) *
+                                    </label>
+                                    <input
+                                        id="credit-new-client-phone"
+                                        type="tel"
+                                        value={newClientPhone}
+                                        onChange={(e) => setNewClientPhone(e.target.value)}
+                                        placeholder="6442221844"
+                                        className="w-full h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:border-amber-500 focus:outline-none"
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1" htmlFor="credit-new-client-email">
+                                        Correo electrónico
+                                    </label>
+                                    <input
+                                        id="credit-new-client-email"
+                                        type="email"
+                                        value={newClientEmail}
+                                        onChange={(e) => setNewClientEmail(e.target.value)}
+                                        placeholder="Opcional"
+                                        className="w-full h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:border-amber-500 focus:outline-none"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1" htmlFor="credit-new-client-type">
+                                        Tipo de cliente
+                                    </label>
+                                    <select
+                                        id="credit-new-client-type"
+                                        value={newClientType}
+                                        onChange={(e) => setNewClientType(e.target.value as 'RETAIL' | 'VIP' | 'RESELLER')}
+                                        className="w-full h-11 rounded-xl border border-border bg-background px-3 text-xs font-bold text-foreground focus:border-amber-500 focus:outline-none"
+                                    >
+                                        <option value="RETAIL">Cliente Retail</option>
+                                        <option value="VIP">Cliente VIP</option>
+                                        <option value="RESELLER">Revendedor</option>
+                                    </select>
+                                </div>
+                                {isCreditAdmin && (
+                                    <div>
+                                        <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1" htmlFor="credit-new-client-limit">
+                                            Límite revolvente inicial (opcional)
+                                        </label>
+                                        <input
+                                            id="credit-new-client-limit"
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={newClientInitialLimit}
+                                            onChange={(e) => setNewClientInitialLimit(e.target.value)}
+                                            placeholder="Ej. 15000"
+                                            className="w-full h-11 rounded-xl border border-border bg-background px-3 text-sm font-black text-foreground focus:border-amber-500 focus:outline-none"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCreateClientModalOpen(false)}
+                                    disabled={newClientSubmitting}
+                                    className="h-11 px-4 rounded-xl border border-border text-xs font-black uppercase tracking-widest text-muted-foreground hover:text-foreground cursor-pointer disabled:opacity-50"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={newClientSubmitting}
+                                    className={`h-11 px-6 rounded-xl text-xs font-black uppercase tracking-widest disabled:opacity-50 cursor-pointer shadow-lg ${primaryActionBtnClass}`}
+                                >
+                                    {newClientSubmitting ? 'Guardando…' : 'Crear Cliente'}
                                 </button>
                             </div>
                         </form>
