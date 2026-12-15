@@ -900,6 +900,14 @@ const PosSales: React.FC = () => {
     const [modalQrInput, setModalQrInput] = useState('');
     const [modalQrError, setModalQrError] = useState('');
     const [modalQrSearching, setModalQrSearching] = useState(false);
+    const [modalQrCameraActive, setModalQrCameraActive] = useState(false);
+    const [modalQrCameraError, setModalQrCameraError] = useState('');
+    const modalQrVideoRef = useRef<HTMLVideoElement>(null);
+    const modalQrCanvasRef = useRef<HTMLCanvasElement>(null);
+    const modalQrStreamRef = useRef<MediaStream | null>(null);
+    const modalQrRafRef = useRef<number | null>(null);
+    const modalQrCameraTokenRef = useRef(0);
+    const modalQrLastDetectedRef = useRef('');
     const [directLoyaltyProgram, setDirectLoyaltyProgram] = useState<LoyaltyProgram | null>(null);
     const [directLoyaltyTiers, setDirectLoyaltyTiers] = useState<LoyaltyTier[]>([]);
     const [directLoyaltyMembers, setDirectLoyaltyMembers] = useState<LoyaltyMember[]>([]);
@@ -1740,7 +1748,30 @@ const PosSales: React.FC = () => {
         };
     }, [directLoyaltyProgram, directLoyaltyTiers, directLoyaltyMembers, directClientId, directTotal, directCollectNow, directFinancingMode]);
 
-    const handleModalQrLookup = async (rawValue: string) => {
+    const stopModalQrCamera = useCallback(() => {
+        modalQrCameraTokenRef.current += 1;
+        if (modalQrRafRef.current) {
+            cancelAnimationFrame(modalQrRafRef.current);
+            modalQrRafRef.current = null;
+        }
+        if (modalQrStreamRef.current) {
+            modalQrStreamRef.current.getTracks().forEach((track) => track.stop());
+            modalQrStreamRef.current = null;
+        }
+        setModalQrCameraActive(false);
+    }, []);
+
+    useEffect(() => {
+        if (!('BarcodeDetector' in window) && !(window as any).jsQR) {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+            script.async = true;
+            document.head.appendChild(script);
+        }
+        return () => stopModalQrCamera();
+    }, [stopModalQrCamera]);
+
+    const handleModalQrLookup = useCallback(async (rawValue: string) => {
         const cleaned = rawValue.trim();
         if (!cleaned) return;
         const extracted = cleaned.includes('/') ? cleaned.split('/').filter(Boolean).pop() || cleaned : cleaned;
@@ -1793,7 +1824,93 @@ const PosSales: React.FC = () => {
         } finally {
             setModalQrSearching(false);
         }
-    };
+    }, [sales, catalog, adjustDirectCartQty]);
+
+    const startModalQrCamera = useCallback(async () => {
+        stopModalQrCamera();
+        const token = modalQrCameraTokenRef.current;
+        setModalQrCameraError('');
+        modalQrLastDetectedRef.current = '';
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setModalQrCameraError('Este navegador no permite abrir la cámara directamente.');
+            return;
+        }
+        setModalQrCameraActive(true);
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            });
+            if (token !== modalQrCameraTokenRef.current) {
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+            modalQrStreamRef.current = stream;
+            if (modalQrVideoRef.current) {
+                modalQrVideoRef.current.srcObject = stream;
+                modalQrVideoRef.current.setAttribute('playsinline', 'true');
+                await modalQrVideoRef.current.play();
+            }
+
+            let detector: any = null;
+            if ('BarcodeDetector' in window) {
+                try {
+                    detector = new (window as any).BarcodeDetector({
+                        formats: ['qr_code', 'code_128', 'code_39', 'ean_13'],
+                    });
+                } catch {}
+            }
+
+            const scanFrame = async () => {
+                if (token !== modalQrCameraTokenRef.current) return;
+                const video = modalQrVideoRef.current;
+                if (video && video.readyState === video.HAVE_ENOUGH_DATA) {
+                    let detected: string | null = null;
+                    try {
+                        if (detector) {
+                            const codes = await detector.detect(video);
+                            if (codes?.length > 0 && codes[0].rawValue) {
+                                detected = String(codes[0].rawValue);
+                            }
+                        } else if ((window as any).jsQR && modalQrCanvasRef.current) {
+                            const canvas = modalQrCanvasRef.current;
+                            canvas.width = video.videoWidth;
+                            canvas.height = video.videoHeight;
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                                const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                                const code = (window as any).jsQR(img.data, img.width, img.height);
+                                if (code?.data) detected = String(code.data);
+                            }
+                        }
+                    } catch {}
+
+                    if (detected && detected !== modalQrLastDetectedRef.current) {
+                        modalQrLastDetectedRef.current = detected;
+                        stopModalQrCamera();
+                        setModalQrInput(detected);
+                        void handleModalQrLookup(detected);
+                        return;
+                    }
+                }
+                modalQrRafRef.current = requestAnimationFrame(() => {
+                    void scanFrame();
+                });
+            };
+            modalQrRafRef.current = requestAnimationFrame(() => {
+                void scanFrame();
+            });
+        } catch {
+            setModalQrCameraError('No se pudo acceder a la cámara. Verifica los permisos del navegador.');
+            setModalQrCameraActive(false);
+        }
+    }, [stopModalQrCamera, handleModalQrLookup]);
+
+    useEffect(() => {
+        if (!isDirectModalOpen || !modalQrOpen) {
+            stopModalQrCamera();
+        }
+    }, [isDirectModalOpen, modalQrOpen, stopModalQrCamera]);
 
     const handleCreateDirectSale = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -3731,8 +3848,16 @@ const PosSales: React.FC = () => {
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            setModalQrOpen((prev) => !prev);
                                             setModalQrError('');
+                                            setModalQrOpen((prev) => {
+                                                const next = !prev;
+                                                if (next) {
+                                                    window.setTimeout(() => void startModalQrCamera(), 40);
+                                                } else {
+                                                    stopModalQrCamera();
+                                                }
+                                                return next;
+                                            });
                                         }}
                                         className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
                                             modalQrOpen
@@ -3789,7 +3914,32 @@ const PosSales: React.FC = () => {
                                 </div>
                             </div>
                             {modalQrOpen && (
-                                <div className="mt-3 rounded-2xl border border-border bg-background p-3.5 space-y-2">
+                                <div className="mt-3 rounded-2xl border border-border bg-background p-3.5 space-y-3">
+                                    <div className="relative rounded-xl overflow-hidden bg-neutral-950 border border-border">
+                                        <video
+                                            ref={modalQrVideoRef}
+                                            playsInline
+                                            muted
+                                            className={`w-full h-52 object-cover ${modalQrCameraActive ? 'block' : 'hidden'}`}
+                                        />
+                                        <canvas ref={modalQrCanvasRef} className="hidden" />
+                                        {modalQrCameraActive ? (
+                                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                                <div className="w-40 h-40 rounded-2xl border-2 border-[#FEB505] shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+                                            </div>
+                                        ) : (
+                                            <div className="py-6 px-4 text-center text-xs text-neutral-300 space-y-2">
+                                                <p>{modalQrCameraError || 'Cámara en pausa para lectura de QR.'}</p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void startModalQrCamera()}
+                                                    className={`px-3.5 py-1.5 rounded-lg text-xs font-black cursor-pointer ${primaryActionBtnClass}`}
+                                                >
+                                                    Activar cámara
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
                                     <div className="flex flex-wrap items-center gap-2">
                                         <input
                                             type="text"
