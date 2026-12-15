@@ -87,13 +87,6 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
                 { name: 'Finanzas', icon: 'account_balance_wallet', path: '/finance' },
             ]
         },
-        {
-            title: 'Crédito',
-            items: [
-                { name: 'Cartera', icon: 'account_balance_wallet', path: '/pos?workspace=credit' },
-                { name: 'Clientes', icon: 'person_search', path: '/clients' },
-            ],
-        },
         { title: 'POS', items: [
             { name: 'Caja POS', icon: 'point_of_sale', path: '/pos' },
             { name: 'Mostrador', icon: 'storefront', path: '/mostrador' },
@@ -105,6 +98,13 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout, isOpen, onClose }) => {
             { name: 'Banners y Ofertas', icon: 'auto_awesome', path: '/pos/banners-ofertas' },
             { name: 'Admin POS', icon: 'analytics', path: '/pos/admin' },
         ] },
+        {
+            title: 'Crédito',
+            items: [
+                { name: 'Cartera', icon: 'account_balance_wallet', path: '/pos?workspace=credit' },
+                { name: 'Clientes', icon: 'person_search', path: '/clients' },
+            ],
+        },
         { title: 'Inventario', items: [
             { name: 'Inventario', icon: 'precision_manufacturing', path: '/inventory' },
             { name: 'Operaciones', icon: 'move_to_inbox', path: '/inventory/operations' },
