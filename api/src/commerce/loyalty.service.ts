@@ -403,8 +403,70 @@ export class LoyaltyService {
     });
   }
 
+  async getPosSummary(actor: LoyaltyActor) {
+    const session = this.cashier(actor);
+    const program = await this.prisma.loyaltyProgram.findUnique({
+      where: { tenantId_salesChannel: { tenantId: session.tenantId, salesChannel: SalesChannel.RESELLER_POS } },
+      include: this.include,
+    });
+    return program ? this.serializeProgram(program) : this.defaultProgram();
+  }
+
+  async getPosClientSummary(actor: LoyaltyActor, clientId: string) {
+    const session = this.cashier(actor);
+    const cleanClientId = String(clientId || '').trim();
+    if (!cleanClientId) throw new NotFoundException('Cliente no encontrado');
+
+    if ((this.prisma as any).client?.findFirst) {
+      const client = await this.prisma.client.findFirst({
+        where: { id: cleanClientId, tenantId: session.tenantId },
+        select: { id: true },
+      });
+      if (!client) throw new NotFoundException('Cliente no encontrado');
+    }
+
+    const program = await this.prisma.loyaltyProgram.findUnique({
+      where: { tenantId_salesChannel: { tenantId: session.tenantId, salesChannel: SalesChannel.RESELLER_POS } },
+      include: this.include,
+    });
+    if (!program) {
+      return {
+        clientId: cleanClientId,
+        found: false,
+        account: this.emptyAccount(this.defaultProgram().tiers),
+      };
+    }
+
+    const account = await this.prisma.loyaltyAccount.findUnique({
+      where: {
+        tenantId_programId_clientId: {
+          tenantId: session.tenantId,
+          programId: program.id,
+          clientId: cleanClientId,
+        },
+      },
+    });
+    const serialized = this.serializeProgram(program);
+    return {
+      clientId: cleanClientId,
+      found: Boolean(account),
+      account: account
+        ? this.accountView(account, serialized.tiers)
+        : this.emptyAccount(serialized.tiers),
+    };
+  }
+
   async getSelf(actor: LoyaltyActor, options?: { clientId?: string; purchaseAmount?: number }) {
     const session = this.self(actor);
+    const cleanClientId = options?.clientId?.trim() || undefined;
+    if (cleanClientId && (this.prisma as any).client?.findFirst) {
+      const client = await this.prisma.client.findFirst({
+        where: { id: cleanClientId, tenantId: session.tenantId },
+        select: { id: true },
+      });
+      if (!client) throw new NotFoundException('Cliente no encontrado');
+    }
+
     const program = await this.prisma.loyaltyProgram.findUnique({
       where: { tenantId_salesChannel: { tenantId: session.tenantId, salesChannel: SalesChannel.RESELLER_POS } },
       include: this.include,
@@ -423,13 +485,13 @@ export class LoyaltyService {
       };
     }
 
-    const account = options?.clientId
+    const account = cleanClientId
       ? await this.prisma.loyaltyAccount.findUnique({
           where: {
             tenantId_programId_clientId: {
               tenantId: session.tenantId,
               programId: program.id,
-              clientId: options.clientId,
+              clientId: cleanClientId,
             },
           },
         })
@@ -443,13 +505,15 @@ export class LoyaltyService {
           },
         });
 
-    const movements = account
-      ? await this.prisma.loyaltyLedgerEntry.findMany({
-          where: { tenantId: session.tenantId, accountId: account.id },
-          orderBy: { createdAt: 'desc' },
-          take: 50,
-        })
-      : [];
+    const hideClientMovements = Boolean(cleanClientId && session.role === Role.REVENDEDOR);
+    const movements =
+      account && !hideClientMovements
+        ? await this.prisma.loyaltyLedgerEntry.findMany({
+            where: { tenantId: session.tenantId, accountId: account.id },
+            orderBy: { createdAt: 'desc' },
+            take: 50,
+          })
+        : [];
 
     const serialized = this.serializeProgram(program);
     const accountSummary = account
@@ -689,28 +753,30 @@ export class LoyaltyService {
     const postPurchaseTier = this.resolveTierForSpend(activeTiers, Number(nextLifetimeSpend));
 
     if (points <= 0) {
-      await tx.loyaltyAccount.update({
-        where: { id: account.id },
+      const claim = await tx.loyaltyAccount.updateMany({
+        where: { id: account.id, tenantId: sale.tenantId, version: account.version },
         data: {
-          lifetimeSpend: nextLifetimeSpend,
+          lifetimeSpend: { increment: eligibleSpend },
           currentTierName: postPurchaseTier?.name || account.currentTierName || null,
           version: { increment: 1 },
         },
       });
+      if (claim.count !== 1) throw new ConflictException('El saldo de puntos cambió; vuelve a intentar');
       return;
     }
 
     const balance = account.pointsBalance + points;
-    await tx.loyaltyAccount.update({
-      where: { id: account.id },
+    const claim = await tx.loyaltyAccount.updateMany({
+      where: { id: account.id, tenantId: sale.tenantId, version: account.version },
       data: {
-        pointsBalance: balance,
+        pointsBalance: { increment: points },
         lifetimePoints: { increment: points },
-        lifetimeSpend: nextLifetimeSpend,
+        lifetimeSpend: { increment: eligibleSpend },
         currentTierName: postPurchaseTier?.name || null,
         version: { increment: 1 },
       },
     });
+    if (claim.count !== 1) throw new ConflictException('El saldo de puntos cambió; vuelve a intentar');
     await tx.loyaltyLedgerEntry.create({
       data: {
         tenantId: sale.tenantId,

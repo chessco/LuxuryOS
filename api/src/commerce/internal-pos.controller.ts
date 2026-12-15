@@ -25,6 +25,8 @@ export class InternalPosController {
   @Get('sales/:id') getSale(@Request() req: any, @Param('id') id: string) { return this.commerce.getSale(req.user, id); }
   @Post('sales') checkout(@Request() req: any, @Body() body: CreateSaleDto, @Headers('idempotency-key') key?: string) { return this.commerce.checkout(req.user, SalesChannel.JEWELRY_INTERNAL, body, key); }
   @Post('sales/:id/settle') settleSale(@Request() req: any, @Param('id') id: string, @Body() body: SettleSaleDto, @Headers('idempotency-key') key?: string) { return this.commerce.settleSale(req.user, id, body, key); }
-  @Get('loyalty/sales/:id/eligibility') @Roles(Role.VENDEDOR, Role.TENANT_ADMIN) loyaltyEligibility(@Request() req: any, @Param('id') id: string) { return this.loyalty.getSaleEligibility(req.user, id); }
+  @Get('loyalty/summary') loyaltySummary(@Request() req: any) { return this.loyalty.getPosSummary(req.user); }
+  @Get('loyalty/clients/:clientId') loyaltyClientSummary(@Request() req: any, @Param('clientId') clientId: string) { return this.loyalty.getPosClientSummary(req.user, clientId); }
+  @Get('loyalty/sales/:id/eligibility') @Roles(Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) loyaltyEligibility(@Request() req: any, @Param('id') id: string) { return this.loyalty.getSaleEligibility(req.user, id); }
   @Post('sales/:id/cancel') @Roles(Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) cancelSale(@Request() req: any, @Param('id') id: string, @Body() body: CancelSaleDto) { return this.commerce.cancelSale(req.user, id, body); }
 }

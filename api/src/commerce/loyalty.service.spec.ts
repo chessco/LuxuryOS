@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { LoyaltyAccrualMethod, LoyaltyLedgerType, Role } from '@prisma/client';
 import { computePercentageReward, LoyaltyService } from './loyalty.service';
 
@@ -80,8 +80,9 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
           lifetimePoints: 0,
           lifetimeSpend: 25000, // Silver (< 30,000) before purchase
           currentTierName: 'Silver',
+          version: 0,
         }),
-        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
     await service.accrueSaleInTx(
@@ -99,10 +100,11 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
       'cashier',
     );
     // Earned at Silver (5% of 14,000 = 700 pts), upgraded to Gold (25k + 14k = 39k >= 30k) for NEXT purchase
-    expect(tx.loyaltyAccount.update).toHaveBeenCalledWith(
+    expect(tx.loyaltyAccount.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: expect.objectContaining({ id: 'acc-1', tenantId: 'tenant-a', version: 0 }),
         data: expect.objectContaining({
-          pointsBalance: 700,
+          pointsBalance: { increment: 700 },
           currentTierName: 'Gold',
         }),
       }),
@@ -129,8 +131,9 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
           lifetimePoints: 1500,
           lifetimeSpend: 35000, // Gold
           currentTierName: 'Gold',
+          version: 0,
         }),
-        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
     await service.accrueSaleInTx(
@@ -191,14 +194,14 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
         findUnique: jest.fn().mockResolvedValue({ id: 'existing-entry', points: 700 }),
         create: jest.fn(),
       },
-      loyaltyAccount: { upsert: jest.fn(), update: jest.fn() },
+      loyaltyAccount: { upsert: jest.fn(), updateMany: jest.fn() },
     };
     await service.accrueSaleInTx(
       tx,
       { id: 'sale-dup', tenantId: 'tenant-a', resellerId: 'r', salesChannel: 'RESELLER_POS', status: 'PAID', totalAmount: 14000 },
       'cashier',
     );
-    expect(tx.loyaltyAccount.update).not.toHaveBeenCalled();
+    expect(tx.loyaltyAccount.updateMany).not.toHaveBeenCalled();
     expect(tx.loyaltyLedgerEntry.create).not.toHaveBeenCalled();
   });
 
@@ -301,8 +304,8 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
       },
       loyaltyLedgerEntry: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn() },
       loyaltyAccount: {
-        upsert: jest.fn().mockResolvedValue({ id: 'account', pointsBalance: 10, lifetimePoints: 10, lifetimeSpend: 480 }),
-        update: jest.fn(),
+        upsert: jest.fn().mockResolvedValue({ id: 'account', pointsBalance: 10, lifetimePoints: 10, lifetimeSpend: 480, version: 0 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
     await service.accrueSaleInTx(
@@ -310,11 +313,129 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
       { id: 'sale-legacy', tenantId: 'tenant-a', resellerId: 'reseller-a', salesChannel: 'RESELLER_POS', status: 'PAID', creditedAmount: 0, totalAmount: 40 },
       'cashier',
     );
-    expect(tx.loyaltyAccount.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ pointsBalance: 12, currentTierName: 'Plata' }) }),
+    expect(tx.loyaltyAccount.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ version: 0 }),
+        data: expect.objectContaining({ pointsBalance: { increment: 2 }, currentTierName: 'Plata' }),
+      }),
     );
     expect(tx.loyaltyLedgerEntry.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ points: 2, tierNameSnapshot: 'Bronce' }) }),
     );
+  });
+
+  it('rejects concurrent accrual on version conflict via optimistic locking', async () => {
+    const txConflict: any = {
+      loyaltyProgram: { findUnique: jest.fn().mockResolvedValue(JEWELRY_PROGRAM) },
+      loyaltyLedgerEntry: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn() },
+      loyaltyAccount: {
+        upsert: jest.fn().mockResolvedValue({
+          id: 'acc-race',
+          pointsBalance: 100,
+          lifetimePoints: 100,
+          lifetimeSpend: 1000,
+          currentTierName: 'Silver',
+          version: 3,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+    };
+
+    await expect(
+      service.accrueSaleInTx(
+        txConflict,
+        {
+          id: 'sale-race',
+          tenantId: 'tenant-a',
+          clientId: 'client-1',
+          salesChannel: 'JEWELRY_INTERNAL',
+          status: 'PAID',
+          creditedAmount: 0,
+          totalAmount: 10000,
+        },
+        'cashier',
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(txConflict.loyaltyLedgerEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('allows VENDEDOR/TENANT_ADMIN/SYSTEM_ADMIN to read POS summary & client summary while blocking REVENDEDOR and cross-tenant clients', async () => {
+    const prisma: any = {
+      client: {
+        findFirst: jest.fn().mockImplementation(async ({ where }: any) =>
+          where.id === 'client-tenant-a' && where.tenantId === 'tenant-a' ? { id: 'client-tenant-a' } : null,
+        ),
+      },
+      loyaltyProgram: { findUnique: jest.fn().mockResolvedValue(JEWELRY_PROGRAM) },
+      loyaltyAccount: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'acc-client',
+          pointsBalance: 700,
+          lifetimePoints: 700,
+          lifetimeSpend: 14000,
+          currentTierName: 'Silver',
+        }),
+      },
+    };
+    const posService = new LoyaltyService(prisma);
+
+    for (const role of [Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN]) {
+      const summary = await posService.getPosSummary({ id: 'u-1', tenantId: 'tenant-a', role });
+      expect(summary.program.isActive).toBe(true);
+
+      const clientSummary = await posService.getPosClientSummary(
+        { id: 'u-1', tenantId: 'tenant-a', role },
+        'client-tenant-a',
+      );
+      expect(clientSummary.found).toBe(true);
+      expect(clientSummary.account.pointsBalance).toBe(700);
+    }
+
+    await expect(
+      posService.getPosSummary({ id: 'r-1', tenantId: 'tenant-a', role: Role.REVENDEDOR }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      posService.getPosClientSummary({ id: 'u-1', tenantId: 'tenant-a', role: Role.VENDEDOR }, 'client-other-tenant'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('hides cross-reseller ledger movements from REVENDEDOR when querying getSelf by clientId and enforces tenant ownership', async () => {
+    const prisma: any = {
+      client: {
+        findFirst: jest.fn().mockImplementation(async ({ where }: any) =>
+          where.id === 'client-1' && where.tenantId === 'tenant-a' ? { id: 'client-1' } : null,
+        ),
+      },
+      loyaltyProgram: { findUnique: jest.fn().mockResolvedValue(JEWELRY_PROGRAM) },
+      loyaltyAccount: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'acc-1',
+          pointsBalance: 500,
+          lifetimePoints: 500,
+          lifetimeSpend: 10000,
+          currentTierName: 'Silver',
+        }),
+      },
+      loyaltyLedgerEntry: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'led-1', points: 500 }]),
+      },
+    };
+    const s = new LoyaltyService(prisma);
+
+    const resellerView = await s.getSelf(
+      { id: 'res-1', tenantId: 'tenant-a', role: Role.REVENDEDOR },
+      { clientId: 'client-1', purchaseAmount: 1000 },
+    );
+    expect(resellerView.account.pointsBalance).toBe(500);
+    expect(resellerView.movements).toEqual([]);
+    expect(resellerView.estimate?.estimatedPoints).toBe(50);
+    expect(prisma.loyaltyLedgerEntry.findMany).not.toHaveBeenCalled();
+
+    await expect(
+      s.getSelf(
+        { id: 'res-1', tenantId: 'tenant-a', role: Role.REVENDEDOR },
+        { clientId: 'foreign-client' },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

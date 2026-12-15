@@ -64,6 +64,24 @@ export type LoyaltySaleEligibility = {
     discountAmount: number;
 };
 
+export type LoyaltyClientAccountSummary = {
+    pointsBalance: number;
+    lifetimePoints: number;
+    lifetimeSpend: number;
+    currentTier: {
+        id?: string;
+        name: string;
+        minSpend?: number;
+        rewardRatePercent?: number;
+    } | null;
+    nextTier?: {
+        id?: string;
+        name: string;
+        minSpend?: number;
+    } | null;
+    progressPercent?: number;
+};
+
 const idempotencyKey = () => globalThis.crypto?.randomUUID?.()
     || `loyalty-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -121,6 +139,19 @@ export const LoyaltyService = {
             program: mapProgramFromServer(response.data?.program),
             tiers: mapTiersFromServer(response.data?.tiers),
         };
+    },
+    getPosSummary: async (): Promise<{ program: LoyaltyProgram; tiers: LoyaltyTier[] }> => {
+        const response = await api.get('/commerce/loyalty/summary');
+        return {
+            program: mapProgramFromServer(response.data?.program),
+            tiers: mapTiersFromServer(response.data?.tiers),
+        };
+    },
+    getPosClientSummary: async (
+        clientId: string,
+    ): Promise<{ clientId: string; found: boolean; account: LoyaltyClientAccountSummary }> => {
+        const response = await api.get(`/commerce/loyalty/clients/${encodeURIComponent(clientId)}`);
+        return response.data;
     },
     saveConfiguration: async (program: LoyaltyProgram, tiers: LoyaltyTier[]) => {
         const payload = {

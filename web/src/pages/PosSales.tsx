@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import api, { resolveMediaUrl } from '../services/api';
 import { useTenantBranding } from '../context/TenantBrandingContext';
-import { LoyaltyMember, LoyaltyProgram, LoyaltySaleEligibility, LoyaltyService, LoyaltyTier } from '../services/loyalty.service';
+import { LoyaltyClientAccountSummary, LoyaltyProgram, LoyaltySaleEligibility, LoyaltyService, LoyaltyTier } from '../services/loyalty.service';
 import Loyalty40Anniversary from './Loyalty40Anniversary';
 
 type CommerceSaleStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED';
@@ -910,7 +910,8 @@ const PosSales: React.FC = () => {
     const modalQrLastDetectedRef = useRef('');
     const [directLoyaltyProgram, setDirectLoyaltyProgram] = useState<LoyaltyProgram | null>(null);
     const [directLoyaltyTiers, setDirectLoyaltyTiers] = useState<LoyaltyTier[]>([]);
-    const [directLoyaltyMembers, setDirectLoyaltyMembers] = useState<LoyaltyMember[]>([]);
+    const [directClientLoyaltyAccount, setDirectClientLoyaltyAccount] = useState<LoyaltyClientAccountSummary | null>(null);
+    const [directClientLoyaltyFound, setDirectClientLoyaltyFound] = useState(false);
     const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [catalogSearch, setCatalogSearch] = useState('');
@@ -1632,21 +1633,18 @@ const PosSales: React.FC = () => {
             ]);
             setCatalog(Array.isArray(catalogRes.data) ? catalogRes.data : []);
             setDirectClients(Array.isArray(clientsRes.data) ? clientsRes.data : []);
-            LoyaltyService.getConfiguration()
-                .then(async (cfg) => {
+            setDirectClientLoyaltyAccount(null);
+            setDirectClientLoyaltyFound(false);
+            LoyaltyService.getPosSummary()
+                .then((cfg) => {
                     setDirectLoyaltyProgram(cfg.program);
                     setDirectLoyaltyTiers(cfg.tiers || []);
-                    if (cfg.program?.active) {
-                        const membersRes = await LoyaltyService.getMembers().catch(() => ({ items: [] as LoyaltyMember[], total: 0 }));
-                        setDirectLoyaltyMembers(membersRes.items || []);
-                    } else {
-                        setDirectLoyaltyMembers([]);
-                    }
                 })
                 .catch(() => {
                     setDirectLoyaltyProgram(null);
                     setDirectLoyaltyTiers([]);
-                    setDirectLoyaltyMembers([]);
+                    setDirectClientLoyaltyAccount(null);
+                    setDirectClientLoyaltyFound(false);
                 });
         } catch (err: any) {
             const message = err?.response?.data?.message || err?.message || 'No fue posible cargar el catálogo POS.';
@@ -1719,17 +1717,38 @@ const PosSales: React.FC = () => {
         [directItems],
     );
 
+    useEffect(() => {
+        if (!isDirectModalOpen || !directLoyaltyProgram?.active || !directClientId) {
+            setDirectClientLoyaltyAccount(null);
+            setDirectClientLoyaltyFound(false);
+            return;
+        }
+        let cancelled = false;
+        LoyaltyService.getPosClientSummary(directClientId)
+            .then((res) => {
+                if (cancelled) return;
+                setDirectClientLoyaltyAccount(res?.account || null);
+                setDirectClientLoyaltyFound(Boolean(res?.found));
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setDirectClientLoyaltyAccount(null);
+                setDirectClientLoyaltyFound(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isDirectModalOpen, directLoyaltyProgram?.active, directClientId]);
+
     const directLoyaltyPreview = useMemo(() => {
         if (!directLoyaltyProgram?.active) return null;
         const activeTiers = [...directLoyaltyTiers]
             .filter((t) => t.isActive !== false)
             .sort((a, b) => Number(a.minimumSpend || 0) - Number(b.minimumSpend || 0));
-        const member = directClientId
-            ? directLoyaltyMembers.find((m) => m.clientId === directClientId) || null
-            : null;
+        const tierNameFromAccount = directClientLoyaltyAccount?.currentTier?.name;
         const tier =
-            (member
-                ? activeTiers.find((t) => t.name.toLowerCase() === member.tierName.toLowerCase())
+            (tierNameFromAccount
+                ? activeTiers.find((t) => t.name.toLowerCase() === tierNameFromAccount.toLowerCase())
                 : undefined) || activeTiers[0];
         const pointValue = Math.max(0.01, Number(directLoyaltyProgram.pointValue || 1));
         const rewardRatePercent = Number(tier?.rewardRatePercent || 0);
@@ -1742,11 +1761,20 @@ const PosSales: React.FC = () => {
             tierName: tier?.name || 'Silver',
             rewardRatePercent,
             pointValue,
-            member,
+            hasAccount: directClientLoyaltyFound && Boolean(directClientLoyaltyAccount),
+            pointsBalance: Number(directClientLoyaltyAccount?.pointsBalance || 0),
             estimatedPoints,
             estimatedCashbackMxn,
         };
-    }, [directLoyaltyProgram, directLoyaltyTiers, directLoyaltyMembers, directClientId, directTotal, directCollectNow, directFinancingMode]);
+    }, [
+        directLoyaltyProgram,
+        directLoyaltyTiers,
+        directClientLoyaltyAccount,
+        directClientLoyaltyFound,
+        directTotal,
+        directCollectNow,
+        directFinancingMode,
+    ]);
 
     const stopModalQrCamera = useCallback(() => {
         modalQrCameraTokenRef.current += 1;
@@ -4932,8 +4960,8 @@ const PosSales: React.FC = () => {
                                             </div>
                                             <p className="text-xs text-amber-900/85 dark:text-amber-200/80 mt-0.5">
                                                 {directClientId
-                                                    ? directLoyaltyPreview.member
-                                                        ? `Saldo actual: ${directLoyaltyPreview.member.pointsBalance.toLocaleString('es-MX')} pts (${money(directLoyaltyPreview.member.pointsBalance * directLoyaltyPreview.pointValue)})`
+                                                    ? directLoyaltyPreview.hasAccount
+                                                        ? `Saldo actual: ${directLoyaltyPreview.pointsBalance.toLocaleString('es-MX')} pts (${money(directLoyaltyPreview.pointsBalance * directLoyaltyPreview.pointValue)})`
                                                         : 'Cliente registrado listo para iniciar acumulación de cashback en esta compra.'
                                                     : 'Selecciona un cliente registrado para acumular cashback al cobrar de contado.'}
                                             </p>
