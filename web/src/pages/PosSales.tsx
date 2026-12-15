@@ -551,7 +551,7 @@ const CreditFinancingPanel: React.FC<CreditFinancingPanelProps> = ({
                     <span className="material-symbols-outlined text-[16px]">info</span>
                     <span>{subjectHint}</span>
                 </div>
-            ) : (
+            ) : (creditLoading || (creditSummary && (creditSummary.revolvingLimit > 0 || creditSummary.activeNonRevolvingCount > 0))) ? (
                 <div className="rounded-2xl border border-border bg-muted/30 p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -632,7 +632,7 @@ const CreditFinancingPanel: React.FC<CreditFinancingPanelProps> = ({
                         </>
                     ) : null}
                 </div>
-            )}
+            ) : null}
 
             {(financingMode === 'CASH' || financingMode === 'MIXED') && (
                 <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-3.5">
@@ -646,7 +646,10 @@ const CreditFinancingPanel: React.FC<CreditFinancingPanelProps> = ({
                                     onClick={() => onPayMethodChange(method.id)}
                                     className={`h-10 rounded-xl border text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                                         active
-                                            ? 'bg-red-600 text-white border-red-600 shadow-md'
+                                            ? (typeof document !== 'undefined' &&
+                                              document.documentElement.style.getPropertyValue('--brand-primary').trim().toUpperCase() === '#FEB505')
+                                                ? 'bg-[#FEB505] text-neutral-950 border-[#FEB505] shadow-md'
+                                                : 'bg-red-600 text-white border-red-600 shadow-md'
                                             : 'bg-background text-muted-foreground border-border hover:text-foreground'
                                     }`}
                                 >
