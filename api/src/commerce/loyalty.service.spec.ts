@@ -23,9 +23,10 @@ const JEWELRY_PROGRAM = {
 
 describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
   const prisma: any = {
-    loyaltyProgram: { findUnique: jest.fn() },
+    loyaltyProgram: { findUnique: jest.fn(), findMany: jest.fn() },
     loyaltyAccount: { findUnique: jest.fn(), findMany: jest.fn() },
     loyaltyLedgerEntry: { findMany: jest.fn() },
+    $transaction: jest.fn(),
   };
   const service = new LoyaltyService(prisma);
 
@@ -263,8 +264,9 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
           pointsBalance: 500, // 200 pts already redeemed previously
           lifetimeSpend: 14000,
           currentTierName: 'Silver',
+          version: 1,
         }),
-        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       commerceAuditLog: { create: jest.fn() },
     };
@@ -278,9 +280,10 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
 
     expect(res.reversedPoints).toBe(500);
     expect(res.shortfall).toBe(200);
-    expect(tx.loyaltyAccount.update).toHaveBeenCalledWith(
+    expect(tx.loyaltyAccount.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ pointsBalance: 0 }),
+        where: expect.objectContaining({ id: 'acc-1', tenantId: 'tenant-a', version: 1 }),
+        data: expect.objectContaining({ pointsBalance: 0, version: { increment: 1 } }),
       }),
     );
     expect(tx.commerceAuditLog.create).toHaveBeenCalled();
@@ -512,5 +515,140 @@ describe('LoyaltyService 40 Aniversario (CARED-LTY-001)', () => {
       postTierName: 'Gold',
       tierUpgraded: true,
     });
+  });
+
+  it('expires inactive loyalty accounts older than inactivityMonths with EXPIRATION ledger entry', async () => {
+    const now = new Date('2026-12-15T12:00:00.000Z');
+    const oldActivity = new Date('2025-10-01T12:00:00.000Z');
+
+    prisma.loyaltyProgram.findMany.mockResolvedValue([
+      {
+        id: 'program-jewelry',
+        tenantId: 'tenant-a',
+        inactivityMonths: 12,
+        rulesVersion: 1,
+        pointValueMxn: 1,
+      },
+    ]);
+    prisma.loyaltyAccount.findMany.mockResolvedValue([
+      {
+        id: 'acc-old',
+        pointsBalance: 450,
+        version: 3,
+        updatedAt: oldActivity,
+        ledgerEntries: [{ createdAt: oldActivity }],
+      },
+    ]);
+
+    const tx: any = {
+      loyaltyLedgerEntry: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'exp-1' }),
+      },
+      loyaltyAccount: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'acc-old',
+          tenantId: 'tenant-a',
+          pointsBalance: 450,
+          version: 3,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    prisma.$transaction.mockImplementation((cb: any) => cb(tx));
+
+    const result = await service.expireInactiveAccountsGlobally(now);
+
+    expect(result).toEqual({ expiredAccounts: 1, expiredPoints: 450 });
+    expect(tx.loyaltyAccount.updateMany).toHaveBeenCalledWith({
+      where: { id: 'acc-old', tenantId: 'tenant-a', version: 3, pointsBalance: 450 },
+      data: { pointsBalance: 0, version: { increment: 1 } },
+    });
+    expect(tx.loyaltyLedgerEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 'tenant-a',
+        programId: 'program-jewelry',
+        accountId: 'acc-old',
+        type: LoyaltyLedgerType.EXPIRATION,
+        points: -450,
+        balanceAfter: 0,
+        eventKey: 'account:acc-old:expire:2026-12',
+      }),
+    });
+  });
+
+  it('skips accounts with recent activity within inactivityMonths', async () => {
+    const now = new Date('2026-12-15T12:00:00.000Z');
+    const recentActivity = new Date('2026-06-01T12:00:00.000Z');
+
+    prisma.loyaltyProgram.findMany.mockResolvedValue([
+      {
+        id: 'program-jewelry',
+        tenantId: 'tenant-a',
+        inactivityMonths: 12,
+        rulesVersion: 1,
+        pointValueMxn: 1,
+      },
+    ]);
+    prisma.loyaltyAccount.findMany.mockResolvedValue([
+      {
+        id: 'acc-recent',
+        pointsBalance: 300,
+        version: 2,
+        updatedAt: recentActivity,
+        ledgerEntries: [{ createdAt: recentActivity }],
+      },
+    ]);
+
+    const result = await service.expireInactiveAccountsGlobally(now);
+
+    expect(result).toEqual({ expiredAccounts: 0, expiredPoints: 0 });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('skips writing EXPIRATION ledger entry when optimistic version lock conflicts', async () => {
+    const now = new Date('2026-12-15T12:00:00.000Z');
+    const oldActivity = new Date('2025-01-01T12:00:00.000Z');
+
+    prisma.loyaltyProgram.findMany.mockResolvedValue([
+      {
+        id: 'program-jewelry',
+        tenantId: 'tenant-a',
+        inactivityMonths: 12,
+        rulesVersion: 1,
+        pointValueMxn: 1,
+      },
+    ]);
+    prisma.loyaltyAccount.findMany.mockResolvedValue([
+      {
+        id: 'acc-race',
+        pointsBalance: 800,
+        version: 4,
+        updatedAt: oldActivity,
+        ledgerEntries: [{ createdAt: oldActivity }],
+      },
+    ]);
+
+    const tx: any = {
+      loyaltyLedgerEntry: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+      },
+      loyaltyAccount: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'acc-race',
+          tenantId: 'tenant-a',
+          pointsBalance: 800,
+          version: 4,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+    };
+    prisma.$transaction.mockImplementation((cb: any) => cb(tx));
+
+    const result = await service.expireInactiveAccountsGlobally(now);
+
+    expect(result).toEqual({ expiredAccounts: 0, expiredPoints: 0 });
+    expect(tx.loyaltyLedgerEntry.create).not.toHaveBeenCalled();
   });
 });

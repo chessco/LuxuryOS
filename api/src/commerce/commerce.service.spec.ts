@@ -1528,4 +1528,188 @@ describe('CommerceService Omnichannel OMS & Handoff', () => {
     expect(settled.balanceDue).toBe(0);
     expect(settled.creditObligations).toHaveLength(1);
   });
+
+  it('processes full refund of PAID sale: cancels, refunds payment, restocks stock, voids commission, and reverses loyalty points', async () => {
+    const adminActor = { id: 'admin-1', tenantId: 'tenant-1', role: Role.TENANT_ADMIN };
+    const loyaltyMock: any = {
+      reverseSaleInTx: jest.fn().mockResolvedValue({ reversedPoints: 1400, shortfall: 0, restoredRedeemedPoints: 0 }),
+    };
+    const refundService = new CommerceService(prisma, undefined, loyaltyMock);
+
+    const paidSale = {
+      id: 'sale-paid-full',
+      tenantId: 'tenant-1',
+      resellerId: 'reseller-1',
+      clientId: 'client-1',
+      salesChannel: SalesChannel.RESELLER_POS,
+      handoffCode: 'REV1-009',
+      status: CommerceSaleStatus.PAID,
+      paymentStatus: CommercePaymentStatus.PAID,
+      currency: 'MXN',
+      subtotalAmount: 14000,
+      discountAmount: 0,
+      totalAmount: 14000,
+      paidAmount: 14000,
+      creditedAmount: 0,
+      commissionStatus: 'EARNED',
+      items: [
+        { id: 'item-1', productId: 'prod-1', skuSnapshot: 'SKU-1', nameSnapshot: 'Anillo', unitPrice: 14000, quantity: 2, lineTotal: 14000 },
+      ],
+      payments: [],
+      reservations: [],
+      creditObligations: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    tx.commerceSale.findFirst.mockResolvedValue(paidSale);
+    tx.commerceSale.updateMany.mockResolvedValue({ count: 1 });
+    tx.commerceProduct.findFirst.mockResolvedValue({ id: 'prod-1', stockOnHand: 5 });
+    tx.commerceProduct.updateMany.mockResolvedValue({ count: 1 });
+    tx.commerceSale.findUniqueOrThrow.mockResolvedValue({
+      ...paidSale,
+      status: CommerceSaleStatus.CANCELLED,
+      paymentStatus: CommercePaymentStatus.REFUNDED,
+      paidAmount: 0,
+      commissionStatus: 'VOIDED',
+      cancellationReason: 'Cliente cambió de opinión',
+      cancelledAt: new Date(),
+    });
+
+    const result: any = await refundService.refundSale(
+      adminActor,
+      paidSale.id,
+      { reason: 'Cliente cambió de opinión' },
+      'refund-key-1',
+    );
+
+    expect(tx.commerceSale.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: CommerceSaleStatus.CANCELLED,
+          paymentStatus: CommercePaymentStatus.REFUNDED,
+          commissionStatus: 'VOIDED',
+        }),
+      }),
+    );
+    expect(tx.commercePayment.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        saleId: paidSale.id,
+        method: 'REEMBOLSO',
+        status: CommercePaymentStatus.REFUNDED,
+        idempotencyKey: 'refund:refund-key-1',
+      }),
+    });
+    expect(tx.commerceProduct.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'prod-1', stockOnHand: 5 }),
+        data: { stockOnHand: 7 },
+      }),
+    );
+    expect(tx.inventoryMovement.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: InventoryMovementType.ENTRY,
+        quantityDelta: 2,
+        balanceAfter: 7,
+      }),
+    });
+    expect(loyaltyMock.reverseSaleInTx).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        tenantId: 'tenant-1',
+        sale: paidSale,
+        refundAmount: 14000,
+        reversalKey: 'refund-key-1',
+      }),
+    );
+    expect(result.status).toBe(CommerceSaleStatus.CANCELLED);
+    expect(result.loyaltyReversal).toEqual({ reversedPoints: 1400, shortfall: 0, restoredRedeemedPoints: 0 });
+  });
+
+  it('processes partial refund of PAID sale: keeps status PAID, does not restock by default, and passes partial refundAmount', async () => {
+    const adminActor = { id: 'admin-1', tenantId: 'tenant-1', role: Role.TENANT_ADMIN };
+    const loyaltyMock: any = {
+      reverseSaleInTx: jest.fn().mockResolvedValue({ reversedPoints: 300, shortfall: 0, restoredRedeemedPoints: 0 }),
+    };
+    const refundService = new CommerceService(prisma, undefined, loyaltyMock);
+
+    const paidSale = {
+      id: 'sale-paid-partial',
+      tenantId: 'tenant-1',
+      resellerId: 'reseller-1',
+      clientId: 'client-1',
+      salesChannel: SalesChannel.JEWELRY_INTERNAL,
+      handoffCode: 'ORD-010',
+      status: CommerceSaleStatus.PAID,
+      paymentStatus: CommercePaymentStatus.PAID,
+      currency: 'MXN',
+      subtotalAmount: 10000,
+      discountAmount: 0,
+      totalAmount: 10000,
+      paidAmount: 10000,
+      creditedAmount: 0,
+      commissionStatus: 'NONE',
+      items: [
+        { id: 'item-1', productId: 'prod-1', skuSnapshot: 'SKU-1', nameSnapshot: 'Pulsera', unitPrice: 10000, quantity: 1, lineTotal: 10000 },
+      ],
+      payments: [],
+      reservations: [],
+      creditObligations: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    tx.commerceSale.findFirst.mockResolvedValue(paidSale);
+    tx.commerceSale.updateMany.mockResolvedValue({ count: 1 });
+    tx.commerceSale.findUniqueOrThrow.mockResolvedValue({
+      ...paidSale,
+      status: CommerceSaleStatus.PAID,
+      paymentStatus: CommercePaymentStatus.PARTIAL,
+      paidAmount: 7000,
+    });
+
+    const result: any = await refundService.refundSale(
+      adminActor,
+      paidSale.id,
+      { amount: 3000, reason: 'Bonificación parcial' },
+      'refund-partial-1',
+    );
+
+    expect(tx.commerceSale.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paymentStatus: CommercePaymentStatus.PARTIAL,
+        }),
+      }),
+    );
+    expect(tx.commerceSale.updateMany.mock.calls[0][0].data.status).toBeUndefined();
+    expect(tx.commerceProduct.updateMany).not.toHaveBeenCalled();
+    expect(loyaltyMock.reverseSaleInTx).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ refundAmount: 3000 }),
+    );
+    expect(result.status).toBe(CommerceSaleStatus.PAID);
+    expect(result.paidAmount).toBe(7000);
+  });
+
+  it('rejects refundSale from non-admin roles or non-PAID sales', async () => {
+    await expect(
+      service.refundSale(cashierActor, 'sale-1', { reason: 'Sin permiso' }, 'refund-err-1'),
+    ).rejects.toThrow(ForbiddenException);
+
+    const adminActor = { id: 'admin-1', tenantId: 'tenant-1', role: Role.TENANT_ADMIN };
+    tx.commerceSale.findFirst.mockResolvedValue({
+      id: 'sale-pending',
+      tenantId: 'tenant-1',
+      status: CommerceSaleStatus.PENDING_PAYMENT,
+      paidAmount: 0,
+      items: [],
+      payments: [],
+      reservations: [],
+    });
+
+    await expect(
+      service.refundSale(adminActor, 'sale-pending', {}, 'refund-err-2'),
+    ).rejects.toThrow(ConflictException);
+  });
 });

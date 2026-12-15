@@ -5,7 +5,7 @@ import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { CommerceService } from './commerce.service';
 import { CreateProductDto, RecordProductMovementDto, UpdateProductDto } from './dto/commerce-product.dto';
-import { CancelSaleDto, CreateSaleDto, SettleSaleDto } from './dto/commerce-sale.dto';
+import { CancelSaleDto, CreateSaleDto, RefundSaleDto, SettleSaleDto } from './dto/commerce-sale.dto';
 import { LoyaltyService } from './loyalty.service';
 
 @Controller('commerce')
@@ -29,4 +29,5 @@ export class InternalPosController {
   @Get('loyalty/clients/:clientId') loyaltyClientSummary(@Request() req: any, @Param('clientId') clientId: string) { return this.loyalty.getPosClientSummary(req.user, clientId); }
   @Get('loyalty/sales/:id/eligibility') @Roles(Role.VENDEDOR, Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) loyaltyEligibility(@Request() req: any, @Param('id') id: string) { return this.loyalty.getSaleEligibility(req.user, id); }
   @Post('sales/:id/cancel') @Roles(Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) cancelSale(@Request() req: any, @Param('id') id: string, @Body() body: CancelSaleDto) { return this.commerce.cancelSale(req.user, id, body); }
+  @Post('sales/:id/refund') @Roles(Role.TENANT_ADMIN, Role.SYSTEM_ADMIN) refundSale(@Request() req: any, @Param('id') id: string, @Body() body: RefundSaleDto, @Headers('idempotency-key') key?: string) { return this.commerce.refundSale(req.user, id, body, key); }
 }

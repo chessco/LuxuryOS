@@ -878,8 +878,8 @@ export class LoyaltyService {
     const nextTier = this.resolveTierForSpend(activeTiers, Number(nextSpend));
     const nextBalance = account.pointsBalance - actualDeducted;
 
-    await tx.loyaltyAccount.update({
-      where: { id: account.id },
+    const updatedAccount = await tx.loyaltyAccount.updateMany({
+      where: { id: account.id, tenantId: args.tenantId, version: account.version },
       data: {
         pointsBalance: nextBalance,
         lifetimeSpend: nextSpend,
@@ -887,6 +887,9 @@ export class LoyaltyService {
         version: { increment: 1 },
       },
     });
+    if (updatedAccount.count !== 1) {
+      throw new ConflictException('La cuenta de lealtad cambió durante la reversión; vuelve a intentar');
+    }
 
     if (actualDeducted > 0) {
       await tx.loyaltyLedgerEntry.create({
@@ -1091,5 +1094,95 @@ export class LoyaltyService {
       nextTier: this.toTierSummary(next),
       progressPercent: progress,
     };
+  }
+
+  async expireInactiveAccountsGlobally(
+    now = new Date(),
+  ): Promise<{ expiredAccounts: number; expiredPoints: number }> {
+    const programs = await this.prisma.loyaltyProgram.findMany({
+      where: { isActive: true, inactivityMonths: { gt: 0 } },
+      select: { id: true, tenantId: true, inactivityMonths: true, rulesVersion: true, pointValueMxn: true },
+    });
+
+    let expiredAccounts = 0;
+    let expiredPoints = 0;
+    const periodTag = now.toISOString().slice(0, 7);
+
+    for (const program of programs) {
+      const cutoff = new Date(now);
+      cutoff.setMonth(cutoff.getMonth() - program.inactivityMonths);
+
+      const accounts = await this.prisma.loyaltyAccount.findMany({
+        where: { tenantId: program.tenantId, programId: program.id, pointsBalance: { gt: 0 } },
+        take: 200,
+        select: {
+          id: true,
+          pointsBalance: true,
+          version: true,
+          updatedAt: true,
+          ledgerEntries: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
+        },
+      });
+
+      for (const account of accounts) {
+        const lastActivity = account.ledgerEntries?.[0]?.createdAt ?? account.updatedAt;
+        if (lastActivity && new Date(lastActivity).getTime() > cutoff.getTime()) {
+          continue;
+        }
+
+        await this.prisma.$transaction(async (tx: any) => {
+          const eventKey = `account:${account.id}:expire:${periodTag}`;
+          const existing = await tx.loyaltyLedgerEntry.findUnique({
+            where: {
+              tenantId_programId_eventKey: {
+                tenantId: program.tenantId,
+                programId: program.id,
+                eventKey,
+              },
+            },
+          });
+          if (existing) return;
+
+          const fresh = await tx.loyaltyAccount.findUnique({
+            where: { id: account.id },
+            select: { id: true, tenantId: true, pointsBalance: true, version: true },
+          });
+          if (!fresh || fresh.pointsBalance <= 0) return;
+
+          const claimed = await tx.loyaltyAccount.updateMany({
+            where: {
+              id: fresh.id,
+              tenantId: program.tenantId,
+              version: fresh.version,
+              pointsBalance: fresh.pointsBalance,
+            },
+            data: { pointsBalance: 0, version: { increment: 1 } },
+          });
+          if (claimed.count !== 1) return;
+
+          await tx.loyaltyLedgerEntry.create({
+            data: {
+              tenantId: program.tenantId,
+              programId: program.id,
+              accountId: fresh.id,
+              type: LoyaltyLedgerType.EXPIRATION,
+              points: -fresh.pointsBalance,
+              balanceAfter: 0,
+              sourceType: 'LOYALTY_EXPIRATION',
+              sourceId: fresh.id,
+              eventKey,
+              description: `Expiración automática por ${program.inactivityMonths} meses de inactividad`,
+              rulesVersion: program.rulesVersion,
+              pointValueSnapshot: program.pointValueMxn,
+            },
+          });
+
+          expiredAccounts += 1;
+          expiredPoints += fresh.pointsBalance;
+        });
+      }
+    }
+
+    return { expiredAccounts, expiredPoints };
   }
 }

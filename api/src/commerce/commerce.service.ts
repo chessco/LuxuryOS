@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreditService } from './credit.service';
 import { CreditDrawdownDto } from './dto/commerce-credit.dto';
 import { CreateProductDto, RecordProductMovementDto, UpdateProductDto } from './dto/commerce-product.dto';
-import { CancelSaleDto, CreateSaleDto, SettleSaleDto } from './dto/commerce-sale.dto';
+import { CancelSaleDto, CreateSaleDto, RefundSaleDto, SettleSaleDto } from './dto/commerce-sale.dto';
 import { priceResellerLines } from './commerce-pricing.util';
 import { LoyaltyService } from './loyalty.service';
 
@@ -1745,5 +1745,212 @@ export class CommerceService {
       });
       return this.toSaleResponse(refreshed, session.role);
     });
+  }
+
+  async refundSale(actor: Actor, saleId: string, input: RefundSaleDto = {}, idempotencyKey?: string) {
+    const id = actor?.id || actor?.sub;
+    if (!id || !actor?.tenantId || (actor.role !== Role.TENANT_ADMIN && actor.role !== Role.SYSTEM_ADMIN)) {
+      throw new ForbiddenException('Sólo administradores pueden procesar devoluciones');
+    }
+    const session = { id, tenantId: actor.tenantId, role: actor.role };
+    const key = String(idempotencyKey || '').trim();
+    if (!key) throw new BadRequestException('Idempotency-Key es obligatorio para procesar devoluciones');
+    const refundPaymentKey = `refund:${key}`;
+    const paymentReplayWhere = {
+      saleId,
+      idempotencyKey: refundPaymentKey,
+      sale: { tenantId: session.tenantId },
+    };
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const replay = await tx.commercePayment.findFirst({
+          where: paymentReplayWhere,
+          select: { id: true },
+        });
+        if (replay) {
+          const existing = await tx.commerceSale.findFirst({
+            where: { id: saleId, tenantId: session.tenantId },
+            include: this.saleInclude,
+          });
+          if (!existing) throw new NotFoundException('Orden de venta no encontrada');
+          return {
+            ...this.toSaleResponse(existing, session.role),
+            loyaltyReversal: { reversedPoints: 0, shortfall: 0, restoredRedeemedPoints: 0, idempotentReplay: true },
+          };
+        }
+
+        const sale = await tx.commerceSale.findFirst({
+          where: { id: saleId, tenantId: session.tenantId },
+          include: this.saleInclude,
+        });
+        if (!sale) throw new NotFoundException('Orden de venta no encontrada');
+        if (sale.status !== CommerceSaleStatus.PAID) {
+          throw new ConflictException('Solo se pueden reembolsar ventas liquidadas (PAID)');
+        }
+
+        const currentPaid = Math.round(Number(sale.paidAmount || 0) * 100) / 100;
+        if (currentPaid <= 0) {
+          throw new ConflictException(
+            'Esta venta no tiene monto cobrado en caja elegible para devolución directa (revisa el módulo de Crédito)',
+          );
+        }
+
+        let refundAmount = currentPaid;
+        if (input?.amount != null) {
+          const requested = Math.round(Number(input.amount) * 100) / 100;
+          if (!Number.isFinite(requested) || requested <= 0) {
+            throw new BadRequestException('El monto de devolución debe ser mayor a cero');
+          }
+          if (requested > currentPaid) {
+            throw new BadRequestException('El monto de devolución excede el monto cobrado disponible');
+          }
+          refundAmount = requested;
+        }
+
+        const isFullRefund = refundAmount >= currentPaid && Number(sale.creditedAmount || 0) <= 0;
+        const shouldRestock =
+          input?.restockInventory !== undefined ? Boolean(input.restockInventory) : isFullRefund;
+        const reason =
+          input?.reason?.trim() || (isFullRefund ? 'Devolución total de venta' : 'Devolución parcial de venta');
+        const nextPaid = Math.max(0, Math.round((currentPaid - refundAmount) * 100) / 100);
+
+        const claimed = await tx.commerceSale.updateMany({
+          where: {
+            id: sale.id,
+            tenantId: session.tenantId,
+            status: CommerceSaleStatus.PAID,
+            paidAmount: sale.paidAmount,
+          },
+          data: {
+            paidAmount: new Prisma.Decimal(nextPaid),
+            paymentStatus: isFullRefund ? CommercePaymentStatus.REFUNDED : CommercePaymentStatus.PARTIAL,
+            ...(isFullRefund
+              ? {
+                  status: CommerceSaleStatus.CANCELLED,
+                  cancelledAt: new Date(),
+                  cancellationReason: reason,
+                  ...(sale.commissionStatus !== CommerceCommissionStatus.NONE
+                    ? { commissionStatus: CommerceCommissionStatus.VOIDED }
+                    : {}),
+                }
+              : {}),
+          },
+        });
+        if (claimed.count !== 1) {
+          throw new ConflictException('La venta cambió durante la devolución; vuelve a intentar');
+        }
+
+        await tx.commercePayment.create({
+          data: {
+            saleId: sale.id,
+            amount: new Prisma.Decimal(-refundAmount),
+            method: 'REEMBOLSO',
+            reference: reason.slice(0, 120),
+            status: CommercePaymentStatus.REFUNDED,
+            idempotencyKey: refundPaymentKey,
+            recordedById: session.id,
+          },
+        });
+
+        if (shouldRestock) {
+          for (const item of sale.items) {
+            const product = await tx.commerceProduct.findFirst({
+              where: { id: item.productId, tenantId: session.tenantId },
+              select: { id: true, stockOnHand: true },
+            });
+            if (product) {
+              const nextStock = product.stockOnHand + item.quantity;
+              const restocked = await tx.commerceProduct.updateMany({
+                where: {
+                  id: product.id,
+                  tenantId: session.tenantId,
+                  stockOnHand: product.stockOnHand,
+                },
+                data: { stockOnHand: nextStock },
+              });
+              if (restocked.count !== 1) {
+                throw new ConflictException('El inventario cambió durante la devolución');
+              }
+              await tx.inventoryMovement.create({
+                data: {
+                  tenantId: session.tenantId,
+                  productId: product.id,
+                  type: InventoryMovementType.ENTRY,
+                  quantityDelta: item.quantity,
+                  balanceAfter: nextStock,
+                  saleId: sale.id,
+                  comments: `Devolución ${this.formatHandoffCode(sale.id, (sale as any).handoffCode)}: ${reason}`.slice(
+                    0,
+                    255,
+                  ),
+                  createdById: session.id,
+                },
+              });
+            }
+          }
+        }
+
+        const loyaltyReversal = this.loyaltyService
+          ? await this.loyaltyService.reverseSaleInTx(tx, {
+              tenantId: session.tenantId,
+              actorId: session.id,
+              sale,
+              refundAmount,
+              reversalKey: key,
+              reason,
+            })
+          : { reversedPoints: 0, shortfall: 0, restoredRedeemedPoints: 0 };
+
+        await tx.commerceAuditLog.create({
+          data: {
+            tenantId: session.tenantId,
+            actorId: session.id,
+            entityType: 'SALE',
+            entityId: sale.id,
+            action: isFullRefund ? 'SALE_REFUNDED' : 'SALE_PARTIAL_REFUND',
+            payload: {
+              handoffCode: this.formatHandoffCode(sale.id, (sale as any).handoffCode),
+              idempotencyKey: key,
+              refundAmount,
+              nextPaid,
+              isFullRefund,
+              restocked: shouldRestock,
+              reason,
+              loyaltyReversal,
+            },
+          },
+        });
+
+        const refreshed = await tx.commerceSale.findUniqueOrThrow({
+          where: { id: sale.id },
+          include: this.saleInclude,
+        });
+        return {
+          ...this.toSaleResponse(refreshed, session.role),
+          loyaltyReversal,
+        };
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        const replayPayment = await this.prisma.commercePayment.findFirst({
+          where: paymentReplayWhere,
+          select: { id: true },
+        });
+        if (replayPayment) {
+          const replaySale = await this.prisma.commerceSale.findFirst({
+            where: { id: saleId, tenantId: session.tenantId },
+            include: this.saleInclude,
+          });
+          if (replaySale) {
+            return {
+              ...this.toSaleResponse(replaySale, session.role),
+              loyaltyReversal: { reversedPoints: 0, shortfall: 0, restoredRedeemedPoints: 0, idempotentReplay: true },
+            };
+          }
+        }
+      }
+      throw error;
+    }
   }
 }

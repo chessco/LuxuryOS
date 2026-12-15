@@ -142,3 +142,20 @@ export class CancelSaleDto {
   @MaxLength(500)
   reason?: string;
 }
+
+export class RefundSaleDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  amount?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  restockInventory?: boolean;
+}

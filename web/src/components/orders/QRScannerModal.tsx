@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import jsQR from 'jsqr';
 import { OrdersService } from '../../services/orders.service';
 import { PaymentModal } from './PaymentModal';
 import { ClientHistoryModal } from './ClientHistoryModal';
@@ -310,7 +311,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
                             onCodeDetected(code);
                         }
                     }
-                } else if ((window as any).jsQR) {
+                } else {
                     const canvas = canvasRef.current;
                     if (canvas) {
                         canvas.width = video.videoWidth;
@@ -319,7 +320,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
                         if (ctx) {
                             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                             const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                            const code = (window as any).jsQR(imgData.data, imgData.width, imgData.height);
+                            const code = jsQR(imgData.data, imgData.width, imgData.height);
                             if (code && code.data) {
                                 onCodeDetected(code.data);
                             }
@@ -335,16 +336,6 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
 
         animationFrameRef.current = requestAnimationFrame(scan);
     };
-
-    // Load jsQR script fallback for iPadOS if needed
-    useEffect(() => {
-        if (!('BarcodeDetector' in window) && !(window as any).jsQR) {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
-            script.async = true;
-            document.head.appendChild(script);
-        }
-    }, []);
 
     // Close on Escape key press
     useEffect(() => {

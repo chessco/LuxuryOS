@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import jsQR from 'jsqr';
 import api, { resolveMediaUrl } from '../services/api';
 import { useTenantBranding } from '../context/TenantBrandingContext';
 import { LoyaltyClientAccountSummary, LoyaltyProgram, LoyaltySaleEligibility, LoyaltyService, LoyaltyTier } from '../services/loyalty.service';
@@ -28,6 +29,8 @@ const COMMISSION_STATUS_LABELS = {
     VOIDED: 'Anulado',
     NONE: 'Sin margen',
 } as const;
+
+const POS_DIRECT_VIEW_KEY = 'pos_direct_view_mode';
 
 type CommerceSaleItem = {
     id: string;
@@ -890,15 +893,30 @@ const PosSales: React.FC = () => {
     const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('');
     const settleRequestRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
-    // Cancellation state
+    // Cancellation & refund state
     const [cancelReason, setCancelReason] = useState('');
     const [cancellingId, setCancellingId] = useState<string | null>(null);
+    const [confirmCancelSale, setConfirmCancelSale] = useState<CommerceSale | null>(null);
+    const [refundPanelOpen, setRefundPanelOpen] = useState(false);
+    const [refundMode, setRefundMode] = useState<'FULL' | 'PARTIAL'>('FULL');
+    const [refundAmountInput, setRefundAmountInput] = useState('');
+    const [refundReason, setRefundReason] = useState('');
+    const [refundRestock, setRefundRestock] = useState(true);
+    const [refunding, setRefunding] = useState(false);
     const [actionError, setActionError] = useState('');
 
     // Direct walk-in sale modal state
     const [isDirectModalOpen, setIsDirectModalOpen] = useState(false);
     const [newSaleModalTab, setNewSaleModalTab] = useState<'DIRECT' | 'RESELLER_ORDERS' | 'CORTE'>('DIRECT');
-    const [directViewMode, setDirectViewMode] = useState<'RESELLER' | 'CATALOG' | 'MASTER_DETAIL'>('RESELLER');
+    const [directViewMode, setDirectViewMode] = useState<'RESELLER' | 'CATALOG' | 'MASTER_DETAIL'>(() => {
+        try {
+            const saved = localStorage.getItem(POS_DIRECT_VIEW_KEY);
+            if (saved === 'RESELLER' || saved === 'CATALOG' || saved === 'MASTER_DETAIL') return saved;
+        } catch {
+            // ignore storage errors
+        }
+        return 'RESELLER';
+    });
     const [directCategoryFilter, setDirectCategoryFilter] = useState<string>('ALL');
     const [directClientSearchMode, setDirectClientSearchMode] = useState<'NAME' | 'PHONE'>('NAME');
     const [modalResellerQuery, setModalResellerQuery] = useState('');
@@ -1128,6 +1146,11 @@ const PosSales: React.FC = () => {
             setPayReference('');
             setSettleNotes('');
             setCancelReason('');
+            setRefundPanelOpen(false);
+            setRefundMode('FULL');
+            setRefundAmountInput('');
+            setRefundReason('');
+            setRefundRestock(true);
             setActionError('');
             setSettleFinancingMode('CASH');
             setSettleMixedFacility('REVOLVING');
@@ -1144,6 +1167,11 @@ const PosSales: React.FC = () => {
         setPayReference('');
         setSettleNotes('');
         setCancelReason('');
+        setRefundPanelOpen(false);
+        setRefundMode('FULL');
+        setRefundAmountInput(selectedSale.paidAmount > 0 ? String(roundMoney(selectedSale.paidAmount)) : '');
+        setRefundReason('');
+        setRefundRestock(true);
         setActionError('');
         setSettleFinancingMode('CASH');
         setSettleMixedFacility('REVOLVING');
@@ -1223,6 +1251,12 @@ const PosSales: React.FC = () => {
         };
     }, [selectedSale?.id, selectedSale?.status, selectedSale?.salesChannel]);
 
+    const directHasAssignedCredit = Boolean(
+        directClientId &&
+            directCreditSummary &&
+            (directCreditSummary.revolvingLimit > 0 || directCreditSummary.activeNonRevolvingCount > 0),
+    );
+
     useEffect(() => {
         if (!directClientId) {
             setDirectCreditSummary(null);
@@ -1234,12 +1268,31 @@ const PosSales: React.FC = () => {
         void loadSubjectCreditSummary({ clientId: directClientId }, setDirectCreditSummary, setDirectCreditLoading);
     }, [isDirectModalOpen, directClientId, loadSubjectCreditSummary]);
 
+    useEffect(() => {
+        if (!directHasAssignedCredit && directFinancingMode !== 'CASH') {
+            setDirectFinancingMode('CASH');
+        }
+    }, [directHasAssignedCredit, directFinancingMode]);
+
+    // Persist preferred direct sale view
+    useEffect(() => {
+        try {
+            localStorage.setItem(POS_DIRECT_VIEW_KEY, directViewMode);
+        } catch {
+            // ignore storage errors
+        }
+    }, [directViewMode]);
+
     // Close Drawers/Modals on Escape
     useEffect(() => {
-        if (!drawerSaleId && !selectedObligationId && !isLimitModalOpen) return;
+        if (!drawerSaleId && !selectedObligationId && !isLimitModalOpen && !confirmCancelSale) return;
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
-            if (drawerSaleId && !settling && !cancellingId) setDrawerSaleId(null);
+            if (confirmCancelSale && !cancellingId) {
+                setConfirmCancelSale(null);
+                return;
+            }
+            if (drawerSaleId && !settling && !cancellingId && !refunding) setDrawerSaleId(null);
             if (selectedObligationId && !obligationPaySubmitting) setSelectedObligationId(null);
             if (isLimitModalOpen && !limitSubmitting) setIsLimitModalOpen(false);
         };
@@ -1249,6 +1302,8 @@ const PosSales: React.FC = () => {
         drawerSaleId,
         settling,
         cancellingId,
+        refunding,
+        confirmCancelSale,
         selectedObligationId,
         obligationPaySubmitting,
         isLimitModalOpen,
@@ -1621,10 +1676,61 @@ const PosSales: React.FC = () => {
         }
     };
 
+    const handleRefundSale = async (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!selectedSale || selectedSale.status !== 'PAID' || refunding) return;
+        setActionError('');
+
+        let parsedAmount: number | undefined;
+        if (refundMode === 'PARTIAL') {
+            const numeric = roundMoney(Number(refundAmountInput));
+            if (!Number.isFinite(numeric) || numeric <= 0) {
+                setActionError('Ingresa un monto de devolución válido mayor a $0.00.');
+                return;
+            }
+            if (numeric > selectedSale.paidAmount) {
+                setActionError(`El monto no puede superar lo cobrado en caja (${money(selectedSale.paidAmount, selectedSale.currency)}).`);
+                return;
+            }
+            parsedAmount = numeric;
+        }
+
+        setRefunding(true);
+        try {
+            const payload = {
+                ...(parsedAmount !== undefined ? { amount: parsedAmount } : {}),
+                reason: refundReason.trim() || undefined,
+                restockInventory: refundRestock,
+            };
+            const response = await api.post<
+                CommerceSale & { loyaltyReversal?: { reversedPoints?: number; shortfall?: number } }
+            >(`/commerce/sales/${selectedSale.id}/refund`, payload, {
+                headers: { 'Idempotency-Key': createIdempotencyKey() },
+            });
+            const updated = response.data;
+            setSales((prev) => prev.map((sale) => (sale.id === updated.id ? updated : sale)));
+            setRefundPanelOpen(false);
+            setRefundReason('');
+            const reversedPts = Number(updated.loyaltyReversal?.reversedPoints || 0);
+            const loyaltyText =
+                reversedPts > 0 ? ` · Reversión 40 Aniversario: -${reversedPts.toLocaleString('es-MX')} pts` : '';
+            setNotice(
+                updated.status === 'CANCELLED'
+                    ? `Devolución total procesada para ${updated.handoffCode}.${loyaltyText}`
+                    : `Devolución parcial registrada en ${updated.handoffCode}.${loyaltyText}`,
+            );
+            void loadSales();
+        } catch (err: any) {
+            const message = err?.response?.data?.message || err?.message || 'No fue posible procesar la devolución.';
+            setActionError(Array.isArray(message) ? message.join(', ') : String(message));
+        } finally {
+            setRefunding(false);
+        }
+    };
+
     const openDirectModal = async () => {
         setIsDirectModalOpen(true);
         setNewSaleModalTab('DIRECT');
-        setDirectViewMode('RESELLER');
         setDirectCategoryFilter('ALL');
         setDirectClientSearchMode('NAME');
         setModalResellerQuery('');
@@ -1635,6 +1741,7 @@ const PosSales: React.FC = () => {
         setDirectError('');
         setCatalogSearch('');
         setShowClientSuggestions(false);
+        setDirectCollectNow(true);
         setDirectFinancingMode('CASH');
         setDirectMixedFacility('REVOLVING');
         setDirectCashAmount('');
@@ -1836,12 +1943,6 @@ const PosSales: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (!('BarcodeDetector' in window) && !(window as any).jsQR) {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
-            script.async = true;
-            document.head.appendChild(script);
-        }
         return () => stopModalQrCamera();
     }, [stopModalQrCamera]);
 
@@ -1945,7 +2046,7 @@ const PosSales: React.FC = () => {
                             if (codes?.length > 0 && codes[0].rawValue) {
                                 detected = String(codes[0].rawValue);
                             }
-                        } else if ((window as any).jsQR && modalQrCanvasRef.current) {
+                        } else if (modalQrCanvasRef.current) {
                             const canvas = modalQrCanvasRef.current;
                             canvas.width = video.videoWidth;
                             canvas.height = video.videoHeight;
@@ -1953,7 +2054,7 @@ const PosSales: React.FC = () => {
                             if (ctx) {
                                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                                 const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                                const code = (window as any).jsQR(img.data, img.width, img.height);
+                                const code = jsQR(img.data, img.width, img.height);
                                 if (code?.data) detected = String(code.data);
                             }
                         }
@@ -3098,11 +3199,7 @@ const PosSales: React.FC = () => {
                                                                     <button
                                                                         type="button"
                                                                         disabled={cancellingId === sale.id}
-                                                                        onClick={() => {
-                                                                            if (window.confirm(`¿Cancelar la orden ${sale.handoffCode} y liberar su inventario reservado?`)) {
-                                                                                void handleCancelSale(sale, 'Cancelada desde tabla Caja POS');
-                                                                            }
-                                                                        }}
+                                                                        onClick={() => setConfirmCancelSale(sale)}
                                                                         className="size-8 rounded-xl bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-500/20 inline-flex items-center justify-center transition-all disabled:opacity-40 cursor-pointer"
                                                                         title="Cancelar y liberar reserva"
                                                                     >
@@ -3631,12 +3728,148 @@ const PosSales: React.FC = () => {
                                                         {formatDateTime(payment.paidAt || payment.recordedAt || payment.createdAt)}
                                                     </p>
                                                 </div>
-                                                <span className="font-black text-emerald-500">
+                                                <span
+                                                    className={`font-black ${
+                                                        payment.status === 'REFUNDED' || payment.amount < 0
+                                                            ? 'text-rose-500'
+                                                            : 'text-emerald-500'
+                                                    }`}
+                                                >
                                                     {money(payment.amount, selectedSale.currency)}
                                                 </span>
                                             </li>
                                         ))}
                                     </ul>
+                                </div>
+                            )}
+
+                            {selectedSale.status === 'PAID' && isCreditAdmin && selectedSale.paidAmount > 0 && (
+                                <div className="border-t border-border pt-4 space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div>
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                                                Administración de devoluciones
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                Reembolsa total o parcialmente y revierte puntos de 40 Aniversario.
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setActionError('');
+                                                setRefundPanelOpen((open) => !open);
+                                            }}
+                                            className="h-9 px-3.5 rounded-xl border border-rose-500/40 text-rose-500 hover:bg-rose-500/10 text-[11px] font-black uppercase tracking-widest cursor-pointer shrink-0"
+                                        >
+                                            {refundPanelOpen ? 'Cerrar devolución' : 'Devolver / Reembolsar'}
+                                        </button>
+                                    </div>
+
+                                    {refundPanelOpen && (
+                                        <form onSubmit={handleRefundSale} className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 space-y-3">
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setRefundMode('FULL');
+                                                        setRefundRestock(true);
+                                                        setRefundAmountInput(String(roundMoney(selectedSale.paidAmount)));
+                                                    }}
+                                                    className={`flex-1 h-9 rounded-xl border text-[11px] font-black uppercase tracking-wider cursor-pointer ${
+                                                        refundMode === 'FULL'
+                                                            ? activeTabPillClass
+                                                            : 'border-border bg-background text-muted-foreground'
+                                                    }`}
+                                                >
+                                                    Devolución total ({money(selectedSale.paidAmount, selectedSale.currency)})
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setRefundMode('PARTIAL');
+                                                        setRefundRestock(false);
+                                                        setRefundAmountInput('');
+                                                    }}
+                                                    className={`flex-1 h-9 rounded-xl border text-[11px] font-black uppercase tracking-wider cursor-pointer ${
+                                                        refundMode === 'PARTIAL'
+                                                            ? activeTabPillClass
+                                                            : 'border-border bg-background text-muted-foreground'
+                                                    }`}
+                                                >
+                                                    Devolución parcial
+                                                </button>
+                                            </div>
+
+                                            {refundMode === 'PARTIAL' && (
+                                                <div>
+                                                    <label
+                                                        htmlFor="refund-amount-input"
+                                                        className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1"
+                                                    >
+                                                        Monto a reembolsar (máx. {money(selectedSale.paidAmount, selectedSale.currency)})
+                                                    </label>
+                                                    <input
+                                                        id="refund-amount-input"
+                                                        type="number"
+                                                        min={0.01}
+                                                        max={selectedSale.paidAmount}
+                                                        step="0.01"
+                                                        value={refundAmountInput}
+                                                        onChange={(e) => setRefundAmountInput(e.target.value)}
+                                                        placeholder="Ej. 1500.00"
+                                                        required
+                                                        className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm font-black tabular-nums focus:border-rose-500 focus:outline-none"
+                                                    />
+                                                </div>
+                                            )}
+
+                                            <div>
+                                                <label
+                                                    htmlFor="refund-reason-input"
+                                                    className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1"
+                                                >
+                                                    Motivo de devolución
+                                                </label>
+                                                <input
+                                                    id="refund-reason-input"
+                                                    type="text"
+                                                    value={refundReason}
+                                                    onChange={(e) => setRefundReason(e.target.value)}
+                                                    placeholder="Opcional (ej. Cambio de talla o devolución en tienda)"
+                                                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs focus:border-rose-500 focus:outline-none"
+                                                />
+                                            </div>
+
+                                            <label className="inline-flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={refundRestock}
+                                                    onChange={(e) => setRefundRestock(e.target.checked)}
+                                                    className="size-4 accent-rose-500 cursor-pointer"
+                                                />
+                                                <span>Reingresar piezas al inventario (Kardex ENTRADA)</span>
+                                            </label>
+
+                                            <div className="flex justify-end gap-2 pt-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setRefundPanelOpen(false)}
+                                                    disabled={refunding}
+                                                    className="h-10 px-4 rounded-xl border border-border text-[11px] font-black uppercase tracking-wider text-muted-foreground hover:text-foreground cursor-pointer"
+                                                >
+                                                    Cancelar
+                                                </button>
+                                                <button
+                                                    type="submit"
+                                                    disabled={refunding}
+                                                    className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black uppercase tracking-wider shadow-sm disabled:opacity-50 cursor-pointer"
+                                                >
+                                                    {refunding ? 'Procesando…' : 'Confirmar reembolso'}
+                                                </button>
+                                            </div>
+                                        </form>
+                                    )}
                                 </div>
                             )}
 
@@ -5058,14 +5291,30 @@ const PosSales: React.FC = () => {
 
                             {/* 3. COBRO Y FINANCIAMIENTO DUAL */}
                             <section className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3.5">
-                                <label className="flex items-center gap-2.5 text-sm font-bold cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={directCollectNow}
-                                        onChange={(event) => setDirectCollectNow(event.target.checked)}
-                                    />
-                                    Aplicar cobro o crédito a 30 días inmediatamente ({money(directNetTotal)})
-                                </label>
+                                {directHasAssignedCredit ? (
+                                    <label className="flex items-center gap-2.5 text-sm font-bold cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={directCollectNow}
+                                            onChange={(event) => setDirectCollectNow(event.target.checked)}
+                                        />
+                                        Aplicar cobro o crédito a 30 días inmediatamente ({money(directNetTotal)})
+                                    </label>
+                                ) : (
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-xs font-black uppercase tracking-widest text-foreground">
+                                            Cobro de contado ({money(directNetTotal)})
+                                        </span>
+                                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={!directCollectNow}
+                                                onChange={(event) => setDirectCollectNow(!event.target.checked)}
+                                            />
+                                            <span>Solo reservar (30 min)</span>
+                                        </label>
+                                    </div>
+                                )}
 
                                 {directCollectNow ? (
                                     <CreditFinancingPanel
@@ -5580,6 +5829,57 @@ const PosSales: React.FC = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {confirmCancelSale && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="confirm-cancel-sale-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                >
+                    <div
+                        className="fixed inset-0 bg-black/60 backdrop-blur-sm cursor-pointer"
+                        onClick={() => {
+                            if (cancellingId !== confirmCancelSale.id) setConfirmCancelSale(null);
+                        }}
+                    />
+                    <div className="relative z-10 w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-4">
+                        <div className="space-y-1.5">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-rose-500">
+                                Confirmar cancelación
+                            </p>
+                            <h3 id="confirm-cancel-sale-title" className="font-serif text-xl font-bold text-foreground">
+                                ¿Cancelar orden {confirmCancelSale.handoffCode}?
+                            </h3>
+                            <p className="text-xs text-muted-foreground">
+                                Esta acción marcará la orden como cancelada y liberará de inmediato su inventario reservado.
+                            </p>
+                        </div>
+                        <div className="flex items-center justify-end gap-2.5 pt-2">
+                            <button
+                                type="button"
+                                disabled={cancellingId === confirmCancelSale.id}
+                                onClick={() => setConfirmCancelSale(null)}
+                                className="h-10 px-4 rounded-xl border border-border text-xs font-black uppercase tracking-widest text-muted-foreground hover:text-foreground cursor-pointer disabled:opacity-50"
+                            >
+                                Volver
+                            </button>
+                            <button
+                                type="button"
+                                disabled={cancellingId === confirmCancelSale.id}
+                                onClick={async () => {
+                                    const target = confirmCancelSale;
+                                    await handleCancelSale(target, 'Cancelada desde tabla Caja POS');
+                                    setConfirmCancelSale(null);
+                                }}
+                                className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-widest shadow-sm disabled:opacity-50 cursor-pointer"
+                            >
+                                {cancellingId === confirmCancelSale.id ? 'Cancelando…' : 'Sí, cancelar orden'}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
