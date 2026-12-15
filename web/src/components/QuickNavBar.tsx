@@ -10,6 +10,7 @@ interface QuickNavItem {
 }
 
 const QUICK_NAV_ITEMS: QuickNavItem[] = [
+    { name: 'POS', icon: 'point_of_sale', path: '/pos' },
     { name: 'Reparaciones', icon: 'handyman', path: '/orders?type=REPAIR', type: 'REPAIR' },
     { name: 'Fabricación', icon: 'diamond', path: '/orders?type=MANUFACTURE', type: 'MANUFACTURE' },
     { name: 'Diseño', icon: 'draw', path: '/orders?type=DESIGN', type: 'DESIGN' },
@@ -27,6 +28,9 @@ export const QuickNavBar: React.FC = () => {
     const isItemActive = (item: QuickNavItem) => {
         if (item.type) {
             return location.pathname === '/orders' && currentType === item.type;
+        }
+        if (item.path === '/pos') {
+            return location.pathname === '/pos' || location.pathname.startsWith('/pos/');
         }
         if (item.path === '/reports') {
             return location.pathname.startsWith('/reports');
