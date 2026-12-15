@@ -282,7 +282,21 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
 
     return (
         <header className="luxury-app-header sticky top-0 z-40 flex items-center justify-between border-b border-border bg-header/80 backdrop-blur-xl px-2 sm:px-8 gap-1 sm:gap-4 transition-colors">
-            <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+            {/* Banner decorativo alusivo al 40 Aniversario */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden z-0"
+            >
+                <img
+                    src="/images/header-40-aniversario-banner.jpg"
+                    alt=""
+                    className="h-full w-full object-cover object-center opacity-45 dark:opacity-15 select-none"
+                    draggable={false}
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-header/40 via-transparent to-header/40" />
+            </div>
+
+            <div className="relative z-10 flex items-center gap-1 sm:gap-3 shrink-0">
                 <button
                     onClick={onToggleMenu}
                     title="Alternar Menú Lateral"
@@ -333,10 +347,37 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
                         </span>
                     )}
                 </Link>
+                <span className="hidden md:block h-6 w-px bg-border/70 shrink-0" aria-hidden="true" />
+                {userRole === 'TENANT_ADMIN' || userRole === 'SYSTEM_ADMIN' ? (
+                    <Link
+                        to="/pos/loyalty"
+                        title="Programa 40 Aniversario"
+                        className="hidden md:inline-flex items-center shrink-0 rounded-xl px-1.5 py-0.5 hover:scale-[1.03] transition-transform cursor-pointer"
+                    >
+                        <img
+                            src="/images/emblem-40-aniversario.png"
+                            alt="40 Aniversario"
+                            className="h-9 lg:h-10 w-auto object-contain select-none mix-blend-multiply dark:mix-blend-normal dark:bg-white/95 dark:px-2 dark:py-0.5 dark:rounded-lg"
+                            draggable={false}
+                        />
+                    </Link>
+                ) : (
+                    <div
+                        title="40 Aniversario"
+                        className="hidden md:inline-flex items-center shrink-0 px-1.5 py-0.5"
+                    >
+                        <img
+                            src="/images/emblem-40-aniversario.png"
+                            alt="40 Aniversario"
+                            className="h-9 lg:h-10 w-auto object-contain select-none mix-blend-multiply dark:mix-blend-normal dark:bg-white/95 dark:px-2 dark:py-0.5 dark:rounded-lg"
+                            draggable={false}
+                        />
+                    </div>
+                )}
             </div>
 
             {/* Global Search (Accesible en iPad, iPhone, Laptop y Desktop) */}
-            <div className="relative flex-1 min-w-0 max-w-md mx-0.5 sm:mx-4 lg:mx-8" ref={searchRef}>
+            <div className="relative z-10 flex-1 min-w-0 max-w-md mx-0.5 sm:mx-4 lg:mx-8" ref={searchRef}>
                 <div className="relative group">
                     <span className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-indigo-500 transition-colors pointer-events-none">
                         <span className="material-symbols-outlined text-[18px] sm:text-[20px]">search</span>
@@ -473,7 +514,7 @@ const Header: React.FC<HeaderProps> = ({ onToggleMenu }) => {
             </div>
 
             {/* Right Actions */}
-            <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
+            <div className="relative z-10 flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
                 <button
                     onClick={() => setIsQRScannerOpen(true)}
                     className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl active:scale-95 text-xs font-black uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer ${
