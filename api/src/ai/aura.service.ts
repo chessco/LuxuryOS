@@ -50,11 +50,13 @@ export class AuraService {
     const [tenantUrl, tenantKey, pitayaTenant] = await Promise.all([
       this.settings.getSetting(tenantId, 'pitayacore_api_url', envUrl),
       this.settings.getSetting(tenantId, 'pitayacore_api_key'),
-      this.settings.getSetting(
-        tenantId,
-        'pitayacore_tenant_id',
-        DEFAULT_PITAYACORE_TENANT,
-      ),
+      (this.settings as any).getPitayaCoreTenantId
+        ? (this.settings as any).getPitayaCoreTenantId(tenantId, DEFAULT_PITAYACORE_TENANT)
+        : this.settings.getSetting(
+            tenantId,
+            'pitayacore_tenant_id',
+            DEFAULT_PITAYACORE_TENANT,
+          ),
     ]);
     // La clave del entorno es compartida entre tenants: solo se envía al destino del entorno,
     // nunca a una URL que un tenant pueda haber configurado (evita exfiltrar la clave).

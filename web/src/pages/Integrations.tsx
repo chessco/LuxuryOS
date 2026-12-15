@@ -1,56 +1,66 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React, { useState, useEffect, useCallback } from 'react';
+import api from '../services/api';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 import { NotificationsService, WhatsAppStatus } from '../services/notifications.service';
 
 const IntegrationsPage: React.FC = () => {
+    const { branding } = useTenantBranding();
+    const brandName = branding.name || 'CARED';
+    const isFabiolaBrand =
+        branding.slug === 'fabiola' || brandName.toLowerCase().includes('fabiola');
+    const isCaredBrand =
+        !isFabiolaBrand &&
+        (branding.slug === 'cared' || brandName.toLowerCase().includes('cared'));
+
+    const defaultPitayaTenantId = isFabiolaBrand
+        ? 'd6ebe4c9-f397-4e97-8d29-b9f148cf58c6'
+        : isCaredBrand
+          ? '87e0dd95-fd29-4e63-a219-18478c58e4c8'
+          : '';
+
     const [settings, setSettings] = useState<Record<string, string>>({
-        whatsapp_provider: 'FLOW',
+        whatsapp_provider: 'PITAYACORE',
         flow_api_url: '',
         flow_internal_key: '',
-        pitayacore_api_url: '',
+        pitayacore_api_url: 'https://pitayacore-api.pitayacode.io/api',
         pitayacore_api_key: '',
-        pitayacore_tenant_id: ''
+        pitayacore_tenant_id: defaultPitayaTenantId,
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatus | null>(null);
 
-    useEffect(() => {
-        fetchSettings();
-        NotificationsService.getWhatsAppStatus()
-            .then(setWhatsappStatus)
-            .catch(() => {});
-    }, []);
-
-    const fetchSettings = async () => {
+    const fetchSettings = useCallback(async () => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get(`${import.meta.env.VITE_API_URL}/settings`, {
-                headers: { Authorization: `Bearer ${token}` }
+            const response = await api.get<Record<string, string>>('/settings');
+            const serverData = response.data || {};
+            setSettings({
+                whatsapp_provider: serverData.whatsapp_provider || 'PITAYACORE',
+                flow_api_url: serverData.flow_api_url || '',
+                flow_internal_key: serverData.flow_internal_key || '',
+                pitayacore_api_url: serverData.pitayacore_api_url || 'https://pitayacore-api.pitayacode.io/api',
+                pitayacore_api_key: serverData.pitayacore_api_key || 'pitaya_internal_secret_2026',
+                pitayacore_tenant_id: serverData.pitayacore_tenant_id || defaultPitayaTenantId,
             });
-            setSettings(prev => ({ 
-                whatsapp_provider: 'PITAYACORE',
-                pitayacore_api_url: 'https://pitayacore-api.pitayacode.io/api',
-                pitayacore_api_key: 'pitaya_internal_secret_2026',
-                pitayacore_tenant_id: '87e0dd95-fd29-4e63-a219-18478c58e4c8',
-                ...prev, 
-                ...response.data 
-            }));
         } catch (error) {
             console.error('Error fetching settings:', error);
             alert('No se pudieron cargar las configuraciones');
         } finally {
             setLoading(false);
         }
-    };
+    }, [defaultPitayaTenantId]);
+
+    useEffect(() => {
+        void fetchSettings();
+        NotificationsService.getWhatsAppStatus()
+            .then(setWhatsappStatus)
+            .catch(() => {});
+    }, [fetchSettings, branding.tenantId, branding.slug]);
 
     const handleSave = async () => {
         setSaving(true);
         try {
-            const token = localStorage.getItem('token');
-            await axios.post(`${import.meta.env.VITE_API_URL}/settings`, settings, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            await api.post('/settings', settings);
             alert('Configuraciones guardadas con éxito');
         } catch (error) {
             console.error('Error saving settings:', error);
@@ -73,7 +83,7 @@ const IntegrationsPage: React.FC = () => {
             <div className="w-full flex flex-col gap-10">
                 <div>
                     <h1 className="text-foreground text-4xl font-black tracking-tight font-display transition-colors">Integraciones</h1>
-                    <p className="text-muted-foreground text-sm font-medium mt-2 transition-colors">Conecte CARED con herramientas externas para potenciar su flujo de trabajo.</p>
+                    <p className="text-muted-foreground text-sm font-medium mt-2 transition-colors">Conecte {brandName} con herramientas externas para potenciar su flujo de trabajo.</p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-8">
@@ -97,9 +107,11 @@ const IntegrationsPage: React.FC = () => {
                                     <button
                                         type="button"
                                         onClick={() => setSettings(s => ({ ...s, whatsapp_provider: 'FLOW' }))}
-                                        className={`py-4 rounded-2xl text-xs font-black uppercase tracking-widest border-2 transition ${
+                                        className={`py-4 rounded-2xl text-xs font-black uppercase tracking-widest border-2 transition cursor-pointer ${
                                             (settings.whatsapp_provider || 'FLOW') === 'FLOW'
-                                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/20'
+                                                ? isFabiolaBrand
+                                                    ? 'bg-[#FEB505] border-[#FEB505] text-neutral-950 shadow-lg shadow-[#FEB505]/20'
+                                                    : 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/20'
                                                 : 'border-border bg-muted/30 text-muted-foreground hover:border-indigo-500/50 hover:text-foreground'
                                         }`}
                                     >
@@ -108,9 +120,11 @@ const IntegrationsPage: React.FC = () => {
                                     <button
                                         type="button"
                                         onClick={() => setSettings(s => ({ ...s, whatsapp_provider: 'PITAYACORE' }))}
-                                        className={`py-4 rounded-2xl text-xs font-black uppercase tracking-widest border-2 transition ${
+                                        className={`py-4 rounded-2xl text-xs font-black uppercase tracking-widest border-2 transition cursor-pointer ${
                                             settings.whatsapp_provider === 'PITAYACORE'
-                                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/20'
+                                                ? isFabiolaBrand
+                                                    ? 'bg-[#FEB505] border-[#FEB505] text-neutral-950 shadow-lg shadow-[#FEB505]/20'
+                                                    : 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/20'
                                                 : 'border-border bg-muted/30 text-muted-foreground hover:border-indigo-500/50 hover:text-foreground'
                                         }`}
                                     >
@@ -119,9 +133,11 @@ const IntegrationsPage: React.FC = () => {
                                     <button
                                         type="button"
                                         onClick={() => setSettings(s => ({ ...s, whatsapp_provider: 'LINKS' }))}
-                                        className={`py-4 rounded-2xl text-xs font-black uppercase tracking-widest border-2 transition ${
+                                        className={`py-4 rounded-2xl text-xs font-black uppercase tracking-widest border-2 transition cursor-pointer ${
                                             settings.whatsapp_provider === 'LINKS'
-                                                ? 'bg-emerald-600 border-emerald-600 text-white shadow-lg shadow-emerald-500/20'
+                                                ? isFabiolaBrand
+                                                    ? 'bg-[#FEB505] border-[#FEB505] text-neutral-950 shadow-lg shadow-[#FEB505]/20'
+                                                    : 'bg-emerald-600 border-emerald-600 text-white shadow-lg shadow-emerald-500/20'
                                                 : 'border-border bg-muted/30 text-muted-foreground hover:border-emerald-500/50 hover:text-foreground'
                                         }`}
                                     >
@@ -215,12 +231,12 @@ const IntegrationsPage: React.FC = () => {
                                     </div>
 
                                     <div className="flex flex-col gap-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Tenant ID de CRED en PitayaCore</label>
+                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Tenant ID de {brandName} en PitayaCore</label>
                                         <input 
                                             type="text" 
                                             value={settings.pitayacore_tenant_id || ''}
                                             onChange={(e) => setSettings({ ...settings, pitayacore_tenant_id: e.target.value })}
-                                            placeholder="Escribe el tenant id (ej. 87E0D095)"
+                                            placeholder={isFabiolaBrand ? 'd6ebe4c9-f397-4e97-8d29-b9f148cf58c6' : 'Escribe el tenant id en PitayaCore'}
                                             className="bg-muted/50 border border-border rounded-2xl px-6 py-4 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-foreground"
                                         />
                                     </div>
@@ -231,7 +247,11 @@ const IntegrationsPage: React.FC = () => {
                                 <button 
                                     onClick={handleSave}
                                     disabled={saving}
-                                    className="px-10 py-4 rounded-2xl bg-foreground text-background font-black uppercase tracking-widest text-xs hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:scale-100 flex items-center gap-3 shadow-xl"
+                                    className={`px-10 py-4 rounded-2xl font-black uppercase tracking-widest text-xs hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:scale-100 flex items-center gap-3 shadow-xl cursor-pointer ${
+                                        isFabiolaBrand
+                                            ? 'bg-[#FEB505] text-neutral-950 hover:bg-[#e5a304]'
+                                            : 'bg-foreground text-background'
+                                    }`}
                                 >
                                     {saving ? 'Guardando...' : 'Guardar Cambios'}
                                     {!saving && <span className="material-symbols-outlined text-sm">save</span>}

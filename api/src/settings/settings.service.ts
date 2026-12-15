@@ -287,6 +287,14 @@ export class SettingsService {
       where: { id: tenantId },
       select: { name: true, slug: true, domain: true },
     });
+    const isFabiola =
+      tenant?.slug === 'fabiola' ||
+      tenant?.domain?.toLowerCase().includes('fabiola') ||
+      tenant?.name?.toLowerCase().includes('fabiola');
+    if (isFabiola) {
+      return 'd6ebe4c9-f397-4e97-8d29-b9f148cf58c6';
+    }
+
     const isCared =
       !tenant ||
       tenant.slug === 'cared' ||
