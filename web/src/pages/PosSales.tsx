@@ -508,8 +508,15 @@ const CreditFinancingPanel: React.FC<CreditFinancingPanelProps> = ({
         creditSummary !== null &&
         creditedPortion > creditSummary.revolvingAvailable + 0.001;
 
+    const hasAssignedCredit = Boolean(
+        hasSubject &&
+            creditSummary &&
+            (creditSummary.revolvingLimit > 0 || creditSummary.activeNonRevolvingCount > 0),
+    );
+
     return (
         <div className="space-y-3.5">
+            {hasAssignedCredit && (
             <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1.5">
                     Modalidad de liquidación
@@ -545,13 +552,9 @@ const CreditFinancingPanel: React.FC<CreditFinancingPanelProps> = ({
                     })}
                 </div>
             </div>
+            )}
 
-            {!hasSubject ? (
-                <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[16px]">info</span>
-                    <span>{subjectHint}</span>
-                </div>
-            ) : (creditLoading || (creditSummary && (creditSummary.revolvingLimit > 0 || creditSummary.activeNonRevolvingCount > 0))) ? (
+            {hasAssignedCredit ? (
                 <div className="rounded-2xl border border-border bg-muted/30 p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
