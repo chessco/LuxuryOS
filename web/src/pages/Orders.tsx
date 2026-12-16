@@ -2483,43 +2483,6 @@ const NewOrderDrawer: React.FC<{
                                     placeholder="Notas generales internas de la orden (opcional)..."
                                 />
                             </div>
-                            {/* RF-08: resumen de costos por pieza y total de la orden */}
-                            <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-2">
-                                {items.map((it, i) => (
-                                    <div key={i} className="flex items-center justify-between gap-3 text-xs">
-                                        <span className="font-bold text-foreground truncate">
-                                            Pieza #{i + 1}{it.item ? ` · ${it.item}` : ''}
-                                        </span>
-                                        <span className="text-muted-foreground whitespace-nowrap">
-                                            M.O. {formatMoney(parseMoney(it.laborCost))} + Mat. {formatMoney(parseMoney(it.materialCost))}
-                                        </span>
-                                    </div>
-                                ))}
-                                <div className="flex items-center justify-between pt-2 border-t border-border text-xs text-muted-foreground">
-                                    <span className="font-black uppercase tracking-widest text-[9px]">Mano de obra</span>
-                                    <span className="font-mono font-bold text-foreground">{formatMoney(laborTotal)}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                    <span className="font-black uppercase tracking-widest text-[9px]">Material</span>
-                                    <span className="font-mono font-bold text-foreground">{formatMoney(materialTotal)}</span>
-                                </div>
-                                <div className="flex items-center justify-between pt-2 border-t border-border">
-                                    <span className="font-black uppercase tracking-widest text-[10px] text-foreground">Total</span>
-                                    <span className="font-mono font-black text-base text-foreground">{formatMoney(orderTotal)}</span>
-                                </div>
-                                {parseMoney(advanceAmount) > 0 && (
-                                    <>
-                                        <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400">
-                                            <span className="font-black uppercase tracking-widest text-[9px]">Anticipo ({advanceMethod})</span>
-                                            <span className="font-mono font-bold">-{formatMoney(parseMoney(advanceAmount))}</span>
-                                        </div>
-                                        <div className="flex items-center justify-between text-xs text-amber-500">
-                                            <span className="font-black uppercase tracking-widest text-[9px]">Saldo restante</span>
-                                            <span className="font-mono font-black">{formatMoney(Math.max(0, orderTotal - parseMoney(advanceAmount)))}</span>
-                                        </div>
-                                    </>
-                                )}
-                            </div>
                             <div className="space-y-2">
                                 <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1">
                                     Asignar Joyero {['REPAIR', 'MANUFACTURE', 'LASER'].includes(orderType || '') && <span className="text-red-500">*</span>}
@@ -2697,6 +2660,43 @@ const NewOrderDrawer: React.FC<{
                                             </span>
                                         </div>
                                     </div>
+                                )}
+                            </div>
+                            {/* RF-08: resumen de costos por pieza y total de la orden */}
+                            <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-2">
+                                {items.map((it, i) => (
+                                    <div key={i} className="flex items-center justify-between gap-3 text-xs">
+                                        <span className="font-bold text-foreground truncate">
+                                            Pieza #{i + 1}{it.item ? ` · ${it.item}` : ''}
+                                        </span>
+                                        <span className="text-muted-foreground whitespace-nowrap">
+                                            M.O. {formatMoney(parseMoney(it.laborCost))} + Mat. {formatMoney(parseMoney(it.materialCost))}
+                                        </span>
+                                    </div>
+                                ))}
+                                <div className="flex items-center justify-between pt-2 border-t border-border text-xs text-muted-foreground">
+                                    <span className="font-black uppercase tracking-widest text-[9px]">Mano de obra</span>
+                                    <span className="font-mono font-bold text-foreground">{formatMoney(laborTotal)}</span>
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                    <span className="font-black uppercase tracking-widest text-[9px]">Material</span>
+                                    <span className="font-mono font-bold text-foreground">{formatMoney(materialTotal)}</span>
+                                </div>
+                                <div className="flex items-center justify-between pt-2 border-t border-border">
+                                    <span className="font-black uppercase tracking-widest text-[10px] text-foreground">Total</span>
+                                    <span className="font-mono font-black text-base text-foreground">{formatMoney(orderTotal)}</span>
+                                </div>
+                                {parseMoney(advanceAmount) > 0 && (
+                                    <>
+                                        <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400">
+                                            <span className="font-black uppercase tracking-widest text-[9px]">Anticipo ({advanceMethod})</span>
+                                            <span className="font-mono font-bold">-{formatMoney(parseMoney(advanceAmount))}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs text-amber-500">
+                                            <span className="font-black uppercase tracking-widest text-[9px]">Saldo restante</span>
+                                            <span className="font-mono font-black">{formatMoney(Math.max(0, orderTotal - parseMoney(advanceAmount)))}</span>
+                                        </div>
+                                    </>
                                 )}
                             </div>
                         </div>
