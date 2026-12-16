@@ -5,6 +5,7 @@ import { ClientsService } from '../services/clients.service';
 import { QueueService } from '../services/queue.service';
 import AutocompleteInput from '../components/AutocompleteInput';
 import { useTheme } from '../context/ThemeContext';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 
 import { OrdersTable } from '../components/orders/OrdersTable';
 import { DndContext, DragOverlay, useSensor, useSensors, PointerSensor, DragStartEvent, DragEndEvent, closestCenter } from '@dnd-kit/core';
@@ -25,6 +26,19 @@ import { DeleteOrderModal } from '../components/orders/DeleteOrderModal';
 import { createOrderSubmitGuard } from '../utils/order-submit-guard';
 
 const isAppleMobileDevice = () => typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+const isFabiolaTenantContext = (branding?: { slug?: string | null; domain?: string | null; name?: string | null }) => {
+    const slug = String(branding?.slug || '').toLowerCase();
+    const domain = String(branding?.domain || '').toLowerCase();
+    const name = String(branding?.name || '').toLowerCase();
+    const hostname = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+    return (
+        slug === 'fabiola' ||
+        domain.includes('fabiola') ||
+        name.includes('fabiola') ||
+        hostname.includes('fabiola')
+    );
+};
 
 // --- Interfaces for View ---
 export interface Order {
@@ -149,6 +163,8 @@ const boardMemoryCache: Record<string, any[]> = {};
 const Orders: React.FC = () => {
     const navigate = useNavigate();
     const { variant } = useTheme();
+    const { branding } = useTenantBranding();
+    const defaultDepartment = isFabiolaTenantContext(branding) ? 'Taller Fabiola' : 'Taller Cared';
     const location = useLocation();
     const queryParams = new URLSearchParams(location.search);
     const orderType = queryParams.get('type');
@@ -528,7 +544,7 @@ const Orders: React.FC = () => {
                 imageUrl: newOrder.imageUrl || undefined,
                 specifications: {
                     items: uppercaseItems,
-                    department: (newOrder.department || 'Taller Cared').trim(),
+                    department: (newOrder.department || defaultDepartment).trim(),
                     clientOwner: (newOrder.clientOwner || '').trim(),
                     clientOwnerId: newOrder.clientOwnerId || undefined,
                     promisedDate: newOrder.promisedDate || '',
@@ -1230,6 +1246,13 @@ const NewOrderDrawer: React.FC<{
     isJoyero?: boolean;
     onOpenCamera: (pieceIndex: number) => void;
 }> = ({ onClose, onSave, clients, clientOptions, onClientCreated, initialClientName, initialClientPhone, ticketCode, orderType, isJoyero, onOpenCamera }) => {
+    const { branding } = useTenantBranding();
+    const isFabiolaTenant = isFabiolaTenantContext(branding);
+    const defaultDepartment = isFabiolaTenant ? 'Taller Fabiola' : 'Taller Cared';
+    const departmentOptions = isFabiolaTenant
+        ? ['Taller Fabiola', 'Taller Cared', 'Relojero']
+        : ['Taller Cared', 'Taller Fabiola', 'Relojero'];
+    const [departmentTouched, setDepartmentTouched] = useState(false);
     const [showQuickAddClient, setShowQuickAddClient] = useState(false);
     const [newClientData, setNewClientData] = useState({ name: '', phone: '', email: '' });
     const [searchMode, setSearchMode] = useState<'name' | 'phone'>('name');
@@ -1316,7 +1339,7 @@ const NewOrderDrawer: React.FC<{
         value: '',
         cost: '',
         priority: 'Media',
-        department: 'Taller Cared',
+        department: defaultDepartment,
         clientOwner: '',
         assignedTo: '',
         promisedDate: '',
@@ -1324,6 +1347,14 @@ const NewOrderDrawer: React.FC<{
         imageUrl: '',
         requiresDesign: orderType === 'DESIGN' || false,
     });
+
+    useEffect(() => {
+        if (!departmentTouched) {
+            setFormData((prev: any) =>
+                prev.department === defaultDepartment ? prev : { ...prev, department: defaultDepartment },
+            );
+        }
+    }, [defaultDepartment, departmentTouched]);
 
     useEffect(() => {
         if (initialClientName || initialClientPhone) {
@@ -2452,9 +2483,12 @@ const NewOrderDrawer: React.FC<{
                                 <label className="text-muted-foreground text-[9px] font-black uppercase tracking-widest px-1">Departamento / Localización</label>
                                 <SelectWithOther
                                     name="department"
-                                    value={formData.department || 'Taller Cared'}
-                                    onChange={(val) => setFormData(prev => ({ ...prev, department: val }))}
-                                    options={['Taller Cared', 'Taller Fabiola', 'Relojero']}
+                                    value={formData.department || defaultDepartment}
+                                    onChange={(val) => {
+                                        setDepartmentTouched(true);
+                                        setFormData(prev => ({ ...prev, department: val }));
+                                    }}
+                                    options={departmentOptions}
                                     placeholder="Seleccionar departamento..."
                                     otherPlaceholder="Especificar otro departamento / localización..."
                                 />
