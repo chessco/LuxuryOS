@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import jsQR from 'jsqr';
 import api, { resolveMediaUrl } from '../services/api';
+import { OrdersService } from '../services/orders.service';
 import { useTenantBranding } from '../context/TenantBrandingContext';
 import { LoyaltyClientAccountSummary, LoyaltyProgram, LoyaltySaleEligibility, LoyaltyService, LoyaltyTier } from '../services/loyalty.service';
 import Loyalty40Anniversary from './Loyalty40Anniversary';
@@ -861,8 +862,27 @@ const PosSales: React.FC = () => {
     const [nowMs, setNowMs] = useState(() => Date.now());
 
     useEffect(() => {
-        setWorkspaceTab(new URLSearchParams(location.search).get('workspace') === 'credit' ? 'CREDIT' : 'SALES');
-    }, [location.search]);
+        const params = new URLSearchParams(location.search);
+        setWorkspaceTab(params.get('workspace') === 'credit' ? 'CREDIT' : 'SALES');
+        const saleIdParam = params.get('saleId');
+        if (!saleIdParam) return;
+        let cancelled = false;
+        const alreadyLoaded = sales.some((s) => s.id === saleIdParam);
+        if (alreadyLoaded) {
+            setDrawerSaleId(saleIdParam);
+            return;
+        }
+        api.get<CommerceSale>(`/commerce/sales/${encodeURIComponent(saleIdParam)}`)
+            .then((res) => {
+                if (cancelled || !res.data?.id) return;
+                setSales((prev) => (prev.some((s) => s.id === res.data.id) ? prev : [res.data, ...prev]));
+                setDrawerSaleId(res.data.id);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [location.search, sales]);
 
     // Filters & table controls
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('PENDING_PAYMENT');
@@ -1761,6 +1781,7 @@ const PosSales: React.FC = () => {
     const openDirectModal = async () => {
         setIsDirectModalOpen(true);
         setNewSaleModalTab('DIRECT');
+        setDirectViewMode('RESELLER');
         setDirectCategoryFilter('ALL');
         setDirectClientSearchMode('NAME');
         setModalResellerQuery('');
@@ -1979,21 +2000,30 @@ const PosSales: React.FC = () => {
     const handleModalQrLookup = useCallback(async (rawValue: string) => {
         const cleaned = rawValue.trim();
         if (!cleaned) return;
-        const extracted = cleaned.includes('/') ? cleaned.split('/').filter(Boolean).pop() || cleaned : cleaned;
+        const trackMatch = cleaned.match(/\/track\/([a-zA-Z0-9_-]+)/i);
+        const orderUrlMatch = cleaned.match(/\/orders\/([a-zA-Z0-9_-]+)/i);
+        const extracted = trackMatch?.[1]
+            ? trackMatch[1].trim()
+            : orderUrlMatch?.[1]
+              ? orderUrlMatch[1].trim()
+              : cleaned.includes('/')
+                ? cleaned.split('/').filter(Boolean).pop() || cleaned
+                : cleaned;
+        const cleanPrefixed = extracted.replace(/^(TURNO|ORDEN|TICKET|CODE|CODIGO|QR)\s*[:#-]?\s*/i, '').trim();
+        const codeMatch = cleanPrefixed.match(/^([A-Za-z]{1,4})\s*[-_ ]?\s*(\d+)$/);
+        const normalizedWorkshopCode = codeMatch ? `${codeMatch[1].toUpperCase()}-${codeMatch[2]}` : cleanPrefixed;
         const needle = extracted.toLowerCase();
         setModalQrError('');
 
-        const localMatch = sales.find((s) => s.handoffCode.toLowerCase() === needle);
+        const localMatch = sales.find(
+            (s) => s.handoffCode.toLowerCase() === needle || s.id.toLowerCase() === needle,
+        );
         if (localMatch) {
+            stopModalQrCamera();
             setModalQrOpen(false);
             setModalQrInput('');
-            if (localMatch.channel === 'RESELLER_POS' && localMatch.status === 'PENDING_PAYMENT') {
-                setNewSaleModalTab('RESELLER_ORDERS');
-                setModalSelectedResellerSaleId(localMatch.id);
-            } else {
-                setIsDirectModalOpen(false);
-                setDrawerSaleId(localMatch.id);
-            }
+            setIsDirectModalOpen(false);
+            setDrawerSaleId(localMatch.id);
             return;
         }
 
@@ -2001,6 +2031,7 @@ const PosSales: React.FC = () => {
         if (skuMatch) {
             adjustDirectCartQty(skuMatch, 1);
             setNewSaleModalTab('DIRECT');
+            stopModalQrCamera();
             setModalQrOpen(false);
             setModalQrInput('');
             setNotice(`Pieza ${skuMatch.sku} agregada a la venta directa.`);
@@ -2010,26 +2041,40 @@ const PosSales: React.FC = () => {
         setModalQrSearching(true);
         try {
             const { data } = await api.get<CommerceSale[]>('/commerce/sales', {
-                params: { search: extracted },
-            });
+                params: { q: extracted },
+            }).catch(() => ({ data: [] as CommerceSale[] }));
             const remoteMatch = Array.isArray(data)
-                ? data.find((s) => s.handoffCode.toLowerCase() === needle) || data[0]
+                ? data.find(
+                      (s) => s.handoffCode.toLowerCase() === needle || s.id.toLowerCase() === needle,
+                  ) || (data.length === 1 ? data[0] : undefined)
                 : undefined;
             if (remoteMatch) {
                 setSales((prev) => (prev.some((s) => s.id === remoteMatch.id) ? prev : [remoteMatch, ...prev]));
+                stopModalQrCamera();
                 setModalQrOpen(false);
                 setModalQrInput('');
                 setIsDirectModalOpen(false);
                 setDrawerSaleId(remoteMatch.id);
                 return;
             }
-            setModalQrError(`No se encontró ninguna orden (revendedor o mostrador) ni SKU con "${extracted}".`);
+
+            const workshopOrder = await OrdersService.getOrder(normalizedWorkshopCode).catch(() => null);
+            if (workshopOrder && workshopOrder.id) {
+                stopModalQrCamera();
+                setModalQrOpen(false);
+                setModalQrInput('');
+                setIsDirectModalOpen(false);
+                navigate(`/orders/${workshopOrder.id}`);
+                return;
+            }
+
+            setModalQrError(`No se encontró ningún pedido normal, de revendedor ni SKU con "${extracted}".`);
         } catch {
             setModalQrError('No se pudo consultar el código escaneado. Intenta nuevamente.');
         } finally {
             setModalQrSearching(false);
         }
-    }, [sales, catalog, adjustDirectCartQty]);
+    }, [sales, catalog, adjustDirectCartQty, navigate, stopModalQrCamera]);
 
     const startModalQrCamera = useCallback(async () => {
         stopModalQrCamera();
@@ -4322,49 +4367,6 @@ const PosSales: React.FC = () => {
                                         <span>Escanear QR</span>
                                     </button>
                                 </div>
-                                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
-                                    <button
-                                        type="button"
-                                        onClick={() => setNewSaleModalTab('DIRECT')}
-                                        className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
-                                            newSaleModalTab === 'DIRECT'
-                                                ? activeTabPillClass
-                                                : 'bg-card text-foreground border-border hover:bg-muted'
-                                        }`}
-                                    >
-                                        Venta directa
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setNewSaleModalTab('RESELLER_ORDERS')}
-                                        className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border cursor-pointer ${
-                                            newSaleModalTab === 'RESELLER_ORDERS'
-                                                ? activeTabPillClass
-                                                : 'bg-card text-foreground border-border hover:bg-muted'
-                                        }`}
-                                    >
-                                        Órdenes de revendedores ({sales.filter((s) => s.channel === 'RESELLER_POS' && s.status === 'PENDING_PAYMENT').length})
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => void loadSales()}
-                                        disabled={loading}
-                                        className="px-3.5 py-2 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted disabled:opacity-50 transition-colors cursor-pointer"
-                                    >
-                                        {loading ? 'Actualizando…' : 'Actualizar'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setNewSaleModalTab('CORTE')}
-                                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
-                                            newSaleModalTab === 'CORTE'
-                                                ? activeTabPillClass
-                                                : 'bg-card text-foreground border-border hover:bg-muted'
-                                        }`}
-                                    >
-                                        Corte Diario ({money(summary.paidTotal)})
-                                    </button>
-                                </div>
                             </div>
                             {modalQrOpen && (
                                 <div className="mt-3 rounded-2xl border border-border bg-background p-3.5 space-y-3">
@@ -4408,7 +4410,7 @@ const PosSales: React.FC = () => {
                                                     void handleModalQrLookup(modalQrInput);
                                                 }
                                             }}
-                                            placeholder="Escanea o escribe el código QR / folio (REV1-001, ORD-...) o SKU..."
+                                            placeholder="Escanea o escribe QR / folio (REV1-001, ORD-..., REP-2) o SKU..."
                                             className="flex-1 min-w-[220px] h-10 rounded-xl border border-border bg-muted/30 px-3.5 text-sm text-foreground focus:outline-none focus:border-amber-500"
                                         />
                                         <button
@@ -4592,34 +4594,6 @@ const PosSales: React.FC = () => {
                             </div>
                         ) : (
                         <form onSubmit={handleCreateDirectSale} className="flex-1 overflow-y-auto px-6 pb-6 pt-1 space-y-5 custom-scrollbar">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                                <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">
-                                    Vista de venta directa
-                                </span>
-                                <div className="inline-flex items-center gap-1.5 rounded-xl bg-muted/50 p-1 border border-border">
-                                    {([
-                                        { id: 'RESELLER', label: 'Fabiola' },
-                                        { id: 'CATALOG', label: 'Catálogo' },
-                                        { id: 'MASTER_DETAIL', label: 'Maestro · Detalle' },
-                                    ] as const).map((viewOpt) => (
-                                        <button
-                                            key={viewOpt.id}
-                                            type="button"
-                                            onClick={() => setDirectViewMode(viewOpt.id)}
-                                            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                                                directViewMode === viewOpt.id
-                                                    ? isFabiolaBrand
-                                                        ? 'bg-[#FEB505] text-neutral-950 shadow-xs'
-                                                        : 'bg-foreground text-background shadow-xs'
-                                                    : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                        >
-                                            {viewOpt.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
                             {directError && (
                                 <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-400">
                                     {directError}

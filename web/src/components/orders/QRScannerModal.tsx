@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import jsQR from 'jsqr';
+import api from '../../services/api';
 import { OrdersService } from '../../services/orders.service';
 import { PaymentModal } from './PaymentModal';
 import { ClientHistoryModal } from './ClientHistoryModal';
@@ -187,9 +188,32 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({ isOpen, onClose,
                 playBeep();
                 setFoundOrder(order);
                 stopCamera();
-            } else {
-                setScanError(`No se encontró ninguna orden con el código: "${clean}"`);
+                return;
             }
+        } catch {
+            // fallback to reseller / POS sales lookup below
+        }
+
+        try {
+            const { data: salesRows } = await api.get<Array<{ id: string; handoffCode?: string }>>('/commerce/sales', {
+                params: { q: clean },
+            });
+            const needle = clean.toLowerCase();
+            const matchedSale = Array.isArray(salesRows)
+                ? salesRows.find(
+                      (s) =>
+                          String(s.handoffCode || '').toLowerCase() === needle ||
+                          String(s.id || '').toLowerCase() === needle,
+                  ) || (salesRows.length === 1 ? salesRows[0] : undefined)
+                : undefined;
+            if (matchedSale?.id) {
+                playBeep();
+                stopCamera();
+                onClose();
+                navigate(`/pos?saleId=${encodeURIComponent(matchedSale.id)}`);
+                return;
+            }
+            setScanError(`No se encontró ninguna orden (taller o revendedor) con el código: "${clean}"`);
         } catch (err: any) {
             console.error('Error fetching order from QR:', err);
             const msg = err?.response?.data?.message || err?.message || 'Orden no encontrada';
