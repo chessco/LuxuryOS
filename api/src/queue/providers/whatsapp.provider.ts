@@ -161,6 +161,7 @@ export class PitayaCoreWhatsAppProvider implements IWhatsAppProvider {
       const payload: any = {
         to: recipient,
         content: cleanContent,
+        linkPreview: false,
       };
       if (imageUrl) {
         payload.imageUrl = imageUrl;
@@ -209,6 +210,7 @@ export class PitayaCoreWhatsAppProvider implements IWhatsAppProvider {
         const retryPayload: any = {
           to: altRecipient,
           content: cleanContent,
+          linkPreview: false,
         };
         if (imageUrl) {
           retryPayload.imageUrl = imageUrl;

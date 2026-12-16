@@ -191,6 +191,7 @@ describe('Fabiola PitayaCore WhatsApp connection (e2e smoke)', () => {
     expect(dispatched.headers['x-api-key']).toBe('pitaya_internal_secret_2026');
 
     expect(dispatched.body.to).toBe('5216442746515');
+    expect(dispatched.body.linkPreview).toBe(false);
     expect(dispatched.body.content).toContain('*Joyería Fabiola*');
     expect(dispatched.body.content).toContain('JUAN CARLOS NAVARRO');
     expect(dispatched.body.content).toContain('https://fabiola.pitayacode.io/q/SMOKE-FABIOLA-001');

@@ -56,6 +56,7 @@ describe('PitayaCoreWhatsAppProvider', () => {
 
     const payload = sentPayload();
     expect(payload.content).toBe('Hola, tu pieza esta en proceso');
+    expect(payload.linkPreview).toBe(false);
     expect(payload.imageUrl).toBeUndefined();
     expect(payload.mediaUrl).toBeUndefined();
   });
@@ -85,6 +86,7 @@ describe('PitayaCoreWhatsAppProvider', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(sentPayload(0).to).toBe('5215512345678');
     expect(sentPayload(1).to).toBe('525512345678');
+    expect(sentPayload(1).linkPreview).toBe(false);
     expect(sentPayload(1).imageUrl).toBe(QR_URL);
     expect(sentPayload(1).content).not.toContain('qrserver.com');
   });
