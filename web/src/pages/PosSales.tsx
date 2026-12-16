@@ -2523,9 +2523,11 @@ const PosSales: React.FC = () => {
     return (
         <div className="flex-1 flex flex-col min-h-screen bg-background p-4 sm:p-6 lg:p-8 text-foreground transition-colors duration-300">
             <div className="w-full max-w-[1600px] mx-auto space-y-6">
-                {/* Menú rápido + Carrusel de promociones + Widgets del Atelier */}
-                <section aria-label="Accesos rápidos y promociones" className="flex flex-col xl:flex-row items-stretch gap-4">
-                    <div className="flex-1 min-w-0 flex flex-col md:flex-row items-stretch gap-4">
+                {/* Widget de cotización de oro alineado arriba a la derecha */}
+                <WidgetDock className="md:ml-auto" />
+
+                {/* Menú rápido + Carrusel de promociones (estilo Revendedores) */}
+                <section aria-label="Accesos rápidos y promociones" className="flex flex-col md:flex-row items-stretch gap-4">
                     <nav
                         aria-label="Accesos rápidos de POS"
                         className="w-full md:w-[210px] shrink-0 grid grid-cols-2 sm:grid-cols-4 md:flex md:flex-col gap-2"
@@ -2642,9 +2644,6 @@ const PosSales: React.FC = () => {
                             </div>
                         );
                     })()}
-                    </div>
-
-                    <WidgetDock className="xl:self-start" />
                 </section>
 
                 {/* Header y tabs (visibles únicamente fuera de la pantalla principal de POS, ej. Crédito / Lealtad) */}
