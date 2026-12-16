@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
+import { useTenantBranding } from '../context/TenantBrandingContext';
 
 type AdminProduct = {
     id: string;
@@ -53,27 +54,56 @@ const toDayKey = (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export default function PosAdmin() {
+    const { branding } = useTenantBranding();
+    const isFabiolaBrand =
+        branding.slug === 'fabiola' || (branding.name || '').toLowerCase().includes('fabiola');
     const [products, setProducts] = useState<AdminProduct[]>([]);
     const [sales, setSales] = useState<AdminSale[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [showPosOrdersGrid, setShowPosOrdersGrid] = useState(false);
+    const [savingGridSetting, setSavingGridSetting] = useState(false);
+    const [gridSettingNotice, setGridSettingNotice] = useState<string | null>(null);
 
     const loadData = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const [prodRes, salesRes] = await Promise.all([
+            const [prodRes, salesRes, settingsRes] = await Promise.all([
                 api.get<AdminProduct[]>('/commerce/products'),
                 api.get<AdminSale[]>('/commerce/sales'),
+                api.get<Record<string, string>>('/settings').catch(() => ({ data: {} as Record<string, string> })),
             ]);
             setProducts(Array.isArray(prodRes.data) ? prodRes.data : []);
             setSales(Array.isArray(salesRes.data) ? salesRes.data : []);
+            setShowPosOrdersGrid(settingsRes.data?.pos_show_orders_grid === 'true');
         } catch (err: any) {
             setError(err?.response?.data?.message || 'No se pudieron cargar los reportes de Admin POS.');
         } finally {
             setLoading(false);
         }
     }, []);
+
+    const handleTogglePosOrdersGrid = async () => {
+        if (savingGridSetting) return;
+        const next = !showPosOrdersGrid;
+        setSavingGridSetting(true);
+        setError(null);
+        setGridSettingNotice(null);
+        try {
+            await api.post('/settings', { pos_show_orders_grid: next ? 'true' : 'false' });
+            setShowPosOrdersGrid(next);
+            setGridSettingNotice(
+                next
+                    ? 'Grid de órdenes en Caja POS (/pos) activado.'
+                    : 'Grid de órdenes en Caja POS (/pos) desactivado.',
+            );
+        } catch (err: any) {
+            setError(err?.response?.data?.message || 'No fue posible guardar la preferencia de Caja POS.');
+        } finally {
+            setSavingGridSetting(false);
+        }
+    };
 
     useEffect(() => {
         void loadData();
@@ -282,6 +312,79 @@ export default function PosAdmin() {
                     {error}
                 </div>
             )}
+
+            {gridSettingNotice && (
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    {gridSettingNotice}
+                </div>
+            )}
+
+            {/* Configuración de Caja POS (/pos) */}
+            <section className="rounded-2xl border border-border bg-card p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                            Configuración de Caja POS
+                        </p>
+                        <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                                showPosOrdersGrid
+                                    ? isFabiolaBrand
+                                        ? 'bg-[#FEB505]/20 text-amber-800 dark:text-[#FEB505]'
+                                        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                    : 'bg-muted text-muted-foreground'
+                            }`}
+                        >
+                            {showPosOrdersGrid ? 'Activo' : 'Desactivado'}
+                        </span>
+                    </div>
+                    <h2 className="text-sm font-black text-foreground">
+                        Grid de órdenes en Caja POS (/pos)
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                        Muestra u oculta la barra de filtros y la tabla inferior de órdenes de venta debajo del banner principal. Desactivado por defecto.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showPosOrdersGrid}
+                    aria-label="Activar o desactivar grid de órdenes en Caja POS"
+                    disabled={savingGridSetting}
+                    onClick={() => void handleTogglePosOrdersGrid()}
+                    className={`inline-flex items-center gap-3 px-4 py-2.5 rounded-xl border text-xs font-black uppercase tracking-widest transition-all cursor-pointer disabled:opacity-50 ${
+                        showPosOrdersGrid
+                            ? isFabiolaBrand
+                                ? 'bg-[#FEB505] border-[#FEB505] text-neutral-950 shadow-sm'
+                                : 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                            : 'bg-muted/50 border-border text-muted-foreground hover:text-foreground'
+                    }`}
+                >
+                    <span
+                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                            showPosOrdersGrid
+                                ? isFabiolaBrand
+                                    ? 'bg-neutral-950/25'
+                                    : 'bg-white/30'
+                                : 'bg-border'
+                        }`}
+                    >
+                        <span
+                            className={`inline-block size-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                                showPosOrdersGrid ? 'translate-x-4' : 'translate-x-1'
+                            }`}
+                        />
+                    </span>
+                    <span>
+                        {savingGridSetting
+                            ? 'Guardando…'
+                            : showPosOrdersGrid
+                              ? 'Grid visible'
+                              : 'Activar grid'}
+                    </span>
+                </button>
+            </section>
 
             {/* 8 KPI Cards */}
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

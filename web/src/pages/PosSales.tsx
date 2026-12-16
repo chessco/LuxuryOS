@@ -854,6 +854,7 @@ const PosSales: React.FC = () => {
         return 'SALES';
     });
     const [sales, setSales] = useState<CommerceSale[]>([]);
+    const [showPosOrdersGrid, setShowPosOrdersGrid] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -1023,6 +1024,22 @@ const PosSales: React.FC = () => {
         const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
         return () => window.clearInterval(timer);
     }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        api.get<Record<string, string>>('/settings')
+            .then((res) => {
+                if (!cancelled) {
+                    setShowPosOrdersGrid(res.data?.pos_show_orders_grid === 'true');
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setShowPosOrdersGrid(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [branding.tenantId, branding.slug]);
 
     const loadSales = useCallback(async () => {
         setLoading(true);
@@ -2724,7 +2741,7 @@ const PosSales: React.FC = () => {
                 </header>
                 )}
 
-                    {workspaceTab === 'SALES' && (
+                    {workspaceTab === 'SALES' && showPosOrdersGrid && (
                     <>
                     {/* Barra de búsqueda, píldoras de estado y semáforo estilo Reparaciones */}
                     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -3052,6 +3069,7 @@ const PosSales: React.FC = () => {
                 {workspaceTab === 'LOYALTY' ? (
                     <Loyalty40Anniversary embedded />
                 ) : workspaceTab === 'SALES' ? (
+                showPosOrdersGrid ? (
                 <>
                 {/* Grid Full-Width estilo OrdersTable.tsx */}
                 <div className="bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-900 rounded-[32px] overflow-hidden backdrop-blur-sm shadow-sm dark:shadow-2xl transition-colors">
@@ -3392,6 +3410,7 @@ const PosSales: React.FC = () => {
                     </div>
                 </div>
                 </>
+                ) : null
                 ) : (
                 <div className="bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-900 rounded-[32px] overflow-hidden backdrop-blur-sm shadow-sm dark:shadow-2xl transition-colors">
                     {creditSubTab === 'OBLIGATIONS' ? (

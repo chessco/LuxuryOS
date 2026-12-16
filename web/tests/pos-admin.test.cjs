@@ -25,5 +25,12 @@ test('PosAdmin renders Cared sales/profit KPIs, 7-day chart, category profitabil
   assert.match(posAdminSource, /Rentabilidad por categoría/);
   assert.match(posAdminSource, /Productos más vendidos y margen unitario/);
   assert.match(posAdminSource, /Descargar CSV/);
+  assert.match(posAdminSource, /pos_show_orders_grid/);
   assert.ok(!/Vieska/i.test(posAdminSource), 'PosAdmin must not reference Vieska');
+});
+
+test('PosSales hides orders grid by default and respects pos_show_orders_grid', () => {
+  const posSalesSource = fs.readFileSync(path.join(rootDir, 'web/src/pages/PosSales.tsx'), 'utf8');
+  assert.match(posSalesSource, /useState\(false\).*showPosOrdersGrid|showPosOrdersGrid, setShowPosOrdersGrid\] = useState\(false\)/);
+  assert.match(posSalesSource, /pos_show_orders_grid === 'true'/);
 });
