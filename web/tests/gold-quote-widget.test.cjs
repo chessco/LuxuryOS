@@ -20,6 +20,10 @@ const ordersSource = fs.readFileSync(
   path.join(rootDir, 'web/src/pages/Orders.tsx'),
   'utf8',
 );
+const posSalesSource = fs.readFileSync(
+  path.join(rootDir, 'web/src/pages/PosSales.tsx'),
+  'utf8',
+);
 const settingsSource = fs.readFileSync(
   path.join(rootDir, 'web/src/pages/Settings.tsx'),
   'utf8',
@@ -106,6 +110,11 @@ test('WidgetDock hosts GoldQuoteWidget, respects visibility, and supports extens
 test('Orders mounts WidgetDock inside the responsive board header', () => {
   assert.match(ordersSource, /components\/widgets\/WidgetDock/);
   assert.match(ordersSource, /<WidgetDock\s*\/>/);
+});
+
+test('PosSales mounts WidgetDock inside the POS header section', () => {
+  assert.match(posSalesSource, /components\/widgets\/WidgetDock/);
+  assert.match(posSalesSource, /<WidgetDock\b/);
 });
 
 test('Admin can access widget visibility & parameter settings from Settings -> /settings/widgets', () => {
