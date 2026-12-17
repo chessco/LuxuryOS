@@ -61,3 +61,20 @@ test('PublicOrderTrack applies Fabiola tracking look and feel exclusively for Fa
     assert.match(trackSrc, /#FFF9ED/);
     assert.match(trackSrc, /theme-cared dark/);
 });
+
+test('Cared primary navigation tab and new-order CTA use black styling on cared.pitayacode.io and luxuryos.pitayacode.io', () => {
+    const quickNavSrc = fs.readFileSync(path.join(rootDir, 'web/src/components/QuickNavBar.tsx'), 'utf8');
+    const ordersSrc = fs.readFileSync(path.join(rootDir, 'web/src/pages/Orders.tsx'), 'utf8');
+
+    assert.match(contextSrc, /export function isCaredBranding/);
+    assert.match(contextSrc, /cared\.pitayacode\.io/);
+    assert.match(contextSrc, /luxuryos\.pitayacode\.io/);
+
+    assert.match(quickNavSrc, /isCaredBranding/);
+    assert.match(quickNavSrc, /bg-black text-white/);
+    assert.match(quickNavSrc, /bg-\[#FEB505\] text-black/);
+
+    assert.match(ordersSrc, /isCaredBranding/);
+    assert.match(ordersSrc, /bg-black text-white/);
+    assert.match(ordersSrc, /bg-\[#FEB505\] text-black/);
+});

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
+import { isCaredBranding, useTenantBranding } from '../context/TenantBrandingContext';
 
 interface QuickNavItem {
     name: string;
@@ -22,6 +23,8 @@ const QUICK_NAV_ITEMS: QuickNavItem[] = [
 export const QuickNavBar: React.FC = () => {
     const location = useLocation();
     const { variant } = useTheme();
+    const { branding } = useTenantBranding();
+    const isCaredBlackButtons = variant !== 'fabiola' && isCaredBranding(branding);
     const queryParams = new URLSearchParams(location.search);
     const currentType = queryParams.get('type') || (location.pathname === '/orders' ? 'REPAIR' : null);
 
@@ -55,6 +58,8 @@ export const QuickNavBar: React.FC = () => {
                                     active
                                         ? variant === 'fabiola'
                                             ? 'bg-[#FEB505] text-black shadow-md ring-1 ring-[#FEB505]/40'
+                                            : isCaredBlackButtons
+                                            ? 'bg-black text-white shadow-md ring-1 ring-black/25 dark:ring-white/20'
                                             : 'bg-emerald-600 text-white shadow-md ring-1 ring-emerald-500/30'
                                         : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/50 hover:border-border'
                                 }`}
@@ -72,7 +77,11 @@ export const QuickNavBar: React.FC = () => {
                                 </span>
                                 <span>{item.name}</span>
                                 {active && (
-                                    <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse ml-0.5"></span>
+                                    <span
+                                        className={`size-1.5 rounded-full animate-pulse ml-0.5 ${
+                                            isCaredBlackButtons ? 'bg-white' : 'bg-emerald-500'
+                                        }`}
+                                    ></span>
                                 )}
                             </Link>
                         );

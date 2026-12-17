@@ -5,7 +5,7 @@ import { ClientsService } from '../services/clients.service';
 import { QueueService } from '../services/queue.service';
 import AutocompleteInput from '../components/AutocompleteInput';
 import { useTheme } from '../context/ThemeContext';
-import { useTenantBranding } from '../context/TenantBrandingContext';
+import { isCaredBranding, useTenantBranding } from '../context/TenantBrandingContext';
 
 import { OrdersTable } from '../components/orders/OrdersTable';
 import { DndContext, DragOverlay, useSensor, useSensors, PointerSensor, DragStartEvent, DragEndEvent, closestCenter } from '@dnd-kit/core';
@@ -164,6 +164,7 @@ const Orders: React.FC = () => {
     const navigate = useNavigate();
     const { variant } = useTheme();
     const { branding } = useTenantBranding();
+    const isCaredBlackButtons = variant !== 'fabiola' && isCaredBranding(branding);
     const defaultDepartment = isFabiolaTenantContext(branding) ? 'Taller Fabiola' : 'Taller Cared';
     const location = useLocation();
     const queryParams = new URLSearchParams(location.search);
@@ -920,6 +921,8 @@ const Orders: React.FC = () => {
                                         className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 lg:px-6 py-2.5 lg:py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 ${
                                             variant === 'fabiola'
                                                 ? 'bg-[#FEB505] text-black hover:bg-[#e5a304]'
+                                                : isCaredBlackButtons
+                                                ? 'bg-black text-white hover:bg-neutral-900 dark:border dark:border-white/15'
                                                 : 'bg-emerald-600 text-white hover:bg-emerald-700'
                                         }`}
                                     >

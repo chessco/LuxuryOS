@@ -10,6 +10,22 @@ export interface TenantBranding {
     primaryColor: string;
 }
 
+export function isCaredBranding(branding?: { slug?: string | null; domain?: string | null; name?: string | null }): boolean {
+    const slug = String(branding?.slug || '').toLowerCase();
+    const domain = String(branding?.domain || '').toLowerCase();
+    const hostname = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+    if (slug === 'fabiola' || domain.includes('fabiola') || hostname === 'fabiola.pitayacode.io') {
+        return false;
+    }
+    return (
+        slug === 'cared' ||
+        domain === 'cared.pitayacode.io' ||
+        domain === 'luxuryos.pitayacode.io' ||
+        hostname === 'cared.pitayacode.io' ||
+        hostname === 'luxuryos.pitayacode.io'
+    );
+}
+
 const KNOWN_HOST_DEFAULTS: Record<string, TenantBranding> = {
     'fabiola.pitayacode.io': {
         tenantId: null,
